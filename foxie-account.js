@@ -27,7 +27,7 @@ function goHomeIfAdmin(){
 }
 function clear(){
  ++epoch;current=null;clearTimeout(refreshTimer);mode='account';
- login.reset();draftForm.reset();get('draft-list').replaceChildren();goHomeIfAdmin();syncStudio();
+ login.reset();draftForm.reset();get('draft-list').replaceChildren();goHomeIfAdmin();syncStudio();syncEntries();
 }
 async function request(path,{method='GET',body,token}={}){
  const headers={apikey:KEY, 'Content-Type':'application/json'};
@@ -41,7 +41,7 @@ async function confirmRole(expected=current){
  if(!expected||expected!==current||Date.now()>=expected.expires)return false;
  const rows=await request('/rest/v1/foxie_studio_admins?select=user_id&limit=1',{token:expected.token});
  if(expected!==current)return false;
- expected.admin=chooseRole(rows);if(!expected.admin){mode='account';goHomeIfAdmin();syncStudio();}
+ expected.admin=chooseRole(rows);if(!expected.admin){mode='account';goHomeIfAdmin();syncStudio();}syncEntries();
  return expected.admin;
 }
 login.addEventListener('submit',async e=>{
@@ -55,23 +55,37 @@ login.addEventListener('submit',async e=>{
   current={token:result.access_token,expires:Date.now()+Number(result.expires_in)*1000,admin:false};
   await confirmRole();if(ticket!==epoch)return;
   login.reset();refreshTimer=setTimeout(()=>{clear();paint('Сеанс закончился. Войдите снова.');},Math.min(Number(result.expires_in)*1000,3600000));
-  mode='account';paint();if(dlg.open)get('profile').focus();syncStudio();
+  mode='account';paint();if(dlg.open)dlg.close();go('home');syncEntries();syncStudio();
  }catch(e){if(ticket===epoch){clear();paint(e.status===400||e.status===401?'Не удалось войти. Проверьте почту и пароль.':'Не удалось проверить вход. Попробуйте ещё раз.');}}
  finally{button.disabled=false;}
 });
-get('logout').addEventListener('click',async()=>{
- const token=current?.token;clear();paint('Вы вышли из аккаунта.');login.elements.email.focus();
+async function signOut(){
+ const token=current?.token;clear();paint('Вы вышли из аккаунта.');
+ if(dlg.open)dlg.close();go('home');syncEntries();
  if(token)try{await request('/auth/v1/logout?scope=local',{method:'POST',token});}catch{}
-});
+}
+get('logout').addEventListener('click',signOut);
 get('profile').addEventListener('click',()=>{dlg.close();go('profile')});
-get('studio').addEventListener('click',async()=>{
- const button=get('studio'), expected=current;if(!admin()||button.disabled)return;
+function closeMobileMenu(){
+ const menu=document.getElementById('fm2-menu');
+ if(!menu?.open)return;
+ menu.close();
+ document.querySelector('[aria-controls="fm2-menu"]')?.setAttribute('aria-expanded','false');
+ if(history.state?.fm2Menu)history.replaceState({...history.state,fm2Menu:null},'',location.href);
+}
+async function openStudio(button){
+ const expected=current;if(!admin()||button.disabled)return;
  button.disabled=true;try{
-  if(!await confirmRole(expected)){paint('У этого аккаунта нет доступа к Studio.');return;}
-  dlg.close();go('admin');syncStudio();
- }catch{paint('Не удалось проверить права Studio. Попробуй ещё раз.');}
- finally{button.disabled=false;}
-});
+  if(!await confirmRole(expected)){
+   if(expected===current&&dlg.open)paint('У этого аккаунта нет доступа к Studio.');
+   return;
+  }
+  if(dlg.open)dlg.close();closeMobileMenu();go('admin');syncStudio();
+ }catch{
+  if(expected===current){openFrom(button);paint('Не удалось проверить права Studio. Попробуй ещё раз.');}
+ }finally{button.disabled=false;}
+}
+get('studio').addEventListener('click',e=>openStudio(e.currentTarget));
 async function loadDrafts(expected){
  const rows=await request('/rest/v1/foxie_studio_drafts?select=id,title,created_at&order=created_at.desc&limit=20',{token:expected.token});
  if(expected!==current||!admin())return;
@@ -101,9 +115,10 @@ document.addEventListener('click',e=>{
  const label=(hit.getAttribute('aria-label')||hit.textContent).trim();
  if(label!=='Профиль')return;
  if(!hit.closest('header,#fm2-menu')&&hit.getAttribute('href')!=='#profile')return;
+ if(current&&(hit.closest('#fm2-menu')||hit.getAttribute('href')==='#profile'))return;
  e.preventDefault();e.stopImmediatePropagation();
- const menu=hit.closest('dialog');if(menu?.open)menu.close();
- openFrom(hit);
+ if(current){go('profile');return;}
+ closeMobileMenu();openFrom(hit);
 },true);
 function syncStudio(){
  const old=document.getElementById('foxie-account-studio-note');
@@ -116,7 +131,41 @@ function syncStudio(){
  const button=document.createElement('button');button.type='button';button.className='btn outline';button.textContent='Серверные черновики';
  button.addEventListener('click',()=>draftScreen(button));banner.append(note,button);root.prepend(banner);
 }
-window.addEventListener('hashchange',()=>{if(!admin())goHomeIfAdmin();syncStudio();});
-new MutationObserver(syncStudio).observe(document.getElementById('app'),{childList:true});
-if(!admin())goHomeIfAdmin();
+function accountButton(action,label){
+ const button=document.createElement('button');button.type='button';
+ button.dataset.foxieAccountEntry=action;button.textContent=label;
+ button.addEventListener('click',()=>action==='studio'?openStudio(button):signOut());
+ return button;
+}
+function ensureMenu(container){
+ if(!container)return;
+ const existing=container.querySelector(':scope > [data-foxie-account-entry="studio"]');
+ if(!admin()){existing?.remove();return;}
+ if(!existing)container.append(accountButton('studio','FOXIE Studio'));
+}
+function syncEntries(){
+ ensureMenu(document.getElementById('navlinks'));
+ ensureMenu(document.querySelector('#fm2-menu .fm2-menu-items'));
+ const body=document.querySelector('#fox-profile-content');
+ const root=document.getElementById('app');
+ const old=document.getElementById('foxie-account-profile-tools');
+ if(!current||!/^#profile(?:$|-)/.test(location.hash)||!root){old?.remove();return;}
+ const kind=admin()?'admin':'reader';
+ if(old?.dataset.kind===kind&&(body?old.previousElementSibling===body:old.parentElement===root))return;
+ old?.remove();
+ const tools=document.createElement('section');tools.id='foxie-account-profile-tools';tools.dataset.kind=kind;
+ tools.setAttribute('aria-label','Аккаунт FOXIE');
+ const label=document.createElement('p');label.textContent=kind==='admin'?'Аккаунт FOXIE · Администратор':'Аккаунт FOXIE · Читатель';
+ tools.append(label);
+ if(kind==='admin')tools.append(accountButton('studio','FOXIE Studio'));
+ tools.append(accountButton('logout','Выйти'));if(body)body.after(tools);else root.prepend(tools);
+}
+function sync(){syncEntries();syncStudio();}
+window.addEventListener('hashchange',()=>{if(!admin())goHomeIfAdmin();sync();});
+const watcher=new MutationObserver(sync);
+watcher.observe(document.getElementById('app'),{childList:true,subtree:true});
+watcher.observe(document.getElementById('navlinks'),{childList:true});
+function observeMobile(){const target=document.querySelector('#fm2-menu .fm2-menu-items');if(target)watcher.observe(target,{childList:true});syncEntries();}
+new MutationObserver(observeMobile).observe(document.body,{childList:true});
+observeMobile();if(!admin())goHomeIfAdmin();
 })();

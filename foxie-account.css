@@ -10,3 +10,8 @@ html body :is(a[href="#admin"],[onclick*="go('admin')"],[onclick*="fx49FeedOpenS
 #foxie-account-dlg button[type=submit],#foxie-account-studio{background:#f9b5d7;color:#241321;font-weight:650}
 #foxie-account-dlg :focus-visible{outline:2px solid #a9ddff;outline-offset:2px}
 #foxie-account-studio-note{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 16px;margin:12px auto;width:min(92%,75rem);border:1px solid #73526c;border-radius:12px;background:#21192c;color:#f8edf7}
+#navlinks > button[data-foxie-account-entry],#fm2-menu .fm2-menu-items > button[data-foxie-account-entry],#foxie-account-profile-tools > button{font:inherit;font-weight:650;color:#a8e0ec;border:1px solid #6d5790;border-radius:12px;padding:.5rem .85rem;background:#45345169;cursor:pointer;min-height:44px}
+#navlinks > button[data-foxie-account-entry]{min-height:36px;font-size:.81rem;white-space:nowrap}
+#fm2-menu .fm2-menu-items > button[data-foxie-account-entry]{text-align:left}
+#foxie-account-profile-tools{margin:1rem 0;padding:1rem;border:1px solid #73526c;border-radius:15px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#251c30;color:#f8edf7}
+#foxie-account-profile-tools p{margin:0;flex:1 1 11rem}
