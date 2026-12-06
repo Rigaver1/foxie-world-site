@@ -4,6 +4,8 @@ const loopback=location.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].in
 const publicBase=loopback?api:location.origin==='https://miafan.ru'&&window.foxieStudioConfig?.enabled===true
  ?'https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/':'';
 const drafts='studio/art-drafts', root=document.getElementById('app');
+const nativeArtEntry='button[data-studio-module="arts"]';
+let healthState=publicBase?'loading':'offline';
 const uid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const newKey=()=>crypto.randomUUID();
 const describe={SESSION_REQUIRED:'Сеанс закончился. Войдите снова.',STUDIO_REQUIRED:'У аккаунта больше нет доступа к Studio.',
@@ -23,11 +25,12 @@ const artLink=(id)=>'#studio-art-'+id;
 const currentRoute=()=>location.hash.replace(/^#/,'')||'home';
 const dialog=el('dialog',null,'fsap-editor');dialog.id='fsap-art-dialog';dialog.setAttribute('aria-labelledby','fsap-title');
 dialog.innerHTML=`<header><div><small>FOXIE STUDIO / СЕРВЕРНАЯ ПУБЛИКАЦИЯ</small><h2 id="fsap-title">Публикация арта</h2></div><button type="button" data-action="close" aria-label="Закрыть публикацию арта">×</button></header>
-<p data-part="status" role="status" aria-live="polite"></p><div class="fsap-layout">
-<aside><h3>Арты Studio</h3><button type="button" data-action="new">Новый черновик</button><ul data-part="drafts"></ul></aside>
+<p data-part="stage" class="fsap-stage"></p><p data-part="status" role="status" aria-live="polite"></p><div class="fsap-layout">
+<aside><details class="fsap-drafts"><summary>Мои черновики</summary><button type="button" data-action="new">Новый черновик</button><ul data-part="drafts"></ul></details></aside>
 <section><form data-part="form"><label>Название<input name="title" maxlength="120" required></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label>
 <div class="fsap-actions"><button type="submit" data-action="save">Сохранить черновик</button><button type="button" data-action="reload" hidden>Загрузить актуальную версию</button></div></form>
-<div data-part="asset" hidden><label>Файл арта<input type="file" name="image" accept="image/png,image/jpeg,image/webp"></label><small>PNG, JPEG или WebP до 8 МиБ. Оригинал остаётся в закрытом хранилище.</small><p data-part="fileSummary" class="fsap-file-summary"></p>
+<div data-part="asset" hidden><div class="fsap-file"><label for="fsap-art-image"><span class="fsap-file-button">Выбрать файл арта</span><input id="fsap-art-image" type="file" name="image" accept="image/png,image/jpeg,image/webp" aria-describedby="fsap-file-limits"></label>
+<small id="fsap-file-limits">Статичный PNG, JPEG или WebP: до 8 МиБ, от 8 до 8192 пикселей по стороне и до 6 291 456 пикселей суммарно. Оригинал хранится без изменений в закрытом хранилище. Публичное превью создаётся автоматически: до 1600 пикселей по длинной стороне и до 512 КиБ. Для сложного арта оно может быть меньше.</small></div><p data-part="fileSummary" class="fsap-file-summary"></p>
 <div class="fsap-actions"><button type="button" data-action="upload">Проверить файл</button><button type="button" data-action="review">Предпросмотр для читателя</button></div>
 <div class="fsap-actions"><button type="button" data-action="archive" hidden>Архивировать арт</button></div>
 <figure data-part="preview" hidden><img alt="Предпросмотр одного арта"><figcaption>Предпросмотр · не публикует материал</figcaption></figure>
@@ -43,6 +46,8 @@ function dirty(){const f=fields();return model?(f.title!==model.title||f.body!==
 function clearPreview(){if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';approved='';part('preview').hidden=true;part('preview').querySelector('img').removeAttribute('src');}
 function controls(){
  const active=!!model, archived=model?.state==='archived', lock=working||!!pending, retry=!!pending;
+ const canRelease=active&&!archived&&!dirty()&&!!model.checkId&&approved===stamp();
+ part('stage').textContent=archived?'В архиве':pending?.operation==='publish'?'4 / 4 · Подтвердите результат':canRelease?'4 / 4 · Выпуск':model?.state==='published'&&!dirty()?'В Галерее и Ленте':!active||dirty()?'1 / 4 · Описание':!model?.checkId?'2 / 4 · Файл':'3 / 4 · Предпросмотр';
  part('fileSummary').textContent=file.files.length?'Выбран: '+file.files[0].name:checkedName?'Проверен: '+checkedName:model?.checkId?'Проверенный файл сохранён.':'Файл пока не выбран.';
  part('asset').hidden=!active;part('links').hidden=model?.state!=='published'||!idOK(model?.artId);
  if(!part('links').hidden)part('openArt').href=artLink(model.artId);
@@ -52,7 +57,6 @@ function controls(){
  action('save').disabled=working||archived||retry&&pending.operation!=='create';
  action('upload').disabled=lock||archived||dirty()||!file.files.length;
  file.disabled=lock||archived;action('review').disabled=lock||archived||dirty()||!model?.checkId;
- const canRelease=active&&!archived&&!dirty()&&!!model.checkId&&approved===stamp();
  part('release').hidden=!canRelease;
  action('publish').disabled=!canRelease||working||retry&&pending.operation!=='publish';
  action('archive').hidden=model?.state!=='published';action('archive').disabled=lock;
@@ -107,7 +111,8 @@ async function list(t){
 async function syncList(t){try{await list(t);}catch{}}
 function openDraft(id){if(!idOK(id)||!mayDiscard())return;run(async t=>{const next=await privateJSON(`${drafts}/${id}`);if(live(t)){install(next);status(next.state==='archived'?'Арт в архиве.':'Актуальная версия загружена.');}});}
 function open(t){
- opener=t;install(null);status('Загружаю черновики…');part('drafts').replaceChildren();dialog.showModal();form.elements.title.focus();
+ if(dialog.open)return;
+ opener=t;install(null);dialog.querySelector('.fsap-drafts').open=innerWidth>640;status('Загружаю черновики…');part('drafts').replaceChildren();dialog.showModal();form.elements.title.focus();
  run(async tick=>{await list(tick);if(live(tick))status('Создайте черновик или выберите существующий арт.');});
 }
 function close(){if(mayDiscard())dialog.close();else if(pending)status('Результат команды не подтверждён. Повторите то же действие, чтобы его узнать.');}
@@ -201,11 +206,28 @@ function listSection(mode){
  const more=button('Показать ещё',()=>loadList(box,mode,lastCursor));more.hidden=true;
  box.append(el('h2','Публикации FOXIE Studio'),notice,el('div',null,'fsap-public-grid'),more);return box;
 }
+function openNativeArt(event){
+ const target=event.target.closest(nativeArtEntry);
+ if(!target||!root?.contains(target)||!publicBase||currentRoute()!=='admin'||!window.foxieAccount?.isAdmin())return;
+ // Capture before the baseline inline onclick can open the browser-local form.
+ event.preventDefault();event.stopImmediatePropagation();
+ if(enabled){open(target);return;}
+ const note=document.getElementById('foxie-account-studio-note');
+ const notice=note?.querySelector('[data-fsap-availability]');
+ if(notice)notice.textContent=healthState==='loading'?'Подключаю серверный редактор… нажмите ещё раз через секунду.':'Серверный редактор недоступен. Обновите страницу и повторите; локальная форма не откроется.';
+}
+if(publicBase)root?.addEventListener('click',openNativeArt,true);
 function sync(){
  if(!enabled)return;
  const path=currentRoute(),note=document.getElementById('foxie-account-studio-note');
  const studioAllowed=path==='admin'&&window.foxieAccount?.isAdmin();
- if(studioAllowed&&note&&!note.querySelector('[data-fsap-open]')){
+ const artEntry=studioAllowed&&root.querySelector(nativeArtEntry);
+ if(artEntry){
+  const hint=artEntry.querySelector('small');
+  if(hint&&hint.textContent!=='Опубликовать арт на сайте')hint.textContent='Опубликовать арт на сайте';
+  if(!artEntry.hasAttribute('aria-haspopup'))artEntry.setAttribute('aria-haspopup','dialog');
+  note?.querySelector('[data-fsap-open]')?.remove();
+ }else if(studioAllowed&&note&&!note.querySelector('[data-fsap-open]')){
   const b=button('Публикация арта',e=>open(e.currentTarget),'btn');b.dataset.fsapOpen='1';note.append(b);
  }
  if(!studioAllowed&&dialog.open)dialog.close();
@@ -219,12 +241,12 @@ function sync(){
 }
 if(publicBase)fetch(publicBase+'studio-art-health',{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)})
  .then(r=>r.ok?r.json():null).then(cfg=>{
-  if(cfg?.enabled!==true||cfg.version!==1)return;
-  enabled=true;document.body.append(dialog);
+  if(cfg?.enabled!==true||cfg.version!==1){healthState='offline';return;}
+  healthState='ready';enabled=true;document.body.append(dialog);
   new MutationObserver(sync).observe(root,{childList:true,subtree:true});window.addEventListener('hashchange',sync);
   if(currentRoute().startsWith('studio-art-')&&typeof render==='function')render(false);
   sync();
   window.dispatchEvent(new Event('foxie:studio-public-ready'));
   window.dispatchEvent(new Event('foxie:studio-ready'));
- }).catch(()=>{});
+ }).catch(()=>{healthState='offline';});
 })();

@@ -8,3 +8,22 @@
 .fsap-editor .fsap-file-summary{color:#f5cce4;margin:.4rem 0;overflow-wrap:anywhere}
 .fsap-editor .fsap-release{position:sticky;bottom:0;z-index:2;margin:12px 0 0;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#27182fee;border:1px solid #a47799;border-radius:12px;box-shadow:0 -4px 20px #120c1980}
 @media(max-width:640px){.fsap-editor .fsap-release [data-action=publish]{flex:1;justify-content:center}.fsap-editor .fsap-release span{font-size:.84rem}}
+.fsap-editor{color-scheme:dark;overscroll-behavior:contain}
+.fsap-editor .fsap-stage{margin:.5rem 0;padding:.48rem .7rem;border-radius:8px;background:#28213a;color:#cfd7ff;font-weight:650}
+.fsap-editor .fsap-drafts>summary{cursor:pointer;margin-bottom:8px;color:#ffe1f1;font-weight:650}
+.fsap-editor .fsap-file label{position:relative;display:inline-flex;margin:5px 0}
+.fsap-editor .fsap-file input{position:absolute;width:1px;height:1px;opacity:0;padding:0;pointer-events:none}
+.fsap-editor .fsap-file-button{display:inline-flex;align-items:center;min-height:44px;padding:.5rem .85rem;border-radius:10px;background:#334171;color:#f2f4ff;font-weight:650;cursor:pointer}
+.fsap-editor .fsap-file:focus-within .fsap-file-button{outline:2px solid #fff;outline-offset:3px}
+.fsap-editor .fsap-file label:has(input:disabled){opacity:.55;pointer-events:none}
+.fsap-editor .fsap-file small{display:block;color:#e3c9dc;line-height:1.45}
+@media(max-width:640px){
+ .fsap-editor{width:calc(100% - max(14px,env(safe-area-inset-left)) - max(14px,env(safe-area-inset-right)));max-width:none;max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - max(16px,env(safe-area-inset-bottom)));margin:auto;padding:14px;background:linear-gradient(180deg,#201527,#15111d 65%);border-radius:16px}
+ .fsap-editor .fsap-layout{gap:12px}
+ .fsap-editor .fsap-layout>aside{padding:9px}
+ .fsap-editor .fsap-layout>section{min-width:0}
+ .fsap-editor textarea,.fsap-editor label input:not([type=file]){min-width:0;width:100%;font-size:16px}
+ .fsap-editor .fsap-release{padding-bottom:max(10px,env(safe-area-inset-bottom));background:#211b30f9}
+ .fsap-editor .fsap-release [data-action=publish]:not(:disabled){background:#465b9e;color:#fff4fb;border:none}
+ .fsap-editor .fsap-stage{position:sticky;top:0;z-index:3;box-shadow:0 6px 12px #100b179c}
+}

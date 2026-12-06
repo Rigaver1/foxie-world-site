@@ -221,9 +221,11 @@ function syncStudio(){
  if(!present){old?.remove();return;}
  if(old||!root)return;
  const banner=document.createElement('aside');banner.id='foxie-account-studio-note';
- const note=document.createElement('span');note.textContent='Доступ администратора подтверждён. Редакторы ниже пока локальные.';
- const button=document.createElement('button');button.type='button';button.className='btn outline';button.textContent='Серверные черновики';
- button.addEventListener('click',()=>draftScreen(button));banner.append(note,button);root.prepend(banner);
+ const note=document.createElement('span');
+ note.textContent=studioDestination()?'Галерея публикует арты на сайт. Остальные редакторы сохраняют изменения в этом браузере.':'Редакторы сохраняют изменения в этом браузере.';
+ const availability=document.createElement('span');availability.dataset.fsapAvailability='1';availability.setAttribute('role','status');
+ const button=document.createElement('button');button.type='button';button.className='btn outline';button.textContent='Черновики текстов';
+ button.addEventListener('click',()=>draftScreen(button));banner.append(note,button,availability);root.prepend(banner);
 }
 function accountButton(action,label){
  const button=document.createElement('button');button.type='button';
