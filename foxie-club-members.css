@@ -1,0 +1,11 @@
+#foxie-club-members{box-sizing:border-box;width:min(34rem,calc(100vw - 1.5rem));max-height:calc(100dvh - 1.5rem);overflow:auto;padding:1rem;border:1px solid #536274;border-radius:1rem;background:#171c26;color:#f5f7fb;color-scheme:dark;margin:auto;font:inherit}
+#foxie-club-members::backdrop{background:#000a}
+#foxie-club-members header{display:flex;align-items:center;justify-content:space-between;gap:.7rem}
+#foxie-club-members h2{margin:0;font-size:1.15rem}
+#foxie-club-members form{display:grid;gap:.65rem}
+#foxie-club-members [hidden]{display:none!important}
+#foxie-club-members form+form{margin-top:1rem}
+#foxie-club-members label{display:grid;gap:.3rem;min-width:0}
+#foxie-club-members input,#foxie-club-members select{width:100%;min-width:0;box-sizing:border-box;color:inherit;background:#232c3a;border:1px solid #66788c;border-radius:.5rem;padding:.65rem;font-size:1rem;min-height:44px}
+#foxie-club-members button{min-height:44px;min-width:44px;white-space:normal}
+#foxie-club-members p{margin:.4rem 0;overflow-wrap:anywhere}
