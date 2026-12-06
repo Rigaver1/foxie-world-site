@@ -16,7 +16,7 @@ function dto(row){
  const width=Number(row.width),height=Number(row.height);
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>1600||height>1600)return null;
  return Object.freeze({id:row.feedId,artId:row.artId,width,height,publishedAt,title:row.title,
-  desc:typeof row.body==='string'?row.body.slice(0,2000):'',type:'Иллюстрация',author:Object.hasOwn(heroNames,row.author)?heroNames[row.author]:'FOXIE Studio',authorRole:Object.hasOwn(heroNames,row.author)?'heroine':'team',locked:row.access==='paid',serverFeed:true});
+  desc:typeof row.body==='string'?row.body.slice(0,2000):'',type:'Иллюстрация',author:Object.hasOwn(heroNames,row.author)?heroNames[row.author]:'FOXIE Studio',authorRole:Object.hasOwn(heroNames,row.author)?'heroine':'team',locked:row.access==='paid'||row.access==='club',clubTier:row.access==='club'&&[1,2,3].includes(row.clubTier)?row.clubTier:null,serverFeed:true});
 }
 async function load(reset=false){
  const publicApi=api();
@@ -66,7 +66,7 @@ function renderCard(post){
  return `<article class="lf-post lf-type-art lf-studio-art" data-lf-post="${p.id}" data-studio-feed-id="${p.id}" data-studio-art-id="${p.artId}">
    <header class="lf-author"><div><b>${text(p.author)}</b><small>${text(day)} · Иллюстрация</small></div></header>
    <div class="lf-media"><a class="lf-image" href="${art}" aria-label="Открыть арт: ${text(p.title)}">
-     ${p.locked?'<span class="fsap-locked-card">🔒 Платный арт</span>':`<img src="${text(src)}" alt="${text(p.title)}" width="${p.width}" height="${p.height}" loading="lazy" decoding="async">`}
+     ${p.locked?'<span class="fsap-locked-card">'+(p.clubTier?'🔒 FOXIE CLUB · '+['','Basic','Premium','VIP'][p.clubTier]:'🔒 Платный арт')+'</span>':`<img src="${text(src)}" alt="${text(p.title)}" width="${p.width}" height="${p.height}" loading="lazy" decoding="async">`}
    </a></div>
    <div class="lf-copy"><h3>${text(p.title)}</h3>${p.desc?`<p>${text(p.desc)}</p>`:''}</div>
  </article>`;
