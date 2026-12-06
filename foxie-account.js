@@ -209,6 +209,13 @@ get('close').addEventListener('click',()=>dlg.close());
 dlg.addEventListener('close',()=>{if(opener?.isConnected)opener.focus({preventScroll:true});});
 document.addEventListener('click',e=>{
  const hit=e.target.closest('button,a');if(!hit||dlg.contains(hit))return;
+ if(location.hash==='#admin'&&hit.matches('button[data-studio-module="arts"]')&&
+    studioDestination()&&!window.foxieStudioPublic){
+  e.preventDefault();e.stopImmediatePropagation();
+  const status=document.querySelector('[data-fsap-availability]');
+  if(status)status.textContent='Редактор ещё не загрузился. Проверьте сеть и обновите страницу.';
+  return;
+ }
  const label=(hit.getAttribute('aria-label')||hit.textContent).trim();
  if(label!=='Профиль')return;
  if(!hit.closest('header,#fm2-menu')&&hit.getAttribute('href')!=='#profile')return;
@@ -225,7 +232,7 @@ function syncStudio(){
  if(old||!root)return;
  const banner=document.createElement('aside');banner.id='foxie-account-studio-note';
  const note=document.createElement('span');
- note.textContent=studioDestination()?'Галерея публикует арты на сайт. Остальные редакторы сохраняют изменения в этом браузере.':'Редакторы сохраняют изменения в этом браузере.';
+ note.textContent=studioDestination()?'Галерея публикует арты на сайт. Остальные редакторы сохраняют изменения в этом браузере.':'Подключение к серверной публикации недоступно. Обновите страницу. Локальные инструменты работают только в этом браузере.';
  const availability=document.createElement('span');availability.dataset.fsapAvailability='1';availability.setAttribute('role','status');
  const button=document.createElement('button');button.type='button';button.className='btn outline';button.textContent='Черновики текстов';
  button.addEventListener('click',()=>draftScreen(button));banner.append(note,button,availability);root.prepend(banner);

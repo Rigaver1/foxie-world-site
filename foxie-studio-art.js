@@ -5,7 +5,7 @@ const publicBase=loopback?api:location.origin==='https://miafan.ru'&&window.foxi
  ?'https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/':'';
 const drafts='studio/art-drafts', root=document.getElementById('app');
 const nativeArtEntry='button[data-studio-module="arts"]';
-let healthState=publicBase?'loading':'offline';
+let healthRequest=null;
 const uid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const newKey=()=>crypto.randomUUID();
 const describe={SESSION_REQUIRED:'Сеанс закончился. Войдите снова.',STUDIO_REQUIRED:'У аккаунта больше нет доступа к Studio.',
@@ -246,17 +246,22 @@ function listSection(mode){
  const more=button('Показать ещё',()=>loadList(box,mode,lastCursor));more.hidden=true;
  box.append(el('h2','Публикации FOXIE Studio'),notice,el('div',null,'fsap-public-grid'),more);return box;
 }
-function openNativeArt(event){
+function canOpen(target){
+ return target?.isConnected&&root?.contains(target)&&currentRoute()==='admin'&&window.foxieAccount?.isAdmin();
+}
+async function openNativeArt(event){
  const target=event.target.closest(nativeArtEntry);
- if(!target||!root?.contains(target)||!publicBase||currentRoute()!=='admin'||!window.foxieAccount?.isAdmin())return;
- // Capture before the baseline inline onclick can open the browser-local form.
+ if(!canOpen(target))return;
  event.preventDefault();event.stopImmediatePropagation();
  if(enabled){open(target);return;}
- const note=document.getElementById('foxie-account-studio-note');
- const notice=note?.querySelector('[data-fsap-availability]');
- if(notice)notice.textContent=healthState==='loading'?'Подключаю серверный редактор… нажмите ещё раз через секунду.':'Серверный редактор недоступен. Обновите страницу и повторите; локальная форма не откроется.';
+ const notice=document.querySelector('#foxie-account-studio-note [data-fsap-availability]');
+ if(notice)notice.textContent='Подключаю серверный редактор…';
+ await checkServer();
+ if(!canOpen(target))return;
+ if(notice)notice.textContent=enabled?'':'Серверный редактор недоступен. Проверьте подключение и нажмите «Редактор артов» ещё раз.';
+ if(enabled)open(target);
 }
-if(publicBase)root?.addEventListener('click',openNativeArt,true);
+if(publicBase||location.origin==='https://miafan.ru')root?.addEventListener('click',openNativeArt,true);
 function sync(){
  if(!enabled)return;
  const path=currentRoute(),note=document.getElementById('foxie-account-studio-note');
@@ -279,14 +284,22 @@ function sync(){
  }else if(section){section.remove();section=null;mounted=null;}
  const view=root.querySelector('#fsap-view');if(view)loadView(view);
 }
-if(publicBase)fetch(publicBase+'studio-art-health',{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)})
- .then(r=>r.ok?r.json():null).then(cfg=>{
-  if(cfg?.enabled!==true||cfg.version!==1){healthState='offline';return;}
-  healthState='ready';enabled=true;document.body.append(dialog);
+function checkServer(){
+ if(!publicBase||enabled)return Promise.resolve();
+ if(healthRequest)return healthRequest;
+ healthRequest=(async()=>{
+  const response=await fetch(publicBase+'studio-art-health',{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)});
+  if(!response.ok)return;
+  const cfg=await response.json();
+  if(cfg?.enabled!==true||cfg.version!==1)return;
+  enabled=true;document.body.append(dialog);
   new MutationObserver(sync).observe(root,{childList:true,subtree:true});window.addEventListener('hashchange',sync);
   if(currentRoute().startsWith('studio-art-')&&typeof render==='function')render(false);
   sync();
   window.dispatchEvent(new Event('foxie:studio-public-ready'));
   window.dispatchEvent(new Event('foxie:studio-ready'));
- }).catch(()=>{healthState='offline';});
+ })().catch(()=>{}).finally(()=>{healthRequest=null;});
+ return healthRequest;
+}
+void checkServer();
 })();

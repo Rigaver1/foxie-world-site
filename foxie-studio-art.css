@@ -30,3 +30,13 @@
 
 .fsap-editor [data-part=preview] img{max-height:min(37dvh,430px)}
 .fsap-editor [data-part=form]{margin-block:.75rem}
+
+.fsap-entry,.fsap-local-tools{margin-block:1rem}
+.fsap-entry button,.fsap-local-tools summary{min-height:44px}
+.fsap-local-tools summary{padding-block:12px;cursor:pointer}
+@media(max-width:640px){
+ .fsap-editor{box-sizing:border-box;scroll-padding-block:3rem 5rem}
+ .fsap-editor .fsap-release{position:static}
+ .fsap-editor .fsap-stage{position:static}
+ .fsap-editor textarea{resize:vertical}
+}
