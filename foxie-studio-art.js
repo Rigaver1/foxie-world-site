@@ -31,14 +31,15 @@ dialog.innerHTML=`<header><div><small>FOXIE STUDIO / СЕРВЕРНАЯ ПУБЛ
 <details data-part="batch"><summary>Загрузить несколько артов</summary><label>Файлы для пакетной загрузки<input type="file" name="batchFiles" multiple accept="image/png,image/jpeg,image/webp" aria-describedby="fsap-batch-help"></label><small id="fsap-batch-help">До 8 файлов за раз, по 8 МиБ каждый и до 40 МиБ всего. Файлы остаются на устройстве. Откройте нужный арт и настройте его. Загрузка начнётся только после «Опубликовать арт».</small><p data-part="batchStatus" role="status" aria-live="polite"></p><ul data-part="batchRows" style="list-style:none;padding-inline-start:0;overflow-wrap:anywhere"></ul></details>
 <div class="fsap-actions"><button type="button" data-action="review" hidden>Загрузить предпросмотр</button><button type="button" data-action="reload" hidden>Обновить версию, не теряя текст</button></div>
 <figure data-part="preview" hidden><img alt="Предпросмотр одного арта"><figcaption>Предпросмотр · не публикует материал</figcaption></figure>
-<form data-part="form" id="fsap-art-form" hidden><label>Название<input name="title" maxlength="120" required></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label><div data-part="attribution" hidden><label>От кого<select name="author"></select></label><fieldset data-part="heroes"><legend>Кто на арте</legend></fieldset><label>В какую подборку<select name="collectionId"></select></label><div class="fsap-actions"><button type="button" data-action="collectionsRetry" hidden>Обновить список подборок</button></div><details data-part="newCollection"><summary>Создать подборку</summary><label>Название новой подборки<input name="collectionName" maxlength="80"></label><button type="button" data-action="collectionCreate">Создать</button></details></div><div data-part="accessMode" hidden><label>Доступ к арту<select name="access"><option value="free">Бесплатно</option><option value="paid">Платный арт</option></select></label><small data-part="accessHelp"></small></div></form>
+<form data-part="form" id="fsap-art-form" hidden><label>Название<input name="title" maxlength="120" required></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label><div data-part="attribution" hidden><label>От кого<select name="author"></select></label><fieldset data-part="heroes"><legend>Кто на арте</legend></fieldset><label>В какую подборку<select name="collectionId"></select></label><div class="fsap-actions"><button type="button" data-action="collectionsRetry" hidden>Обновить список подборок</button></div><details data-part="newCollection"><summary>Создать подборку</summary><label>Название новой подборки<input name="collectionName" maxlength="80"></label><button type="button" data-action="collectionCreate">Создать</button></details></div><div data-part="accessMode" hidden><label>Доступ к арту<select name="access"><option value="free">Бесплатно</option><option value="paid">Платный арт</option></select></label><label data-part="clubTierField" hidden>Минимальный тариф<select name="clubTier"><option value="1">Basic</option><option value="2">Premium</option><option value="3">VIP</option></select></label><small data-part="accessHelp"></small></div></form>
 <div class="fsap-actions"><button type="button" data-action="archive" hidden>Архивировать арт</button></div>
 <div data-part="archiveConfirm" hidden><p>Арт исчезнет из Галереи и Ленты. Файлы и прежние связи останутся.</p><div class="fsap-actions"><button type="button" data-action="archiveYes">Подтвердить архив</button><button type="button" data-action="archiveNo">Отмена</button></div></div>
 <div data-part="links" hidden><p>Где видно: Галерея, Лента FOXIE.</p><div class="fsap-actions"><a data-part="openArt">Открыть арт</a><a href="#gallery">В Галерею</a><a href="#feed">В Ленту</a></div></div></div></section></div><div class="fsap-release" data-part="release" hidden><span>Готово к выпуску в Галерею и Ленту</span><button type="submit" form="fsap-art-form" data-action="publish">Опубликовать арт</button></div>`;
 const part=name=>dialog.querySelector(`[data-part="${name}"]`);
 const action=name=>dialog.querySelector(`[data-action="${name}"]`);
 const heroNames=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна'});
-let attributionEnabled=false,paidArtEnabled=false;
+let attributionEnabled=false,paidArtEnabled=false,clubArtEnabled=false;
+const tierNames=Object.freeze({1:'Basic',2:'Premium',3:'VIP'});
 const form=part('form'),file=dialog.querySelector('[name=image]'),batchFile=dialog.querySelector('[name=batchFiles]');
 let batchRows=[],localFile=null,localRow=null,localReady=false,attachedCheck=null;
 const batchMaxFiles=8,batchMaxBytes=40*1024*1024;
@@ -81,7 +82,7 @@ for(const [id,name] of Object.entries(heroNames)){
  input.style.cssText='width:auto;min-width:1rem';label.append(input,document.createTextNode(name));part('heroes').append(label);
 }
 const heroInputs=()=>[...part('heroes').querySelectorAll('input')];
-const collectionSelect=form.elements.collectionId, accessSelect=form.elements.access;
+const collectionSelect=form.elements.collectionId, accessSelect=form.elements.access,clubTierSelect=form.elements.clubTier;
 let collections=new Map(),collectionsReady=false;
 function showCollections(id){
  collectionSelect.replaceChildren();option(collectionSelect,'','Без подборки');
@@ -93,7 +94,7 @@ const selected=()=>heroInputs().filter(x=>x.checked).map(x=>x.value);
 const normalizedHeroes=ids=>Object.keys(heroNames).filter(id=>Array.isArray(ids)&&ids.includes(id));
 function accessCaption(){
  if(localFile){part('preview').querySelector('figcaption').textContent='Локальный предпросмотр. Файл отправится после нажатия «Опубликовать арт».';return;}
- const privateArt=accessSelect.value==='paid';
+ const privateArt=accessSelect.value==='paid'||accessSelect.value==='club';
  part('preview').querySelector('figcaption').textContent=privateArt?'Превью для редактора. Гости увидят карточку с замком, без изображения.':'Предпросмотр публикации для читателя.';
 }
 function status(text){
@@ -109,8 +110,12 @@ function publicationNotice(){
  note.focus();
 }
 function stamp(){return model?`${model.id}/${model.draftRevision}/${model.checkId}`:'';}
-function fields(){return {title:form.elements.title.value.trim(),body:form.elements.body.value,...(attributionEnabled?{author:form.elements.author.value,heroIds:selected(),collectionId:collectionSelect.value||null}: {}),...(paidArtEnabled?{access:accessSelect.value}: {})};}
-function dirty(){const f=fields();return model?(f.title!==model.title||f.body!==model.body||(attributionEnabled&&(f.author!==(model.author||'studio')||f.heroIds.join()!==normalizedHeroes(model.heroIds).join()||f.collectionId!==(model.collectionId||null)))||(paidArtEnabled&&f.access!==(model.access||'free'))):!!(f.title||f.body||f.author&&f.author!=='studio'||f.heroIds?.length||f.collectionId||f.access==='paid');}
+function fields(){return {title:form.elements.title.value.trim(),body:form.elements.body.value,...(attributionEnabled?{author:form.elements.author.value,heroIds:selected(),collectionId:collectionSelect.value||null}: {}),...(paidArtEnabled?{access:accessSelect.value,...(accessSelect.value==='club'?{clubTier:Number(clubTierSelect.value)}:{})}: {})};}
+function sameAccess(row,want){
+ return !paidArtEnabled||(row?.access||'free')===want.access&&(want.access!=='club'||row.clubTier===want.clubTier);
+}
+function expectedAccess(want){return paidArtEnabled?{expectedAccess:want.access,...(want.access==='club'?{expectedClubTier:want.clubTier}:{})}: {};}
+function dirty(){const f=fields();return model?(f.title!==model.title||f.body!==model.body||(attributionEnabled&&(f.author!==(model.author||'studio')||f.heroIds.join()!==normalizedHeroes(model.heroIds).join()||f.collectionId!==(model.collectionId||null)))||(!sameAccess(model,f))):!!(f.title||f.body||f.author&&f.author!=='studio'||f.heroIds?.length||f.collectionId||f.access&&f.access!=='free');}
 function clearPreview(){if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';approved='';part('preview').hidden=true;part('preview').querySelector('img').removeAttribute('src');}
 let conflict=false;
 function controls(){
@@ -125,8 +130,11 @@ function controls(){
  if(!part('links').hidden)part('openArt').href=artLink(model.artId);
  form.elements.title.disabled=lock||archived;form.elements.body.disabled=lock||archived;
  part('accessMode').hidden=!paidArtEnabled;
+ const isClub=clubArtEnabled&&accessSelect.value==='club';
  accessSelect.disabled=lock||archived||idOK(model?.artId);
- part('accessHelp').textContent=idOK(model?.artId)?'Доступ фиксируется при первой публикации.':accessSelect.value==='paid'?'Гости увидят название и описание, но не изображение. Покупка пока недоступна.':'Читатели увидят превью бесплатно.';
+ clubTierSelect.disabled=lock||archived||idOK(model?.artId);
+ part('clubTierField').hidden=!isClub;
+ part('accessHelp').textContent=isClub?'Откроется у подписчиков: '+Object.values(tierNames).slice(Number(clubTierSelect.value)-1).join(', ')+'.':idOK(model?.artId)?'Доступ фиксируется при первой публикации.':accessSelect.value==='paid'?'Гости увидят название и описание, но не изображение. Покупка пока недоступна.':'Читатели увидят превью бесплатно.';
  accessCaption();
  setup.hidden=!attributionEnabled;form.elements.author.disabled=lock||archived;
  for(const field of heroInputs())field.disabled=lock||archived;
@@ -154,7 +162,9 @@ function install(next,{keepText=false,keepFile=false}={}){
  const ids=keepText?chosen.heroIds||[]:normalizedHeroes(next?.heroIds);
  for(const field of heroInputs())field.checked=ids.includes(field.value);
  showCollections(keepText?chosen.collectionId:next?.collectionId);
- accessSelect.value=(keepText&&!idOK(next?.artId)?chosen.access:next?.access)==='paid'?'paid':'free';
+ const preference=keepText&&!idOK(next?.artId)?chosen:next;
+ accessSelect.value=preference?.access==='club'&&clubArtEnabled?'club':preference?.access==='paid'?'paid':'free';
+ clubTierSelect.value=Object.hasOwn(tierNames,preference?.clubTier)?String(preference.clubTier):'1';
  form.elements.collectionName.value='';
  part('newCollection').open=false;
  if(!keepFile)file.value='';
@@ -301,7 +311,7 @@ async function sendLocal(t){
  if(!pending||pending.operation!=='publish'){
   if(!model){
    status('Начинаю публикацию…');
-   const out=await command('create',drafts,{title:payload.title,body:payload.body,...(paidArtEnabled?{access:payload.access}:{})});
+   const out=await command('create',drafts,{title:payload.title,body:payload.body,...(paidArtEnabled?{access:payload.access,...(payload.access==='club'?{clubTier:payload.clubTier}:{})}:{})});
    if(!live(t))return;
    const next=await privateJSON(drafts+'/'+out.id);
    if(!live(t))return;
@@ -320,14 +330,14 @@ async function sendLocal(t){
    status('Сохраняю настройки…');
    const next=await privateJSON(path,jsonOptions('PATCH',{...payload,expectedDraftRevision:model.draftRevision}));
    if(!live(t))return;
-   if(next?.id!==model.id||next.checkId!==attachedCheck||paidArtEnabled&&next.access!==payload.access)throw Object.assign(new Error(),{code:'PREVIEW_CHANGED'});
+   if(next?.id!==model.id||next.checkId!==attachedCheck||!sameAccess(next,payload))throw Object.assign(new Error(),{code:'PREVIEW_CHANGED'});
    rememberDraft(next);
   }
-  if(paidArtEnabled&&model.access!==payload.access)throw Object.assign(new Error(),{code:'PREVIEW_CHANGED'});
+  if(!sameAccess(model,payload))throw Object.assign(new Error(),{code:'PREVIEW_CHANGED'});
  }
  status('Публикую арт…');
  const path=drafts+'/'+model.id;
- await command('publish',path+'/publish',{expectedDraftRevision:model.draftRevision,previewCheckId:attachedCheck,expectedArtRevisionLock:model.artRevisionLock,...(paidArtEnabled?{expectedAccess:payload.access}:{})});
+ await command('publish',path+'/publish',{expectedDraftRevision:model.draftRevision,previewCheckId:attachedCheck,expectedArtRevisionLock:model.artRevisionLock,...expectedAccess(payload)});
  publicChange();if(!live(t))return;
  const next=await privateJSON(path);if(!live(t))return;
  if(next.state==='published'&&idOK(next.artId)){
@@ -365,13 +375,13 @@ form.addEventListener('submit',e=>{e.preventDefault();void run(async t=>{
   const previousCheck=model.checkId,payload=fields();
   const next=await privateJSON(drafts+'/'+model.id,jsonOptions('PATCH',{...payload,expectedDraftRevision:model.draftRevision}));
   if(!live(t))return;
-  if(paidArtEnabled&&next.access!==payload.access){status('Сервер не подтвердил режим доступа. Арт не опубликован.');return;}
+  if(!sameAccess(next,payload)){status('Сервер не подтвердил режим доступа. Арт не опубликован.');return;}
   install(next);
   await review(t);if(!live(t))return;
   if(previousCheck!==model.checkId||approved!==stamp()){status('Изображение изменилось. Проверьте новый предпросмотр и нажмите «Опубликовать арт» ещё раз.');return;}
  }
  status('Публикую арт…');await command('publish',drafts+'/'+model.id+'/publish',{
-  expectedDraftRevision:model.draftRevision,previewCheckId:model.checkId,expectedArtRevisionLock:model.artRevisionLock,...(paidArtEnabled?{expectedAccess:accessSelect.value}: {})});
+  expectedDraftRevision:model.draftRevision,previewCheckId:model.checkId,expectedArtRevisionLock:model.artRevisionLock,...expectedAccess(fields())});
  publicChange();if(!live(t))return;
  const next=await privateJSON(drafts+'/'+model.id);if(!live(t))return;
  install(next);void syncList(t);
@@ -393,15 +403,31 @@ function publicArtNode(row,small=false){
  if(!idOK(row?.artId)||!idOK(row?.feedId))return null;
  const card=el('article',null,'fsap-public-item');card.dataset.artId=row.artId;card.dataset.feedId=row.feedId;
  const a=el('a',null,'fsap-figure');a.href=artLink(row.artId);
- const locked=row.access==='paid';
- const image=locked?el('p','🔒 Платный арт','fsap-locked'):el('img');
+ const club=row.access==='club',locked=row.access==='paid'||club;
+ const image=locked?el('p',club?'🔒 FOXIE CLUB · '+(tierNames[row.clubTier]||'Тариф'): '🔒 Платный арт','fsap-locked'):el('img');
  if(locked){image.style.cssText='display:grid;place-items:center;min-height:110px;padding:1.5rem;background:#251c32;border-radius:12px;color:#ffe4f2'}
  else{image.src=publicPreviewURL(row.artId);image.alt=row.title;image.loading=small?'lazy':'eager';
  if(row.width>0&&row.height>0){image.width=row.width;image.height=row.height;}}
- if(locked&&!small)card.append(el('p','Покупка пока недоступна.'));
+ if(locked&&!small&&!club)card.append(el('p','Покупка пока недоступна.'));
  if(small){a.append(image,el('h3',row.title));a.addEventListener('click',()=>{source=currentRoute();sourceTrigger=row.artId;});card.append(a);}
  else{a.removeAttribute('href');a.append(image);card.append(a,el('h1',row.title));}
- if(row.body)card.append(el('p',row.body));return card;
+ if(row.body)card.append(el('p',row.body));
+ if(club&&!small){
+  const cta=el('a','Тарифы FOXIE CLUB','fsap-back');cta.href='#club';card.append(cta);
+  if(window.foxieAccount?.clubPreview){
+   const note=el('p','Проверяю доступ FOXIE CLUB…');note.setAttribute('role','status');card.append(note);
+   void window.foxieAccount.clubPreview(row.artId).then(blob=>{
+    if(!image.isConnected)return;
+    const url=URL.createObjectURL(blob), photo=el('img');photo.src=url;photo.alt=row.title;
+    const controller=new AbortController();
+    const revoke=()=>{controller.abort();URL.revokeObjectURL(url);photo.replaceWith(image);cta.hidden=false;note.textContent='Для просмотра нужен активный тариф.';};
+    addEventListener('hashchange',revoke,{signal:controller.signal});
+    addEventListener('foxie:club-session-cleared',revoke,{signal:controller.signal});
+    image.replaceWith(photo);cta.hidden=true;note.textContent='Доступ по подписке FOXIE CLUB.';
+   }).catch(err=>{if(note.isConnected)note.textContent=err?.code==='SESSION_REQUIRED'?'Войдите в аккаунт с подходящим тарифом.':err?.status===404||err?.status===403?'Нужен тариф '+(tierNames[row.clubTier]||'FOXIE CLUB')+' или выше.':'Не удалось проверить доступ. Откройте арт ещё раз.';});
+  }
+ }
+ return card;
 }
 function artShell(id){return idOK(id)?`<main class="fsap-view" id="fsap-view" data-art="${id}"><p role="status">Загружаю арт…</p></main>`:'<main class="fsap-view"><h1>Материал недоступен</h1><a href="#gallery">В Галерею</a></main>';}
 Object.defineProperty(window,'foxieStudioPublic',{value:Object.freeze({active:()=>enabled,artShell,previewURL:publicPreviewURL,list:publicList,detail:publicDetail,register:registerAdapter})});
@@ -477,7 +503,7 @@ function checkServer(){
   if(!response.ok)return;
   const cfg=await response.json();
   if(cfg?.enabled!==true||cfg.version!==1)return;
-  attributionEnabled=cfg.attribution===true;paidArtEnabled=cfg.paidArt===true;enabled=true;document.body.append(dialog);
+  attributionEnabled=cfg.attribution===true;paidArtEnabled=cfg.paidArt===true;clubArtEnabled=paidArtEnabled&&cfg.clubArt===true;if(clubArtEnabled)option(accessSelect,'club','FOXIE CLUB');enabled=true;document.body.append(dialog);
   new MutationObserver(sync).observe(root,{childList:true,subtree:true});window.addEventListener('hashchange',sync);
   if(currentRoute().startsWith('studio-art-')&&typeof render==='function')render(false);
   sync();
