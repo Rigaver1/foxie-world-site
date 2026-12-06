@@ -28,8 +28,8 @@ dialog.innerHTML=`<header><div><small>FOXIE STUDIO / СЕРВЕРНАЯ ПУБЛ
 <p data-part="stage" class="fsap-stage"></p><p data-part="status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></p><div class="fsap-layout">
 <aside><details class="fsap-drafts"><summary>Незавершённое и опубликованное</summary><button type="button" data-action="new">Новый арт</button><ul data-part="drafts"></ul></details></aside>
 <section><div data-part="asset"><div class="fsap-file"><label for="fsap-art-image"><span class="fsap-file-button">Выбрать файл арта</span><input id="fsap-art-image" type="file" name="image" accept="image/png,image/jpeg,image/webp" aria-describedby="fsap-file-limits"></label><small id="fsap-file-limits">Статичный PNG, JPEG или WebP до 8 МиБ. Оригинал сохраняется без изменений в закрытом хранилище. Отдельное публичное превью создаётся автоматически.</small></div><p data-part="fileSummary" class="fsap-file-summary"></p>
-<details data-part="batch"><summary>Загрузить несколько артов</summary><label>Файлы для пакетной загрузки<input type="file" name="batchFiles" multiple accept="image/png,image/jpeg,image/webp" aria-describedby="fsap-batch-help"></label><small id="fsap-batch-help">До 8 файлов за раз, по 8 МиБ каждый и до 40 МиБ всего. Файлы подготовятся по очереди. Ничего не публикуется без вашего подтверждения.</small><p data-part="batchStatus" role="status" aria-live="polite"></p><ul data-part="batchRows" style="list-style:none;padding-inline-start:0;overflow-wrap:anywhere"></ul><div class="fsap-actions"><button type="button" data-action="batchRetry" hidden>Повторить незавершённые загрузки</button></div></details>
-<div class="fsap-actions"><button type="button" data-action="upload" hidden>Повторить подготовку файла</button><button type="button" data-action="review" hidden>Загрузить предпросмотр</button><button type="button" data-action="reload" hidden>Обновить версию, не теряя текст</button></div>
+<details data-part="batch"><summary>Загрузить несколько артов</summary><label>Файлы для пакетной загрузки<input type="file" name="batchFiles" multiple accept="image/png,image/jpeg,image/webp" aria-describedby="fsap-batch-help"></label><small id="fsap-batch-help">До 8 файлов за раз, по 8 МиБ каждый и до 40 МиБ всего. Файлы остаются на устройстве. Откройте нужный арт и настройте его. Загрузка начнётся только после «Опубликовать арт».</small><p data-part="batchStatus" role="status" aria-live="polite"></p><ul data-part="batchRows" style="list-style:none;padding-inline-start:0;overflow-wrap:anywhere"></ul></details>
+<div class="fsap-actions"><button type="button" data-action="review" hidden>Загрузить предпросмотр</button><button type="button" data-action="reload" hidden>Обновить версию, не теряя текст</button></div>
 <figure data-part="preview" hidden><img alt="Предпросмотр одного арта"><figcaption>Предпросмотр · не публикует материал</figcaption></figure>
 <form data-part="form" id="fsap-art-form" hidden><label>Название<input name="title" maxlength="120" required></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label><div data-part="attribution" hidden><label>От кого<select name="author"></select></label><fieldset data-part="heroes"><legend>Кто на арте</legend></fieldset><label>В какую подборку<select name="collectionId"></select></label><div class="fsap-actions"><button type="button" data-action="collectionsRetry" hidden>Обновить список подборок</button></div><details data-part="newCollection"><summary>Создать подборку</summary><label>Название новой подборки<input name="collectionName" maxlength="80"></label><button type="button" data-action="collectionCreate">Создать</button></details></div><div data-part="accessMode" hidden><label>Доступ к арту<select name="access"><option value="free">Бесплатно</option><option value="paid">Платный арт</option></select></label><small data-part="accessHelp"></small></div></form>
 <div class="fsap-actions"><button type="button" data-action="archive" hidden>Архивировать арт</button></div>
@@ -40,27 +40,33 @@ const action=name=>dialog.querySelector(`[data-action="${name}"]`);
 const heroNames=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна'});
 let attributionEnabled=false,paidArtEnabled=false;
 const form=part('form'),file=dialog.querySelector('[name=image]'),batchFile=dialog.querySelector('[name=batchFiles]');
-let batchRows=[];
+let batchRows=[],localFile=null,localRow=null,localReady=false,attachedCheck=null;
 const batchMaxFiles=8,batchMaxBytes=40*1024*1024;
+function artMime(f){
+ const ext=f.name.split('.').at(-1)?.toLowerCase();
+ return f.type==='image/jpg'?'image/jpeg':f.type||({png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp'})[ext]||'';
+}
 function uploadError(f){
  if(f.size>8*1024*1024)return 'TOO_LARGE';
- if(!f.size||!/^(?:image\/(?:png|jpeg|webp))?$/.test(f.type))return 'INVALID_IMAGE';
+ if(!f.size||!/^image\/(?:png|jpeg|webp)$/.test(artMime(f)))return 'INVALID_IMAGE';
  return '';
 }
 function fileTitle(f){return [...f.name.replace(/\.[^.]*$/,'').replace(/[\x00-\x1f\x7f]/g,' ').trim()].slice(0,120).join('')||'Новый арт';}
 function batchText(text){part('batchStatus').textContent=text;}
 function batchControls(lock){
  batchFile.disabled=lock;
- action('batchRetry').hidden=!batchRows.some(row=>row.state==='retry'||row.state==='waiting');
- action('batchRetry').disabled=lock;
  for(const button of part('batchRows').querySelectorAll('button'))button.disabled=lock;
 }
 function renderBatch(){
  part('batchRows').replaceChildren(...batchRows.map(row=>{
-  const label={ready:'готов к просмотру',waiting:'в очереди',uploading:'загружается',retry:'не загружен',invalid:'пропущен'}[row.state];
+  const label={local:'на устройстве',published:'опубликован',invalid:'пропущен'}[row.state];
   const item=el('li');item.style.cssText='padding:.45rem 0;border-bottom:1px solid #735573';
   item.append(el('strong',row.name),el('span',' · '+label+(row.error?' — '+row.error:'')));
-  if(row.state==='ready')item.append(document.createTextNode(' '),button('Открыть',()=>openDraft(row.id)));
+  if(row.state==='local')item.append(document.createTextNode(' '),button('Настроить',()=>{
+   if(!mayDiscard())return;
+   resetLocal();install(row.draft||null);chooseLocal(row.file,row,row.attached);
+  }));
+  if(row.state==='published')item.append(document.createTextNode(' '),button('Открыть',()=>openDraft(row.id)));
   return item;
  }));
  batchControls(working||!!pending);
@@ -86,6 +92,7 @@ function showCollections(id){
 const selected=()=>heroInputs().filter(x=>x.checked).map(x=>x.value);
 const normalizedHeroes=ids=>Object.keys(heroNames).filter(id=>Array.isArray(ids)&&ids.includes(id));
 function accessCaption(){
+ if(localFile){part('preview').querySelector('figcaption').textContent='Локальный предпросмотр. Файл отправится после нажатия «Опубликовать арт».';return;}
  const privateArt=accessSelect.value==='paid';
  part('preview').querySelector('figcaption').textContent=privateArt?'Превью для редактора. Гости увидят карточку с замком, без изображения.':'Предпросмотр публикации для читателя.';
 }
@@ -107,13 +114,13 @@ function dirty(){const f=fields();return model?(f.title!==model.title||f.body!==
 function clearPreview(){if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';approved='';part('preview').hidden=true;part('preview').querySelector('img').removeAttribute('src');}
 let conflict=false;
 function controls(){
- const archived=model?.state==='archived', lock=working||!!pending, selected=!!file.files.length;
- const prepared=!!model?.checkId&&approved===stamp();
- const finished=model?.state==='published'&&!dirty()&&model.publishedDraftRevision===model.draftRevision;
- const canRelease=prepared&&!archived&&!conflict&&!selected&&(!finished||pending?.operation==='publish');
+ const archived=model?.state==='archived', lock=working||!!pending, selected=!!localFile;
+ const prepared=selected?localReady:!!model?.checkId&&approved===stamp();
+ const finished=!selected&&model?.state==='published'&&!dirty()&&model.publishedDraftRevision===model.draftRevision;
+ const canRelease=prepared&&!archived&&!conflict&&(!finished||pending?.operation==='publish');
  part('stage').textContent=archived?'В архиве':pending?.operation==='publish'?'Подтвердите результат':conflict?'Обновите версию':finished?'В Галерее и Ленте':prepared?'2 / 2 · Название и публикация':'1 / 2 · Файл и предпросмотр';
- part('fileSummary').textContent=selected?'Выбран: '+file.files[0].name:checkedName?'Проверен: '+checkedName:model?.checkId?'Проверенный файл сохранён.':'';
- form.hidden=!prepared&&!conflict&&!finished&&!model?.checkId;
+ part('fileSummary').textContent=selected?'На устройстве: '+localFile.name:checkedName?'Проверен: '+checkedName:model?.checkId?'Проверенный файл сохранён.':'';
+ form.hidden=!selected&&!prepared&&!conflict&&!finished&&!model?.checkId;
  part('links').hidden=model?.state!=='published'||!idOK(model?.artId);
  if(!part('links').hidden)part('openArt').href=artLink(model.artId);
  form.elements.title.disabled=lock||archived;form.elements.body.disabled=lock||archived;
@@ -128,14 +135,12 @@ function controls(){
  action('collectionCreate').disabled=lock||archived||!collectionsReady;form.elements.collectionName.disabled=lock||archived;
  action('new').disabled=lock;action('reload').hidden=!conflict||!model;action('reload').disabled=lock;
  for(const cell of part('drafts').querySelectorAll('button'))cell.disabled=lock;
- action('upload').hidden=!selected||working||archived||conflict;
- action('upload').disabled=working||!!pending&&pending.operation!=='create';
  action('review').hidden=prepared||selected||working||archived||conflict||!model?.checkId;
  action('review').disabled=lock;
  file.disabled=lock||archived;batchControls(lock);
  part('release').hidden=!canRelease;
- action('publish').disabled=!canRelease||working||!fields().title||!!pending&&pending.operation!=='publish';
- action('archive').hidden=model?.state!=='published';action('archive').disabled=lock;
+ action('publish').disabled=!canRelease||working||!fields().title||!!pending&&!['publish',...(selected?['create']:[])].includes(pending.operation);
+ action('archive').hidden=selected||model?.state!=='published';action('archive').disabled=lock;
  action('archiveYes').disabled=working||!!pending&&pending.operation!=='archive';action('archiveNo').disabled=lock;
  if(archived)part('archiveConfirm').hidden=true;
 }
@@ -155,7 +160,7 @@ function install(next,{keepText=false,keepFile=false}={}){
  if(!keepFile)file.value='';
  controls();
 }
-function mayDiscard(){return !working&&!pending&&(!dirty()||window.confirm('Оставить несохранённый текст?'));}
+function mayDiscard(){return !working&&!pending&&(!(localFile||dirty())||window.confirm('Оставить неотправленный файл и настройки?'));}
 async function result(response){if(response.ok)return response;let e={};try{e=await response.json();}catch{}throw Object.assign(new Error(e.code||'WRITE_RETRYABLE'),{code:e.code||'WRITE_RETRYABLE',status:response.status,requestId:e.requestId});}
 async function privateResponse(path,options){return result(await window.foxieAccount.studioRequest(api+path,options));}
 async function privateJSON(path,options){return (await privateResponse(path,options)).json();}
@@ -189,7 +194,7 @@ async function run(work){
  const t=lifetime;working=true;controls();
  try{await work(t);}catch(e){if(live(t)){
   if(e.status&&e.status<500)pending=null;
-  if(e.status===409){conflict=true;clearPreview();}
+  if(e.status===409){conflict=true;if(!localFile)clearPreview();}
   status((describe[e.code]||describe.WRITE_RETRYABLE)+(e.requestId?' Код запроса: '+e.requestId:''));
  }}finally{if(t===lifetime){working=false;controls();}}
 }
@@ -238,7 +243,7 @@ async function review(t){
  accessCaption();
 }
 function openDraft(id){if(!idOK(id)||!mayDiscard())return;run(async t=>{
- const next=await privateJSON(drafts+'/'+id);if(!live(t))return;install(next);
+ const next=await privateJSON(drafts+'/'+id);if(!live(t))return;resetLocal();install(next);
  if(next.state!=='archived'&&next.checkId)await review(t);
  if(live(t))status(next.state==='archived'?'Арт в архиве.':'Работа открыта.');
 });}
@@ -251,60 +256,87 @@ function open(t){
 function close(){if(mayDiscard())dialog.close();else if(pending)status('Результат команды не подтверждён. Повторите то же действие, чтобы его узнать.');}
 action('close').addEventListener('click',close);
 dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
-dialog.addEventListener('close',()=>{lifetime++;working=false;install(null);part('drafts').replaceChildren();if(opener?.isConnected)opener.focus();});
-action('new').addEventListener('click',()=>{if(!mayDiscard())return;install(null);status('Выберите файл. Предпросмотр появится автоматически.');file.focus();});
+dialog.addEventListener('close',()=>{lifetime++;working=false;resetLocal();install(null);part('drafts').replaceChildren();if(opener?.isConnected)opener.focus();});
+action('new').addEventListener('click',()=>{if(!mayDiscard())return;resetLocal();install(null);status('Выберите файл. Предпросмотр появится автоматически.');file.focus();});
 action('reload').addEventListener('click',()=>run(async t=>{
  if(!model)return;
  const next=await privateJSON(drafts+'/'+model.id);if(!live(t))return;
+ const f=localFile,row=localRow;
  install(next,{keepText:true});
- if(next.state!=='archived'&&next.checkId)await review(t);
+ if(f&&next.state!=='archived')chooseLocal(f,row,null);
+ else if(next.state!=='archived'&&next.checkId)await review(t);
  if(live(t))status('Актуальная версия загружена; ваш текст сохранён в форме. Проверьте изображение перед выпуском.');
 }));
 form.addEventListener('input',controls);
-async function prepare(t){
- const f=file.files[0];if(!f||conflict)return;
- const code=uploadError(f);if(code)throw Object.assign(new Error(),{code});
- status('Проверяю файл и создаю предпросмотр…');
- if(!model){
-  const title=fileTitle(f);
-  const out=await command('create',drafts,{title,body:''});if(!live(t))return;
-  const next=await privateJSON(drafts+'/'+out.id);if(!live(t))return;
-  install(next,{keepFile:true});
- }
- const next=await privateJSON(drafts+'/'+model.id+'/upload',{method:'POST',headers:{'Content-Type':f.type||'application/octet-stream','X-FOXIE-Draft-Revision':String(model.draftRevision)},body:f});
- if(!live(t))return;
- install(next,{keepText:dirty()});checkedName=f.name;
- await review(t);
- if(live(t)){status('Предпросмотр готов. Проверьте название и добавьте описание.');void syncList(t);}
+function resetLocal(){localFile=null;localRow=null;localReady=false;attachedCheck=null;}
+function rememberDraft(next){model=next;if(localRow){localRow.draft=next;localRow.attached=attachedCheck;}}
+function chooseLocal(f,row=null,attached=null){
+ const code=uploadError(f);
+ if(code){if(row){row.state='invalid';row.error=describe[code];renderBatch();}status(describe[code]||'Выберите непустое изображение PNG, JPEG или WebP.');return;}
+ localFile=f;localRow=row;attachedCheck=attached;localReady=false;clearPreview();conflict=false;
+ if(!form.elements.title.value.trim())form.elements.title.value=fileTitle(f);
+ const url=URL.createObjectURL(f);previewURL=url;
+ const preview=part('preview'),img=preview.querySelector('img');
+ img.src=url;img.alt=form.elements.title.value;preview.hidden=false;
+ status('Файл на устройстве. Настройте арт и нажмите «Опубликовать арт».');controls();
+ img.decode().then(()=>{
+  if(localFile!==f||previewURL!==url)return;
+  const w=img.naturalWidth,h=img.naturalHeight;
+  if(w<8||h<8||w>8192||h>8192||w*h>6*1024*1024){
+   const msg='Размер '+w+'×'+h+' px не подходит. Требуется от 8 px по каждой стороне, до 8192 px по длинной стороне и до 6,3 млн пикселей всего.';
+   if(row){row.state='invalid';row.error=msg;renderBatch();}
+   clearPreview();status(msg);controls();return;
+  }
+  localReady=true;controls();
+ }).catch(()=>{
+  if(previewURL!==url)return;
+  if(row){row.state='invalid';row.error='Браузер не смог открыть изображение.';renderBatch();}
+  clearPreview();status('Браузер не смог открыть файл. Попробуйте пересохранить его в PNG, JPEG или WebP.');controls();
+ });
 }
-async function prepareBatch(t){
- const waiting=batchRows.filter(r=>r.state==='waiting'||r.state==='retry');
- for(const row of waiting){
-  if(!live(t))break;
-  row.state='uploading';row.error='';renderBatch();
-  try{
-   if(!row.id){
-    const made=await privateJSON(drafts,jsonOptions('POST',{title:fileTitle(row.file),body:''},row.key));
-    if(!idOK(made?.id))throw Object.assign(new Error(),{code:'WRITE_RETRYABLE'});
-    row.id=made.id;
-   }
-   if(!live(t))break;
-   const path=drafts+'/'+row.id;
-   const data=await privateJSON(path);
-   if(data?.id!==row.id||data.state==='archived')throw Object.assign(new Error(),{code:'ART_ARCHIVED'});
-   if(!live(t))break;
-   const uploaded=data.checkId?data:await privateJSON(path+'/upload',{method:'POST',headers:{'Content-Type':row.file.type||'application/octet-stream','X-FOXIE-Draft-Revision':String(data.draftRevision)},body:row.file});
-   if(uploaded?.id!==row.id||!idOK(uploaded.checkId))throw Object.assign(new Error(),{code:'PREVIEW_NOT_READY'});
-   row.state='ready';row.file=null;
-  }catch(e){
-   row.state='retry';row.error=describe[e.code]||describe.WRITE_RETRYABLE;
-   if(e.status===401||e.status===403)break;
-  }finally{if(row.state==='uploading')row.state='retry';if(live(t))renderBatch();}
+async function sendLocal(t){
+ const f=localFile,row=localRow;
+ if(!f||!localReady)return;
+ const payload=fields();
+ if(!pending||pending.operation!=='publish'){
+  if(!model){
+   status('Начинаю публикацию…');
+   const out=await command('create',drafts,{title:payload.title,body:payload.body,...(paidArtEnabled?{access:payload.access}:{})});
+   if(!live(t))return;
+   const next=await privateJSON(drafts+'/'+out.id);
+   if(!live(t))return;
+   if(next?.id!==out.id||!idOK(next.id))throw Object.assign(new Error(),{code:'WRITE_RETRYABLE'});
+   rememberDraft(next);pending=null;
+  }
+  const path=drafts+'/'+model.id;
+  if(!attachedCheck||attachedCheck!==model.checkId){
+   status('Загружаю и проверяю изображение…');
+   const next=await privateJSON(path+'/upload',{method:'POST',headers:{'Content-Type':artMime(f),'X-FOXIE-Draft-Revision':String(model.draftRevision)},body:f});
+   if(!live(t))return;
+   if(next?.id!==model.id||!idOK(next.checkId))throw Object.assign(new Error(),{code:'PREVIEW_NOT_READY'});
+   attachedCheck=next.checkId;rememberDraft(next);
+  }
+  if(dirty()){
+   status('Сохраняю настройки…');
+   const next=await privateJSON(path,jsonOptions('PATCH',{...payload,expectedDraftRevision:model.draftRevision}));
+   if(!live(t))return;
+   if(next?.id!==model.id||next.checkId!==attachedCheck||paidArtEnabled&&next.access!==payload.access)throw Object.assign(new Error(),{code:'PREVIEW_CHANGED'});
+   rememberDraft(next);
+  }
+  if(paidArtEnabled&&model.access!==payload.access)throw Object.assign(new Error(),{code:'PREVIEW_CHANGED'});
  }
- if(!live(t))return;
- const ready=batchRows.filter(row=>row.state==='ready').length;
- batchText('Подготовлено: '+ready+' из '+batchRows.length+'. Публикация ещё не началась.');
- void syncList(t);
+ status('Публикую арт…');
+ const path=drafts+'/'+model.id;
+ await command('publish',path+'/publish',{expectedDraftRevision:model.draftRevision,previewCheckId:attachedCheck,expectedArtRevisionLock:model.artRevisionLock,...(paidArtEnabled?{expectedAccess:payload.access}:{})});
+ publicChange();if(!live(t))return;
+ const next=await privateJSON(path);if(!live(t))return;
+ if(next.state==='published'&&idOK(next.artId)){
+  if(row){row.state='published';row.id=next.id;row.file=null;row.draft=null;row.attached=null;renderBatch();}
+  resetLocal();install(next);void syncList(t);publicationNotice();
+ }else{
+  resetLocal();install(next);void syncList(t);
+  status('Не удалось подтвердить, что арт виден в Галерее и Ленте.');
+ }
 }
 batchFile.addEventListener('change',()=>{
  const selectedFiles=[...batchFile.files];batchFile.value='';
@@ -312,19 +344,22 @@ batchFile.addEventListener('change',()=>{
  if(selectedFiles.length>batchMaxFiles||selectedFiles.reduce((sum,f)=>sum+f.size,0)>batchMaxBytes){
   batchText('Выберите до 8 файлов общим размером до 40 МиБ.');return;
  }
- if(batchRows.some(r=>r.state==='waiting'||r.state==='retry')&&!window.confirm('Заменить текущую очередь? Уже созданные работы останутся в Studio.'))return;
+ if(batchRows.some(r=>r.state==='local')&&!window.confirm('Заменить локальную очередь? Уже опубликованные арты не изменятся.'))return;
  batchRows=selectedFiles.map(file=>{
   const code=uploadError(file);
-  return {file:code?null:file,name:file.name,key:newKey(),id:null,state:code?'invalid':'waiting',error:code?describe[code]:''};
+  return {file:code?null:file,name:file.name,draft:null,attached:null,state:code?'invalid':'local',error:code?describe[code]:''};
  });
- renderBatch();void run(prepareBatch);
+ renderBatch();batchText('Файлов на устройстве: '+batchRows.filter(r=>r.state==='local').length+'. Ничего не отправлено.');
 });
-action('batchRetry').addEventListener('click',()=>void run(prepareBatch));
-file.addEventListener('change',()=>{if(file.files.length){clearPreview();void run(prepare);}else controls();});
-action('upload').addEventListener('click',()=>run(prepare));
+file.addEventListener('change',()=>{
+ const f=file.files[0];file.value='';
+ if(f&&!working&&!pending)chooseLocal(f);
+});
 action('review').addEventListener('click',()=>run(async t=>{await review(t);if(live(t))status('Предпросмотр готов.');}));
 form.addEventListener('submit',e=>{e.preventDefault();void run(async t=>{
- if(!model||conflict||approved!==stamp()||!fields().title)return;
+ if(conflict||!fields().title)return;
+ if(localFile){await sendLocal(t);return;}
+ if(!model||approved!==stamp())return;
  if(!pending&&dirty()){
   status('Сохраняю настройки публикации…');
   const previousCheck=model.checkId,payload=fields();
