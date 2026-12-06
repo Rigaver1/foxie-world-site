@@ -25,7 +25,7 @@ const artLink=(id)=>'#studio-art-'+id;
 const currentRoute=()=>location.hash.replace(/^#/,'')||'home';
 const dialog=el('dialog',null,'fsap-editor');dialog.id='fsap-art-dialog';dialog.setAttribute('aria-labelledby','fsap-title');
 dialog.innerHTML=`<header><div><small>FOXIE STUDIO / СЕРВЕРНАЯ ПУБЛИКАЦИЯ</small><h2 id="fsap-title">Публикация арта</h2></div><button type="button" data-action="close" aria-label="Закрыть публикацию арта">×</button></header>
-<p data-part="stage" class="fsap-stage"></p><p data-part="status" role="status" aria-live="polite"></p><div class="fsap-layout">
+<p data-part="stage" class="fsap-stage"></p><p data-part="status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></p><div class="fsap-layout">
 <aside><details class="fsap-drafts"><summary>Незавершённое и опубликованное</summary><button type="button" data-action="new">Новый арт</button><ul data-part="drafts"></ul></details></aside>
 <section><div data-part="asset"><div class="fsap-file"><label for="fsap-art-image"><span class="fsap-file-button">Выбрать файл арта</span><input id="fsap-art-image" type="file" name="image" accept="image/png,image/jpeg,image/webp" aria-describedby="fsap-file-limits"></label><small id="fsap-file-limits">Статичный PNG, JPEG или WebP до 8 МиБ. Оригинал сохраняется без изменений в закрытом хранилище. Отдельное публичное превью создаётся автоматически.</small></div><p data-part="fileSummary" class="fsap-file-summary"></p>
 <div class="fsap-actions"><button type="button" data-action="upload" hidden>Повторить подготовку файла</button><button type="button" data-action="review" hidden>Загрузить предпросмотр</button><button type="button" data-action="reload" hidden>Обновить версию, не теряя текст</button></div>
@@ -59,7 +59,18 @@ function showCollections(id){
 }
 const selected=()=>heroInputs().filter(x=>x.checked).map(x=>x.value);
 const normalizedHeroes=ids=>Object.keys(heroNames).filter(id=>Array.isArray(ids)&&ids.includes(id));
-function status(text){part('status').textContent=text;}
+function status(text){
+ const note=part('status');
+ note.removeAttribute('style');
+ note.textContent=text;
+}
+function publicationNotice(){
+ const note=part('status');
+ const mark=el('span','✓');mark.setAttribute('aria-hidden','true');
+ note.replaceChildren(mark,document.createTextNode(' '),el('strong','Опубликовано'),document.createTextNode(' · Арт уже в Галерее и Ленте.'));
+ note.style.cssText='padding:12px 14px;border:1px solid #6ec69b;border-radius:10px;background:#19342b;color:#e5fff0;overflow-wrap:anywhere;scroll-margin-block:14px';
+ note.focus();
+}
 function stamp(){return model?`${model.id}/${model.draftRevision}/${model.checkId}`:'';}
 function fields(){return {title:form.elements.title.value.trim(),body:form.elements.body.value,...(attributionEnabled?{author:form.elements.author.value,heroIds:selected(),collectionId:collectionSelect.value||null}: {})};}
 function dirty(){const f=fields();return model?(f.title!==model.title||f.body!==model.body||(attributionEnabled&&(f.author!==(model.author||'studio')||f.heroIds.join()!==normalizedHeroes(model.heroIds).join()||f.collectionId!==(model.collectionId||null)))):!!(f.title||f.body||f.author&&f.author!=='studio'||f.heroIds?.length||f.collectionId);}
@@ -250,7 +261,9 @@ form.addEventListener('submit',e=>{e.preventDefault();void run(async t=>{
   expectedDraftRevision:model.draftRevision,previewCheckId:model.checkId,expectedArtRevisionLock:model.artRevisionLock});
  publicChange();if(!live(t))return;
  const next=await privateJSON(drafts+'/'+model.id);if(!live(t))return;
- install(next);void syncList(t);status(next.state==='archived'?'Команда подтверждена; сейчас арт уже в архиве.':'Арт опубликован в Галерее и Ленте.');
+ install(next);void syncList(t);
+ if(next.state==='published'&&idOK(next.artId))publicationNotice();
+ else status(next.state==='archived'?'Команда подтверждена; сейчас арт уже в архиве.':'Не удалось подтвердить, что арт виден в Галерее и Ленте.');
 });});
 action('archive').addEventListener('click',()=>{part('archiveConfirm').hidden=false;action('archiveYes').focus();});
 action('archiveNo').addEventListener('click',()=>{part('archiveConfirm').hidden=true;action('archive').focus();});
