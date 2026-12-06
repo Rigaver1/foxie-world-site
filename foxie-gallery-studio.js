@@ -11,8 +11,9 @@
     const artId=row.artId.toLowerCase(), title=typeof row.title==='string'?row.title.trim():'';
     const date=Date.parse(row.publishedAt);
     if(!title||title.length>120||!Number.isFinite(date)||date>Date.now()+60000)return null;
+    const locked=row.access==='paid';
     let url;
-    try{
+    if(!locked)try{
       url=new URL(api.previewURL(artId),location.href);
       const publicPath='/artworks/'+artId+'/preview';
       const loopback=location.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(location.hostname);
@@ -26,8 +27,8 @@
     return Object.freeze({
       id:prefix+artId, studioPublicArt:true, studioArtId:artId, kind:'arts',
       title, desc:typeof row.body==='string'?row.body.slice(0,2400):'',
-      hero:'', heroes:Array.isArray(row.heroIds)?Object.keys(heroNames).filter(id=>row.heroIds.includes(id)).map(id=>heroNames[id]):[], tags:[], collection:typeof row.collectionName==='string'?row.collectionName:'', access:'free', price:0, publishedAt:date,
-      preview:url.href, width:size(row.width), height:size(row.height)
+      hero:'', heroes:Array.isArray(row.heroIds)?Object.keys(heroNames).filter(id=>row.heroIds.includes(id)).map(id=>heroNames[id]):[], tags:[], collection:typeof row.collectionName==='string'?row.collectionName:'', serverLocked:locked, access:locked?'paid':'free', price:0, publishedAt:date,
+      preview:locked?'':url.href, width:size(row.width), height:size(row.height)
     });
   }
   function notify(){
@@ -71,7 +72,7 @@
       try{a=normalize(await api.detail(id),api);}catch{return false;}
       if(!a||a.studioArtId!==id.toLowerCase())return false;
       entries.set(a.id,a);
-      return !!window.fm2Gallery?.view(a.id,[a.id],trigger);
+      return !a.serverLocked&&!!window.fm2Gallery?.view(a.id,[a.id],trigger);
     }
   });
   Object.defineProperty(window,'foxieGalleryStudio',{value:controller});
