@@ -1,0 +1,12 @@
+html body :is(a[href="#admin"],[onclick*="go('admin')"],[onclick*="fx49FeedOpenStudio("],[onclick*="fx49FeedStudio("]){display:none!important}
+#foxie-account-dlg[open]{display:flex;flex-direction:column;gap:12px;max-height:calc(100dvh - 2rem);width:min(28rem,calc(100vw - 2rem));padding:1.25rem;border:1px solid #73526c;border-radius:20px;background:#1a1523;color:#f8edf7;box-shadow:0 12px 64px #000b;font:16px/1.45 system-ui;overflow:auto}
+#foxie-account-dlg::backdrop{background:#0b0810b8;backdrop-filter:blur(5px)}
+#foxie-account-dlg[hidden],#foxie-account-dlg [hidden]{display:none!important}
+#foxie-account-dlg h2,#foxie-account-dlg p{margin:0}
+#foxie-account-dlg header{display:flex;justify-content:space-between;align-items:center;gap:12px;position:static;background:none;padding:0;border:0}
+#foxie-account-dlg form,#foxie-account-dlg label,#foxie-account-dlg .acct-actions{display:grid;gap:8px}
+#foxie-account-dlg form{gap:12px}
+#foxie-account-dlg input,#foxie-account-dlg textarea,#foxie-account-dlg button{font:inherit;border:1px solid #896d87;border-radius:10px;background:#282031;color:inherit;padding:.62rem .75rem;min-height:44px}
+#foxie-account-dlg button[type=submit],#foxie-account-studio{background:#f9b5d7;color:#241321;font-weight:650}
+#foxie-account-dlg :focus-visible{outline:2px solid #a9ddff;outline-offset:2px}
+#foxie-account-studio-note{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 16px;margin:12px auto;width:min(92%,75rem);border:1px solid #73526c;border-radius:12px;background:#21192c;color:#f8edf7}
