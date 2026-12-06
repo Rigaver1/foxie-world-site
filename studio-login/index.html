@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://msrbkztfdemgntujpygh.supabase.co; base-uri 'none'; form-action 'none'"><title>Вход в FOXIE · тест Studio</title>
+<link rel="stylesheet" href="auth.css"><script src="auth.js" defer></script>
+<main><p>FOXIE WORLD · Тест Studio</p><h1>Вход в FOXIE</h1>
+<p id="status" role="status" aria-live="polite">Вы можете продолжить как гость.</p>
+<form id="signin"><label>Электронная почта <input required type="email" name="email" autocomplete="username" maxlength="254"></label>
+<label>Пароль <input required type="password" name="password" autocomplete="current-password"></label><button>Войти</button></form>
+<p><a href="https://miafan.ru/">На сайт FOXIE</a> <button type="button" id="logout" hidden>Выйти</button></p>
+<section id="studio" hidden><h2>FOXIE Studio: черновики</h2><p>Черновики видны только администратору и не публикуются на сайте.</p>
+<form id="draft"><label>Название <input required name="title" maxlength="120"></label><label>Текст <textarea name="body" maxlength="2000" rows="5"></textarea></label><button>Сохранить черновик</button></form>
+<h3>Последние черновики</h3><ul id="drafts"></ul></section>
+</main></html>
+
