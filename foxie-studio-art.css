@@ -27,3 +27,6 @@
  .fsap-editor .fsap-release [data-action=publish]:not(:disabled){background:#465b9e;color:#fff4fb;border:none}
  .fsap-editor .fsap-stage{position:sticky;top:0;z-index:3;box-shadow:0 6px 12px #100b179c}
 }
+
+.fsap-editor [data-part=preview] img{max-height:min(37dvh,430px)}
+.fsap-editor [data-part=form]{margin-block:.75rem}
