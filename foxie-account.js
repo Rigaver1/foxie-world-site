@@ -12,9 +12,12 @@ const login=get('login'), draftForm=get('draft-form');
 const RESUME_KEY='foxie.auth.tab.v1'+(config?'.'+new URL(API).hostname:'');
 let current=null, epoch=0, opener=null, mode='account', refreshTimer, renewal=null;
 let resumeToken='';let restoring=false;
-function readResume(){try{return sessionStorage.getItem(RESUME_KEY)||'';}catch{return '';}}
+// Keep a signed-in preview frame independent of the desktop session.
+const embeddedAccount=window.self!==window.top;
+function readResume(){if(embeddedAccount)return '';try{return sessionStorage.getItem(RESUME_KEY)||'';}catch{return '';}}
 function writeResume(value){
  resumeToken=value||'';
+ if(embeddedAccount)return;
  try{if(resumeToken)sessionStorage.setItem(RESUME_KEY,resumeToken);else sessionStorage.removeItem(RESUME_KEY);}catch{}
 }
 resumeToken=readResume();
