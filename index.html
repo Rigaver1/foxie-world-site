@@ -8314,7 +8314,11 @@ const foxContentAccessBase=access,foxViewerRecordBase=ivRecord,foxDetailRouteBas
 const foxShowPostBase=showPost,foxShowProductBase=showProduct,foxAddToCartBase=add;
 const foxTierRank=['BASIC','PREMIUM','VIP'];
 function foxEntitlement(record,now=Date.now()){
-  if(record?.studioPublicArt&&record.serverLocked)return {listed:true,owned:false,unlocked:false,canOpen:true,pageLimit:0,basis:'paid',state:'paid',label:'Платный арт'};
+  if(record?.studioPublicArt&&record.serverLocked){
+    const club=record.access==='club',mode=club?'club':'paid';
+    const tier=club?['','Basic','Premium','VIP'][record.clubTier]:'';
+    return {listed:true,owned:false,unlocked:false,canOpen:true,pageLimit:0,basis:mode,state:mode,label:club?'FOXIE CLUB · '+(tier||'Тариф'):'Платный арт'};
+  }
   const listed=foxPublic(record), archived=!!record&&(record.archived===true||record.status==='archived');
   const owned=!!record&&isOwned(record.id);
   const count=Array.isArray(record?.pages)?record.pages.length:0;
@@ -12149,7 +12153,8 @@ mrClose=function(back=true){
   }
   function tile(live,i){
     if(live.studioPublicArt&&live.serverLocked){
-      return `<article class="fm3-tile" data-g-card="${esc(live.id)}" data-g-access="paid"><a class="fm3-open fsap-locked-card" aria-label="${esc(live.title+' · Платный арт')}" href="#studio-art-${esc(live.studioArtId)}"><span aria-hidden="true">🔒</span><strong>Платный арт</strong><small>${esc(live.title)}</small></a></article>`;
+      const lock=foxEntitlement(live);
+      return `<article class="fm3-tile" data-g-card="${esc(live.id)}" data-g-access="${lock.state}"><a class="fm3-open fsap-locked-card" aria-label="${esc(live.title+' · '+lock.label)}" href="#studio-art-${esc(live.studioArtId)}"><span aria-hidden="true">🔒</span><strong>${esc(lock.label)}</strong><small>${esc(live.title)}</small></a></article>`;
     }
     const isBundle=bundle(live),a=isBundle?live:edition(live),r=foxEntitlement(a),src=isBundle?safeimg(foxShopPoster(a)):poster(live);
     return `<article class="fm3-tile" data-g-card="${esc(a.id)}" data-g-access="${r.state}">
@@ -15668,4 +15673,4 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
 #app .roy-kicker .foxie-brand-mark{width:30px;height:32px}
 @media(max-width:360px){body>header nav #logo.foxie-brand-wide{width:95px!important}}
 </style>
-<script>window.foxieStudioConfig=Object.freeze({enabled:true})</script><script src="./foxie-account.js?v=session3-studio6"></script><script src="./foxie-studio-art.js?v=8"></script><script src="./foxie-gallery-studio.js?v=3"></script><script src="./foxie-living-feed-server.js?v=3"></script><script src="./foxie-mobile-preview.js?v=1"></script></body></html>
+<script>window.foxieStudioConfig=Object.freeze({enabled:true})</script><script src="./foxie-account.js?v=session3-studio9"></script><script src="./foxie-studio-art.js?v=9"></script><link rel="stylesheet" href="./foxie-club-members.css?v=1"><script src="./foxie-club-members.js?v=1"></script><script src="./foxie-gallery-studio.js?v=4"></script><script src="./foxie-living-feed-server.js?v=4"></script><script src="./foxie-mobile-preview.js?v=1"></script></body></html>
