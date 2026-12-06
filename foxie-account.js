@@ -1,6 +1,7 @@
 (()=>{'use strict';
-const API='https://msrbkztfdemgntujpygh.supabase.co';
-const KEY='sb_publishable_0tKUV9vbjrrYF5ZYex6vrw_n8C_Uvmt';
+const config=window.foxieAuthConfig;
+const API=config?.url||'https://msrbkztfdemgntujpygh.supabase.co';
+const KEY=config?.key||'sb_publishable_0tKUV9vbjrrYF5ZYex6vrw_n8C_Uvmt';
 const dlg=document.createElement('dialog');
 dlg.id='foxie-account-dlg';
 dlg.setAttribute('aria-labelledby','foxie-account-title');
@@ -8,7 +9,7 @@ dlg.innerHTML='<header><h2 id="foxie-account-title">Вход в FOXIE</h2><butto
 document.body.append(dlg);
 const get=s=>document.getElementById('foxie-account-'+s);
 const login=get('login'), draftForm=get('draft-form');
-const RESUME_KEY='foxie.auth.tab.v1';
+const RESUME_KEY='foxie.auth.tab.v1'+(config?'.'+new URL(API).hostname:'');
 let current=null, epoch=0, opener=null, mode='account', refreshTimer, renewal=null;
 let resumeToken='';let restoring=false;
 function readResume(){try{return sessionStorage.getItem(RESUME_KEY)||'';}catch{return '';}}
@@ -18,7 +19,52 @@ function writeResume(value){
 }
 resumeToken=readResume();
 const admin=()=>!!current&&current.admin&&Date.now()<current.expires;
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin}),writable:false,configurable:false});
+/* Keep bearer tokens in this closure. Logical routes are not arbitrary URLs,
+   and production remote writes require an explicit switch and exact origin. */
+const STUDIO_ORIGIN='https://msrbkztfdemgntujpygh.supabase.co';
+const STUDIO_EDGE=STUDIO_ORIGIN+'/functions/v1/foxie-studio-art/';
+const STUDIO_UUID='[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}';
+function studioDestination(){
+ if(location.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(location.hostname))return '/api/v1/';
+ if(location.origin==='https://miafan.ru'&&window.foxieStudioConfig?.enabled===true&&
+    (API===STUDIO_ORIGIN||API===STUDIO_ORIGIN+'/'))return STUDIO_EDGE;
+ return '';
+}
+function studioPath(path,method){
+ if(typeof path!=='string'||path.length>256)return '';
+ const endpoint=path.slice('/api/v1/'.length);
+ if(!path.startsWith('/api/v1/'))return '';
+ if(endpoint==='studio/art-drafts'&&['GET','POST'].includes(method))return endpoint;
+ const row=new RegExp('^studio/art-drafts/('+STUDIO_UUID+')(?:/(upload|publish|preview))?(\\?[^#]*)?$').exec(endpoint);
+ if(row){
+  const [,id,action,query]=row;
+  const canonical='studio/art-drafts/'+id+(action?'/'+action:'');
+  if(!query&&(!action&&['GET','PATCH'].includes(method)||['upload','publish'].includes(action)&&method==='POST'))return canonical;
+  if(action==='preview'&&method==='GET'&&query){
+   const params=new URLSearchParams(query), revision=params.get('revision'), check=params.get('check');
+   if([...params].length===2&&/^[1-9][0-9]{0,9}$/.test(revision||'')&&new RegExp('^'+STUDIO_UUID+'$').test(check||''))
+     return canonical+'?'+new URLSearchParams({revision,check});
+  }
+ }
+ if(method==='POST'&&new RegExp('^studio/artworks/'+STUDIO_UUID+'/archive$').test(endpoint))return endpoint;
+ return '';
+}
+async function studioRequest(path,{method='GET',body,headers}={}){
+ const base=studioDestination(),endpoint=studioPath(path,method);
+ if(!base||!endpoint)throw new Error('Unsupported Studio request');
+ if(!admin())throw Object.assign(new Error('Studio session required'),{code:'SESSION_REQUIRED'});
+ const ticket=epoch, args=new Headers();
+ for(const [key,value] of new Headers(headers)){
+  if(!['content-type','idempotency-key','x-foxie-draft-revision'].includes(key))throw new Error('Unsupported Studio header');
+  args.set(key,value);
+ }
+ args.set('Authorization','Bearer '+current.token);
+ const response=await fetch(base+endpoint,{method,headers:args,body,credentials:base===STUDIO_EDGE?'omit':'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
+ if(ticket!==epoch||!admin())throw Object.assign(new Error('Studio session changed'),{code:'SESSION_REQUIRED'});
+ if(response.status===403){current.admin=false;goHomeIfAdmin();sync();}
+ return response;
+}
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,studioRequest}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('close'):current?get('profile'):login.elements.email).focus();}
 function paint(msg=''){
