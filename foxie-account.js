@@ -8,17 +8,25 @@ dlg.innerHTML='<header><h2 id="foxie-account-title">Вход в FOXIE</h2><butto
 document.body.append(dlg);
 const get=s=>document.getElementById('foxie-account-'+s);
 const login=get('login'), draftForm=get('draft-form');
-let current=null, epoch=0, opener=null, mode='account', refreshTimer;
+const RESUME_KEY='foxie.auth.tab.v1';
+let current=null, epoch=0, opener=null, mode='account', refreshTimer, renewal=null;
+let resumeToken='';let restoring=false;
+function readResume(){try{return sessionStorage.getItem(RESUME_KEY)||'';}catch{return '';}}
+function writeResume(value){
+ resumeToken=value||'';
+ try{if(resumeToken)sessionStorage.setItem(RESUME_KEY,resumeToken);else sessionStorage.removeItem(RESUME_KEY);}catch{}
+}
+resumeToken=readResume();
 const admin=()=>!!current&&current.admin&&Date.now()<current.expires;
 Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
-function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(current?get('profile'):login.elements.email).focus();}
+function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('close'):current?get('profile'):login.elements.email).focus();}
 function paint(msg=''){
  const signed=!!current, work=mode==='drafts'&&admin();
  get('title').textContent=work?'Серверные черновики':signed?'Ваш аккаунт FOXIE':'Вход в FOXIE';
- login.hidden=signed;get('actions').hidden=!signed||work;get('studio').hidden=!admin();
+ login.hidden=signed||restoring;get('actions').hidden=!signed||work||restoring;get('studio').hidden=!admin()||restoring;
  get('drafts').hidden=!work;
- notify(msg||(signed?(admin()?'Администратор FOXIE':'Аккаунт читателя'):'Войди с почтой и паролем или закрой окно, чтобы продолжить как гость.'));
+ notify(msg||(restoring?'Восстанавливаю вход…':signed?(admin()?'Администратор FOXIE':'Аккаунт читателя'):'Войди с почтой и паролем или закрой окно, чтобы продолжить как гость.'));
 }
 function goHomeIfAdmin(){
  if(!/^#admin(?:[/?-]|$)/i.test(location.hash))return;
@@ -26,7 +34,7 @@ function goHomeIfAdmin(){
  if(typeof render==='function')render();
 }
 function clear(){
- ++epoch;current=null;clearTimeout(refreshTimer);mode='account';
+ ++epoch;current=null;restoring=false;writeResume('');clearTimeout(refreshTimer);mode='account';
  login.reset();draftForm.reset();get('draft-list').replaceChildren();goHomeIfAdmin();syncStudio();syncEntries();
 }
 async function request(path,{method='GET',body,token}={}){
@@ -44,17 +52,57 @@ async function confirmRole(expected=current){
  expected.admin=chooseRole(rows);if(!expected.admin){mode='account';goHomeIfAdmin();syncStudio();}syncEntries();
  return expected.admin;
 }
+function sessionOf(result){
+ const ttl=Number(result?.expires_in);
+ if(typeof result?.access_token!=='string'||!result.access_token||typeof result.refresh_token!=='string'||!result.refresh_token||!Number.isFinite(ttl)||ttl<=0)throw new Error('Empty session');
+ return {token:result.access_token,refresh:result.refresh_token,expires:Date.now()+ttl*1000,admin:false};
+}
+function scheduleRefresh(){
+ clearTimeout(refreshTimer);
+ if(current&&resumeToken)refreshTimer=setTimeout(()=>renew(false),Math.max(1000,current.expires-Date.now()-Math.min(60000,(current.expires-Date.now())/2)));
+}
+function renew(initial){
+ if(renewal||!resumeToken)return renewal;
+ clearTimeout(refreshTimer);
+ const ticket=epoch, previous=current, seed=resumeToken;
+ if(initial){restoring=true;paint();}
+ renewal=(async()=>{
+  try{
+   const next=sessionOf(await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:seed}}));
+   if(ticket!==epoch)return;
+   writeResume(next.refresh);
+   const rows=await request('/rest/v1/foxie_studio_admins?select=user_id&limit=1',{token:next.token});
+   if(ticket!==epoch)return;
+   next.admin=chooseRole(rows);current=next;restoring=false;
+   if(!admin()){mode='account';goHomeIfAdmin();}
+   else if(initial&&location.hash==='#admin'&&typeof render==='function')render();
+   paint();sync();scheduleRefresh();
+  }catch(e){
+   if(ticket!==epoch)return;
+   if(e.status===400||e.status===401||e.status===403){clear();paint('Сеанс закончился. Войдите снова.');return;}
+   restoring=false;
+   if(initial||!previous||Date.now()>=previous.expires){
+    current=null;mode='account';goHomeIfAdmin();sync();
+    paint('Не удалось восстановить вход. При доступной сети попробуйте снова.');
+   }else{
+    previous.admin=false;mode='account';goHomeIfAdmin();sync();paint('Не удалось перепроверить права. Пробую восстановить соединение.');
+   }
+   refreshTimer=setTimeout(()=>renew(!current),30000);
+  }
+ })().finally(()=>{renewal=null;});
+ return renewal;
+}
+window.addEventListener('online',()=>{if(resumeToken&&!current)renew(true);});
 login.addEventListener('submit',async e=>{
- e.preventDefault();const button=login.querySelector('button');if(button.disabled)return;
+ e.preventDefault();const button=login.querySelector('button');if(button.disabled||restoring)return;
  button.disabled=true;const values=new FormData(login);const ticket=++epoch;
  login.elements.password.value='';notify('Проверяю вход…');
  try{
   const result=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:String(values.get('email')).trim(),password:String(values.get('password'))}});
   if(ticket!==epoch)return;
-  if(!result?.access_token||!Number.isFinite(Number(result.expires_in))||Number(result.expires_in)<1)throw new Error('Empty session');
-  current={token:result.access_token,expires:Date.now()+Number(result.expires_in)*1000,admin:false};
+  current=sessionOf(result);
   await confirmRole();if(ticket!==epoch)return;
-  login.reset();refreshTimer=setTimeout(()=>{clear();paint('Сеанс закончился. Войдите снова.');},Math.min(Number(result.expires_in)*1000,3600000));
+  writeResume(current.refresh);login.reset();scheduleRefresh();
   mode='account';paint();if(dlg.open)dlg.close();go('home');syncEntries();syncStudio();
  }catch(e){if(ticket===epoch){clear();paint(e.status===400||e.status===401?'Не удалось войти. Проверьте почту и пароль.':'Не удалось проверить вход. Попробуйте ещё раз.');}}
  finally{button.disabled=false;}
@@ -167,5 +215,5 @@ watcher.observe(document.getElementById('app'),{childList:true,subtree:true});
 watcher.observe(document.getElementById('navlinks'),{childList:true});
 function observeMobile(){const target=document.querySelector('#fm2-menu .fm2-menu-items');if(target)watcher.observe(target,{childList:true});syncEntries();}
 new MutationObserver(observeMobile).observe(document.body,{childList:true});
-observeMobile();if(!admin())goHomeIfAdmin();
+observeMobile();if(resumeToken)renew(true);else if(!admin())goHomeIfAdmin();
 })();
