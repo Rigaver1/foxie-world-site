@@ -242,6 +242,30 @@ document.addEventListener('click',e=>{
  if(current){go('profile');return;}
  closeMobileMenu();openFrom(hit);
 },true);
+// The public domain has no local write fallback. Keep the offline editor in the
+// portable build, without changing or deleting any saved browser data.
+const publicStudio=location.origin==='https://miafan.ru';
+if(publicStudio&&typeof adminPage==='function'){
+ adminPage=function(){
+  if(!admin())return page('FOXIE Studio','Для работы нужен аккаунт администратора.', '');
+  return page('FOXIE Studio','Публикации и права доступа сохраняются на сервере.',
+   `<section class="fox-studio-dashboard" aria-labelledby="fox-studio-sections">
+    <header><h2 id="fox-studio-sections">Рабочие разделы</h2><p>Галерея публикует в Галерею и Ленту. Тарифы выдаются через «Участники FOXIE CLUB».</p></header>
+    <nav class="fox-studio-modules" aria-label="Редакторы Studio">
+     <button class="fox-studio-module" type="button" aria-label="Редактор артов" data-studio-module="arts" aria-haspopup="dialog">
+      <span><strong>Галерея</strong><small>Опубликовать арт на сайте</small></span>
+     </button>
+    </nav>
+   </section>
+   <section class="fox-studio-dashboard" aria-labelledby="fox-studio-progress">
+    <header><h2 id="fox-studio-progress">Ещё не подключены к серверу</h2><p>Эти редакторы пока не принимают публикации.</p></header>
+    <ul class="fox-studio-modules" aria-label="Разделы в разработке">
+     <li>Новости и публикации</li><li>Манга</li><li>Наборы магазина</li><li>Интерфейс сайта</li><li>Героини</li>
+     <li>Клубный контент и голосования</li><li>Заказы</li><li>Модерация и журнал</li>
+    </ul>
+   </section>`);
+ };
+}
 function syncStudio(){
  const old=document.getElementById('foxie-account-studio-note');
  const root=document.getElementById('app');
@@ -250,7 +274,8 @@ function syncStudio(){
  if(old||!root)return;
  const banner=document.createElement('aside');banner.id='foxie-account-studio-note';
  const note=document.createElement('span');
- note.textContent=studioDestination()?'Галерея публикует арты на сайт. Остальные редакторы сохраняют изменения в этом браузере.':'Подключение к серверной публикации недоступно. Обновите страницу. Локальные инструменты работают только в этом браузере.';
+ note.textContent=publicStudio?'Серверная Studio. Черновики текстов не публикуются.':
+  studioDestination()?'Галерея публикует арты на сайт. Остальные редакторы сохраняют изменения в этом браузере.':'Локальные инструменты работают только в этом браузере.';
  const availability=document.createElement('span');availability.dataset.fsapAvailability='1';availability.setAttribute('role','status');
  const button=document.createElement('button');button.type='button';button.className='btn outline';button.textContent='Черновики текстов';
  button.addEventListener('click',()=>draftScreen(button));banner.append(note,button,availability);root.prepend(banner);
@@ -291,6 +316,8 @@ watcher.observe(document.getElementById('app'),{childList:true,subtree:true});
 watcher.observe(document.getElementById('navlinks'),{childList:true});
 function observeMobile(){const target=document.querySelector('#fm2-menu .fm2-menu-items');if(target)watcher.observe(target,{childList:true});syncEntries();}
 new MutationObserver(observeMobile).observe(document.body,{childList:true});
-observeMobile();if(resumeToken)renew(true);else if(!admin())goHomeIfAdmin();
+observeMobile();
+if(publicStudio&&location.hash==='#admin'&&typeof render==='function')render(false);
+if(resumeToken)renew(true);else if(!admin())goHomeIfAdmin();
 })();
 
