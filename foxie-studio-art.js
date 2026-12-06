@@ -30,17 +30,39 @@ dialog.innerHTML=`<header><div><small>FOXIE STUDIO / СЕРВЕРНАЯ ПУБЛ
 <section><div data-part="asset"><div class="fsap-file"><label for="fsap-art-image"><span class="fsap-file-button">Выбрать файл арта</span><input id="fsap-art-image" type="file" name="image" accept="image/png,image/jpeg,image/webp" aria-describedby="fsap-file-limits"></label><small id="fsap-file-limits">Статичный PNG, JPEG или WebP до 8 МиБ. Оригинал сохраняется без изменений в закрытом хранилище. Отдельное публичное превью создаётся автоматически.</small></div><p data-part="fileSummary" class="fsap-file-summary"></p>
 <div class="fsap-actions"><button type="button" data-action="upload" hidden>Повторить подготовку файла</button><button type="button" data-action="review" hidden>Загрузить предпросмотр</button><button type="button" data-action="reload" hidden>Обновить версию, не теряя текст</button></div>
 <figure data-part="preview" hidden><img alt="Предпросмотр одного арта"><figcaption>Предпросмотр · не публикует материал</figcaption></figure>
-<form data-part="form" id="fsap-art-form" hidden><label>Название<input name="title" maxlength="120" required></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label></form>
+<form data-part="form" id="fsap-art-form" hidden><label>Название<input name="title" maxlength="120" required></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label><div data-part="attribution" hidden><label>От кого<select name="author"></select></label><fieldset data-part="heroes"><legend>Кто на арте</legend></fieldset><label>В какую подборку<select name="collectionId"></select></label><div class="fsap-actions"><button type="button" data-action="collectionsRetry" hidden>Обновить список подборок</button></div><details data-part="newCollection"><summary>Создать подборку</summary><label>Название новой подборки<input name="collectionName" maxlength="80"></label><button type="button" data-action="collectionCreate">Создать</button></details><p>Доступ: бесплатно</p></div></form>
 <div class="fsap-actions"><button type="button" data-action="archive" hidden>Архивировать арт</button></div>
 <div data-part="archiveConfirm" hidden><p>Арт исчезнет из Галереи и Ленты. Файлы и прежние связи останутся.</p><div class="fsap-actions"><button type="button" data-action="archiveYes">Подтвердить архив</button><button type="button" data-action="archiveNo">Отмена</button></div></div>
 <div data-part="links" hidden><p>Где видно: Галерея, Лента FOXIE.</p><div class="fsap-actions"><a data-part="openArt">Открыть арт</a><a href="#gallery">В Галерею</a><a href="#feed">В Ленту</a></div></div></div></section></div><div class="fsap-release" data-part="release" hidden><span>Готово к выпуску в Галерею и Ленту</span><button type="submit" form="fsap-art-form" data-action="publish">Опубликовать арт</button></div>`;
 const part=name=>dialog.querySelector(`[data-part="${name}"]`);
 const action=name=>dialog.querySelector(`[data-action="${name}"]`);
+const heroNames=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна'});
+let attributionEnabled=false;
 const form=part('form'),file=dialog.querySelector('[name=image]');
+const setup=part('attribution');
+function option(select,id,label){const node=el('option',label);node.value=id;select.append(node);}
+option(form.elements.author,'studio','FOXIE Studio');
+for(const [id,name] of Object.entries(heroNames)){
+ option(form.elements.author,id,name);
+ const label=el('label'); const input=el('input'); input.type='checkbox';input.name='heroIds';input.value=id;
+ label.style.cssText='display:flex;align-items:center;gap:.45rem;min-height:44px';
+ input.style.cssText='width:auto;min-width:1rem';label.append(input,document.createTextNode(name));part('heroes').append(label);
+}
+const heroInputs=()=>[...part('heroes').querySelectorAll('input')];
+const collectionSelect=form.elements.collectionId;
+let collections=new Map(),collectionsReady=false;
+function showCollections(id){
+ collectionSelect.replaceChildren();option(collectionSelect,'','Без подборки');
+ for(const row of collections.values())option(collectionSelect,row.id,row.name);
+ if(idOK(id)&&!collections.has(id))option(collectionSelect,id,'Текущая подборка');
+ collectionSelect.value=id||'';
+}
+const selected=()=>heroInputs().filter(x=>x.checked).map(x=>x.value);
+const normalizedHeroes=ids=>Object.keys(heroNames).filter(id=>Array.isArray(ids)&&ids.includes(id));
 function status(text){part('status').textContent=text;}
 function stamp(){return model?`${model.id}/${model.draftRevision}/${model.checkId}`:'';}
-function fields(){return {title:form.elements.title.value.trim(),body:form.elements.body.value};}
-function dirty(){const f=fields();return model?(f.title!==model.title||f.body!==model.body):!!(f.title||f.body);}
+function fields(){return {title:form.elements.title.value.trim(),body:form.elements.body.value,...(attributionEnabled?{author:form.elements.author.value,heroIds:selected(),collectionId:collectionSelect.value||null}: {})};}
+function dirty(){const f=fields();return model?(f.title!==model.title||f.body!==model.body||(attributionEnabled&&(f.author!==(model.author||'studio')||f.heroIds.join()!==normalizedHeroes(model.heroIds).join()||f.collectionId!==(model.collectionId||null)))):!!(f.title||f.body||f.author&&f.author!=='studio'||f.heroIds?.length||f.collectionId);}
 function clearPreview(){if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';approved='';part('preview').hidden=true;part('preview').querySelector('img').removeAttribute('src');}
 let conflict=false;
 function controls(){
@@ -54,6 +76,11 @@ function controls(){
  part('links').hidden=model?.state!=='published'||!idOK(model?.artId);
  if(!part('links').hidden)part('openArt').href=artLink(model.artId);
  form.elements.title.disabled=lock||archived;form.elements.body.disabled=lock||archived;
+ setup.hidden=!attributionEnabled;form.elements.author.disabled=lock||archived;
+ for(const field of heroInputs())field.disabled=lock||archived;
+ collectionSelect.disabled=lock||archived||!collectionsReady;
+ action('collectionsRetry').hidden=collectionsReady;action('collectionsRetry').disabled=lock;
+ action('collectionCreate').disabled=lock||archived||!collectionsReady;form.elements.collectionName.disabled=lock||archived;
  action('new').disabled=lock;action('reload').hidden=!conflict||!model;action('reload').disabled=lock;
  for(const cell of part('drafts').querySelectorAll('button'))cell.disabled=lock;
  action('upload').hidden=!selected||working||archived||conflict;
@@ -73,6 +100,12 @@ function install(next,{keepText=false,keepFile=false}={}){
  model=next;pending=null;conflict=false;clearPreview();part('archiveConfirm').hidden=true;
  form.elements.title.value=keepText?chosen.title:next?.title||'';
  form.elements.body.value=keepText?chosen.body:next?.body||'';
+ form.elements.author.value=keepText?chosen.author||'studio':Object.hasOwn(heroNames,next?.author)?next.author:'studio';
+ const ids=keepText?chosen.heroIds||[]:normalizedHeroes(next?.heroIds);
+ for(const field of heroInputs())field.checked=ids.includes(field.value);
+ showCollections(keepText?chosen.collectionId:next?.collectionId);
+ form.elements.collectionName.value='';
+ part('newCollection').open=false;
  if(!keepFile)file.value='';
  controls();
 }
@@ -122,6 +155,28 @@ async function list(t){
  }));
 }
 async function syncList(t){try{await list(t);}catch{}}
+const collectionPath='studio/art-collections';
+async function syncCollections(t){
+ if(!attributionEnabled)return;
+ try{
+  const result=await privateJSON(collectionPath);
+  if(!live(t))return;
+  if(!Array.isArray(result?.items))throw Error('Bad collection list');
+  collections=new Map(result.items.filter(c=>idOK(c?.id)&&typeof c.name==='string').map(c=>[c.id,c]));
+  collectionsReady=true;showCollections(collectionSelect.value);controls();
+ }catch{if(live(t)){collectionsReady=false;controls();}}
+}
+action('collectionsRetry').addEventListener('click',()=>void syncCollections(lifetime));
+action('collectionCreate').addEventListener('click',()=>run(async t=>{
+ const name=form.elements.collectionName.value.trim();
+ if(!name){status('Введите название подборки.');return;}
+ const row=await privateJSON(collectionPath,jsonOptions('POST',{name}));
+ if(!live(t))return;
+ if(!idOK(row?.id)||typeof row.name!=='string')throw Object.assign(new Error(),{code:'WRITE_RETRYABLE'});
+ collections.set(row.id,row);showCollections(row.id);form.elements.collectionName.value='';
+ part('newCollection').open=false;status('Подборка выбрана. Арт пока не опубликован.');
+}));
+form.elements.collectionName.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();action('collectionCreate').click();}});
 async function review(t){
  if(!model?.checkId)return;
  const version=stamp(), query=new URLSearchParams({revision:model.draftRevision,check:model.checkId});
@@ -145,7 +200,7 @@ function open(t){
  if(dialog.open)return;
  opener=t;install(null);dialog.querySelector('.fsap-drafts').open=false;
  status('Выберите файл. Предпросмотр появится автоматически.');part('drafts').replaceChildren();dialog.showModal();file.focus();
- void syncList(lifetime);
+ void syncList(lifetime);void syncCollections(lifetime);
 }
 function close(){if(mayDiscard())dialog.close();else if(pending)status('Результат команды не подтверждён. Повторите то же действие, чтобы его узнать.');}
 action('close').addEventListener('click',close);
@@ -183,7 +238,7 @@ action('review').addEventListener('click',()=>run(async t=>{await review(t);if(l
 form.addEventListener('submit',e=>{e.preventDefault();void run(async t=>{
  if(!model||conflict||approved!==stamp()||!fields().title)return;
  if(!pending&&dirty()){
-  status('Обновляю название и описание…');
+  status('Сохраняю настройки публикации…');
   const previousCheck=model.checkId;
   const next=await privateJSON(drafts+'/'+model.id,jsonOptions('PATCH',{...fields(),expectedDraftRevision:model.draftRevision}));
   if(!live(t))return;
@@ -292,7 +347,7 @@ function checkServer(){
   if(!response.ok)return;
   const cfg=await response.json();
   if(cfg?.enabled!==true||cfg.version!==1)return;
-  enabled=true;document.body.append(dialog);
+  attributionEnabled=cfg.attribution===true;enabled=true;document.body.append(dialog);
   new MutationObserver(sync).observe(root,{childList:true,subtree:true});window.addEventListener('hashchange',sync);
   if(currentRoute().startsWith('studio-art-')&&typeof render==='function')render(false);
   sync();

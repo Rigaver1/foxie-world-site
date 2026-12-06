@@ -38,6 +38,7 @@ function studioPath(path,method){
  const endpoint=path.slice('/api/v1/'.length);
  if(!path.startsWith('/api/v1/'))return '';
  if(endpoint==='studio/art-drafts'&&['GET','POST'].includes(method))return endpoint;
+ if(endpoint==='studio/art-collections'&&['GET','POST'].includes(method))return endpoint;
  const row=new RegExp('^studio/art-drafts/('+STUDIO_UUID+')(?:/(upload|publish|preview))?(\\?[^#]*)?$').exec(endpoint);
  if(row){
   const [,id,action,query]=row;

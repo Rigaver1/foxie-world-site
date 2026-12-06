@@ -2,6 +2,7 @@
 (()=>{
 'use strict';
 const UUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+const heroNames=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна'});
 const CURSOR=/^[A-Za-z0-9_-]{1,160}$/;
 let entries=new Map(),cursor=null,visited=new Set(),pending=null,revision=0,error='',inFeed=false, originArt='',originScroll=0;
 const here=()=>location.hash==='#feed';
@@ -15,7 +16,7 @@ function dto(row){
  const width=Number(row.width),height=Number(row.height);
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>1600||height>1600)return null;
  return Object.freeze({id:row.feedId,artId:row.artId,width,height,publishedAt,title:row.title,
-  desc:typeof row.body==='string'?row.body.slice(0,2000):'',type:'Иллюстрация',author:'FOXIE Studio',authorRole:'team',serverFeed:true});
+  desc:typeof row.body==='string'?row.body.slice(0,2000):'',type:'Иллюстрация',author:Object.hasOwn(heroNames,row.author)?heroNames[row.author]:'FOXIE Studio',authorRole:Object.hasOwn(heroNames,row.author)?'heroine':'team',serverFeed:true});
 }
 async function load(reset=false){
  const publicApi=api();
@@ -63,7 +64,7 @@ function renderCard(post){
  const art='#studio-art-'+p.artId;
  const day=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'long',day:'numeric'}).format(p.publishedAt);
  return `<article class="lf-post lf-type-art lf-studio-art" data-lf-post="${p.id}" data-studio-feed-id="${p.id}" data-studio-art-id="${p.artId}">
-   <header class="lf-author"><div><b>FOXIE Studio</b><small>${text(day)} · Иллюстрация</small></div></header>
+   <header class="lf-author"><div><b>${text(p.author)}</b><small>${text(day)} · Иллюстрация</small></div></header>
    <div class="lf-media"><a class="lf-image" href="${art}" aria-label="Открыть арт: ${text(p.title)}">
      <img src="${text(src)}" alt="${text(p.title)}" width="${p.width}" height="${p.height}" loading="lazy" decoding="async">
    </a></div>

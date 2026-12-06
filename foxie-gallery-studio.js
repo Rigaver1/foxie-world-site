@@ -3,6 +3,7 @@
   'use strict';
   const uuid=/^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
   const prefix='studio-';
+  const heroNames=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна'});
   let entries=new Map(), job=null, rerun=false, generation=0, refreshAt=0;
   const source=()=>window.foxieStudioPublic;
   function normalize(row,api){
@@ -25,7 +26,7 @@
     return Object.freeze({
       id:prefix+artId, studioPublicArt:true, studioArtId:artId, kind:'arts',
       title, desc:typeof row.body==='string'?row.body.slice(0,2400):'',
-      hero:'', tags:[], access:'free', price:0, publishedAt:date,
+      hero:'', heroes:Array.isArray(row.heroIds)?Object.keys(heroNames).filter(id=>row.heroIds.includes(id)).map(id=>heroNames[id]):[], tags:[], collection:typeof row.collectionName==='string'?row.collectionName:'', access:'free', price:0, publishedAt:date,
       preview:url.href, width:size(row.width), height:size(row.height)
     });
   }
