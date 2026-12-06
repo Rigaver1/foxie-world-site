@@ -38,6 +38,7 @@ function studioPath(path,method){
  const endpoint=path.slice('/api/v1/'.length);
  if(!path.startsWith('/api/v1/'))return '';
  if(endpoint==='studio/art-drafts'&&['GET','POST'].includes(method))return endpoint;
+ if(method==='POST'&&(endpoint==='studio/club-members/find'||endpoint==='studio/club-members/assign'))return endpoint;
  if(endpoint==='studio/art-collections'&&['GET','POST'].includes(method))return endpoint;
  const row=new RegExp('^studio/art-drafts/('+STUDIO_UUID+')(?:/(upload|publish|preview))?(\\?[^#]*)?$').exec(endpoint);
  if(row){
@@ -68,7 +69,22 @@ async function studioRequest(path,{method='GET',body,headers}={}){
  if(response.status===403){current.admin=false;goHomeIfAdmin();sync();}
  return response;
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,studioRequest}),writable:false,configurable:false});
+const clubId=new RegExp('^'+STUDIO_UUID+'$');
+async function clubPreview(id){
+ const base=studioDestination();
+ if(typeof id!=='string'||!clubId.test(id)||!base)throw new Error('Unsupported art');
+ const active=current,ticket=epoch;
+ if(!active?.token||Date.now()>=active.expires)throw Object.assign(new Error('Account sign-in required'),{code:'SESSION_REQUIRED'});
+ const response=await fetch(base+'artworks/'+id+'/club-preview',{headers:{Authorization:'Bearer '+active.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
+ if(ticket!==epoch||active!==current)throw Object.assign(new Error('Account changed'),{code:'SESSION_REQUIRED'});
+ if(!response.ok)throw Object.assign(new Error('Club art not available'),{status:response.status});
+ if(response.headers.get('Content-Type')?.split(';')[0]!=='image/webp')throw Error('Unexpected artwork format');
+ const blob=await response.blob();
+ if(ticket!==epoch||active!==current||Date.now()>=active.expires)throw Object.assign(new Error('Account changed'),{code:'SESSION_REQUIRED'});
+ if(!blob.size||blob.size>524288)throw Error('Unexpected artwork size');
+ return blob;
+}
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,studioRequest,clubPreview}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('close'):current?get('profile'):login.elements.email).focus();}
 function paint(msg=''){
@@ -85,6 +101,7 @@ function goHomeIfAdmin(){
 }
 function clear(){
  ++epoch;current=null;restoring=false;writeResume('');clearTimeout(refreshTimer);mode='account';
+ window.dispatchEvent(new Event('foxie:club-session-cleared'));
  login.reset();draftForm.reset();get('draft-list').replaceChildren();goHomeIfAdmin();syncStudio();syncEntries();
 }
 async function request(path,{method='GET',body,token}={}){
@@ -276,3 +293,4 @@ function observeMobile(){const target=document.querySelector('#fm2-menu .fm2-men
 new MutationObserver(observeMobile).observe(document.body,{childList:true});
 observeMobile();if(resumeToken)renew(true);else if(!admin())goHomeIfAdmin();
 })();
+
