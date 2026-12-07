@@ -134,9 +134,14 @@ dialog.foxie-publisher:is(#fsap-art-dialog, #foxie-studio-news, #foxie-studio-ma
   :root { --foxie-dialog-gutter: 8px; }
   .foxie-publisher .foxie-publisher-actions { justify-content: stretch; }
   .foxie-publisher .foxie-publisher-actions button {
-    flex: 1 1 auto;
+    flex: 1 1 8rem;
     font-size: .9rem;
   }
+  dialog.foxie-publisher .fsap-release {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  dialog.foxie-publisher .fsap-release button { width: 100%; }
   .foxie-publisher :is(input,textarea,select) { font-size: 16px; }
 }
 
