@@ -121,7 +121,48 @@ async function clubPreview(id,hd=false){
  if(!blob.size||blob.size>(hd===true?1310720:524288))throw Error('Unexpected artwork size');
  return blob;
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,studioRequest,clubPreview}),writable:false,configurable:false});
+const FEED_EDGE=STUDIO_ORIGIN+'/functions/v1/foxie-feed-engagement/';
+const feedId=new RegExp('^'+STUDIO_UUID+'$');
+const isSignedIn=()=>!!current?.token&&Date.now()<current.expires;
+function makeFeedEngagementRequest(op,input){
+ if(!input||typeof input!=='object')throw new Error('Unsupported Feed request');
+ const {ids,postId,after,liked,body,requestId}=input;
+ if(op==='summary'&&Array.isArray(ids)&&ids.length>0&&ids.length<=30&&ids.every(id=>typeof id==='string'&&feedId.test(id)))
+  return {path:'summary?'+new URLSearchParams({ids:[...new Set(ids)].join(',')}),needLogin:false};
+ if(typeof postId!=='string'||!feedId.test(postId))throw new Error('Unsupported Feed request');
+ const path='posts/'+postId+'/';
+ if(op==='comments'&&(after==null||typeof after==='string'&&feedId.test(after)))return {path:path+'comments'+(after?'?'+new URLSearchParams({after}):''),needLogin:false};
+ if(op==='like'&&typeof liked==='boolean')return {path:path+'like',needLogin:true,body:{liked}};
+ if(op==='addComment'&&typeof body==='string'&&body===body.trim()&&[...body].length>=1&&[...body].length<=1000&&!body.includes('\0')&&typeof requestId==='string'&&feedId.test(requestId))
+  return {path:path+'comments',needLogin:true,body:{body,requestId}};
+ throw new Error('Unsupported Feed request');
+}
+async function feedEngagementRequest(op,input){
+ if(location.origin!=='https://miafan.ru'||(API!==STUDIO_ORIGIN&&API!==STUDIO_ORIGIN+'/'))throw new Error('Feed is not configured');
+ const route=makeFeedEngagementRequest(op,input),active=isSignedIn()?current:null,ticket=epoch;
+ if(route.needLogin&&!active)throw Object.assign(new Error('Account sign-in required'),{code:'SESSION_REQUIRED'});
+ const headers={Accept:'application/json'};
+ if(active)headers.Authorization='Bearer '+active.token;
+ if(route.body)headers['Content-Type']='application/json';
+ const response=await fetch(FEED_EDGE+route.path,{method:route.body?'POST':'GET',headers,body:route.body?JSON.stringify(route.body):undefined,
+  credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
+ if(ticket!==epoch||active!==null&&!isSignedIn()||active===null&&isSignedIn())
+  throw Object.assign(new Error('Account changed'),{code:'SESSION_CHANGED'});
+ if(!response.ok)throw Object.assign(new Error('Feed request rejected'),{code:response.status===401?'SESSION_REQUIRED':'FEED_REQUEST_FAILED',status:response.status});
+ if(response.headers.get('Content-Type')?.split(';')[0]!=='application/json')throw new Error('Unexpected Feed response');
+ const result=await response.json();
+ if(ticket!==epoch||active!==null&&!isSignedIn()||active===null&&isSignedIn())
+  throw Object.assign(new Error('Account changed'),{code:'SESSION_CHANGED'});
+ return result;
+}
+let lastFeedSigned=false;
+function syncFeedAccount(){
+ const signed=isSignedIn();
+ if(lastFeedSigned===signed)return;
+ lastFeedSigned=signed;
+ window.dispatchEvent(new Event('foxie:feed-account-change'));
+}
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,studioRequest,clubPreview,feedEngagementRequest,isSignedIn,openLogin:openFrom}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('close'):current?get('profile'):login.elements.email).focus();}
 function paint(msg=''){
@@ -138,7 +179,7 @@ function goHomeIfAdmin(){
 }
 function clear(){
  ++epoch;current=null;restoring=false;writeResume('');clearTimeout(refreshTimer);mode='account';
- window.dispatchEvent(new Event('foxie:club-session-cleared'));
+ window.dispatchEvent(new Event('foxie:club-session-cleared'));syncFeedAccount();
  login.reset();draftForm.reset();get('draft-list').replaceChildren();goHomeIfAdmin();syncStudio();syncEntries();
 }
 async function request(path,{method='GET',body,token}={}){
@@ -207,7 +248,7 @@ login.addEventListener('submit',async e=>{
   current=sessionOf(result);
   await confirmRole();if(ticket!==epoch)return;
   writeResume(current.refresh);login.reset();scheduleRefresh();
-  mode='account';paint();if(dlg.open)dlg.close();go('home');syncEntries();syncStudio();
+  mode='account';paint();if(dlg.open)dlg.close();go('home');sync();
  }catch(e){if(ticket===epoch){clear();paint(e.status===400||e.status===401?'Не удалось войти. Проверьте почту и пароль.':'Не удалось проверить вход. Попробуйте ещё раз.');}}
  finally{button.disabled=false;}
 });
@@ -433,7 +474,7 @@ function syncEntries(){
  if(kind==='admin')tools.append(accountButton('studio','FOXIE Studio'));
  tools.append(accountButton('logout','Выйти'));if(body)body.after(tools);else root.prepend(tools);
 }
-function sync(){syncEntries();syncStudio();}
+function sync(){syncEntries();syncStudio();syncFeedAccount();}
 window.addEventListener('hashchange',()=>{if(!admin())goHomeIfAdmin();sync();});
 const watcher=new MutationObserver(sync);
 watcher.observe(document.getElementById('app'),{childList:true,subtree:true});
