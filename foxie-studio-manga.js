@@ -186,6 +186,7 @@ function controls(){
  text($('[data-publish]'),busy&&pending?'Отправка…':done?'Уже опубликовано':selected?.release?'Опубликовать изменения':'Опубликовать главу');
  $('[data-advance]').hidden=!step||step===3||!!pending;
  $('[data-advance]').disabled=hold||catalogLoading||(step===1?!rows.length:!volume.value||!E.title.value.trim()||!rows.length);
+ text($('[data-back]'),selected&&step===2?'Страницы и обложка':'Назад');
  text($('[data-advance]'),step===1?'Далее: данные главы':'Далее: проверка');
  $('[data-back]').hidden=step<=1||!!pending;
  $('[data-edit]').hidden=!step||!!pending;
@@ -199,6 +200,7 @@ function controls(){
  $('[data-preview]').hidden=step!==1||!rows.length||!!pending;
  $('[data-new-volume] button').disabled=hold||!series.value;
  $('[data-refresh-catalog]').disabled=hold||!!selected;
+ $('[data-refresh-catalog]').hidden=!!selected;
  $('[data-prev]').disabled=hold||previewIndex===0;
  $('[data-next]').disabled=hold||previewIndex>=rows.length-1;
  $('[data-retry]').disabled=$('[data-abandon]').disabled=busy;
@@ -231,6 +233,9 @@ function renderRows(){
    controls();
   });
   if(r.url){const img=document.createElement('img');img.src=r.url;img.alt='';img.loading='lazy';li.prepend(img);}
+  const view=document.createElement('button');view.type='button';view.className='btn outline';view.dataset.previewPage='1';
+  view.textContent='Смотреть';view.setAttribute('aria-label','Смотреть страницу '+(i+1));
+  view.onclick=()=>void task(t=>show(t,i));li.append(view);
   for(const [k,title,glyph] of [['up','Выше','↑'],['down','Ниже','↓'],['remove','Убрать','×']]){
    const b=document.createElement('button');b.type='button';b.className='btn outline';b.dataset[k]='1';b.textContent=glyph;b.setAttribute('aria-label',title+': страница '+(i+1));li.append(b);
    b.addEventListener('click',()=>{if(b.disabled)return;
@@ -325,20 +330,24 @@ async function libraryVolumes(t,preferred){
 function copyOptions(from,to){
  to.replaceChildren(...Array.from(from.options,o=>o.cloneNode(true)));to.value=from.value;
 }
-async function editListed(t,id){
+async function editListed(t,id,targetStep=1){
  say('Открываю главу…','busy');
  const item=await req('/chapters/'+id);check(t);
  if(item?.id!==id||item.volumeId!==listVolume.value)throw Error('Wrong chapter');
  copyOptions(listSeries,series);copyOptions(listVolume,volume);
- adopt(item);setStep(1);say((item.release?'Опубликована версия '+item.release+'. ':'')+
+ adopt(item);setStep(targetStep);say((item.release?'Опубликована версия '+item.release+'. ':'')+
   (item.release&&samePublished(item)?'Правки не попадут на сайт до повторной публикации.':item.release?'Открыты неопубликованные правки.':'Открыт черновик.'));
 }
 function libraryRow(item){
- const li=document.createElement('li'), info=document.createElement('div'), label=document.createElement('strong'), state=document.createElement('span'), edit=document.createElement('button');
- edit.type='button';edit.className='btn outline';edit.dataset.libraryChapter=item.id;
- text(label,'№ '+item.number+' · '+item.title);text(state,chapterState(item));text(edit,'Редактировать');
- edit.setAttribute('aria-label','Редактировать главу № '+item.number+': '+item.title);
- edit.onclick=()=>void task(t=>editListed(t,item.id));info.append(label,state);li.append(info,edit);return li;
+ const li=document.createElement('li'), info=document.createElement('div'), label=document.createElement('strong'), state=document.createElement('span'), actions=document.createElement('div');
+ actions.dataset.libraryActions='';
+ text(label,'№ '+item.number+' · '+item.title);text(state,chapterState(item));
+ for(const [key,caption,target] of [['libraryChapter','Страницы и обложка',1],['libraryDetails','Название и доступ',2]]){
+  const edit=document.createElement('button');edit.type='button';edit.className='btn outline';edit.dataset[key]=item.id;
+  text(edit,caption);edit.setAttribute('aria-label',caption+' главы № '+item.number+': '+item.title);
+  edit.onclick=()=>void task(t=>editListed(t,item.id,target));actions.append(edit);
+ }
+ info.append(label,state);li.append(info,actions);return li;
 }
 async function libraryPage(t,append){
  if(!append)clearLibrary();
