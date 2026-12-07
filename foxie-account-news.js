@@ -45,6 +45,7 @@ function studioPath(path,method){
  if(path.length>256)return '';
  const endpoint=path.slice('/api/v1/'.length);
  if(!path.startsWith('/api/v1/'))return '';
+ if(method==='POST'&&new RegExp('^studio/artworks/'+STUDIO_UUID+'/viewer$').test(endpoint))return endpoint;
  if(endpoint==='studio/shop/products'&&['GET','POST'].includes(method))return endpoint;
  if(/^(?:GET|POST)$/.test(method)&&/^studio\/news-drafts(?:\?cursor=[A-Za-z0-9_-]{1,160})?$/.test(endpoint)
     &&(method==='GET'||endpoint==='studio/news-drafts'))return endpoint;
@@ -106,18 +107,18 @@ async function studioRequest(path,{method='GET',body,headers,onUploadProgress,si
  return response;
 }
 const clubId=new RegExp('^'+STUDIO_UUID+'$');
-async function clubPreview(id){
+async function clubPreview(id,hd=false){
  const base=studioDestination();
  if(typeof id!=='string'||!clubId.test(id)||!base)throw new Error('Unsupported art');
  const active=current,ticket=epoch;
  if(!active?.token||Date.now()>=active.expires)throw Object.assign(new Error('Account sign-in required'),{code:'SESSION_REQUIRED'});
- const response=await fetch(base+'artworks/'+id+'/club-preview',{headers:{Authorization:'Bearer '+active.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
+ const response=await fetch(hd===true?base+'club/artworks/'+id+'/viewer':base+'artworks/'+id+'/club-preview',{headers:{Authorization:'Bearer '+active.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
  if(ticket!==epoch||active!==current)throw Object.assign(new Error('Account changed'),{code:'SESSION_REQUIRED'});
  if(!response.ok)throw Object.assign(new Error('Club art not available'),{status:response.status});
  if(response.headers.get('Content-Type')?.split(';')[0]!=='image/webp')throw Error('Unexpected artwork format');
  const blob=await response.blob();
  if(ticket!==epoch||active!==current||Date.now()>=active.expires)throw Object.assign(new Error('Account changed'),{code:'SESSION_REQUIRED'});
- if(!blob.size||blob.size>524288)throw Error('Unexpected artwork size');
+ if(!blob.size||blob.size>(hd===true?1310720:524288))throw Error('Unexpected artwork size');
  return blob;
 }
 Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,studioRequest,clubPreview}),writable:false,configurable:false});
@@ -443,4 +444,3 @@ observeMobile();
 if(publicStudio&&location.hash==='#admin'&&typeof render==='function')render(false);
 if(resumeToken)renew(true);else if(!admin())goHomeIfAdmin();
 })();
-
