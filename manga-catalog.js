@@ -10,7 +10,7 @@
  const element=(tag,label,cls)=>{const e=document.createElement(tag);if(label)e.textContent=label;if(cls)e.className=cls;return e;};
  let raw=[],rows=[],cursor=null,error=false,busy=false,loaded=false,changed=0,painted='',raf=0,epoch=0,selected=null;
  let pendingFocus=null;
- const visited=new Set();
+ const visited=new Set(),openVolumes=new Set();
  function findSlot(){return app.querySelector('#fm4-catalog > #at-results');}
  function button(caption,fn,key,cls='fmc-btn'){
   const b=element('button',caption,cls);b.type='button';b.dataset.fmcFocus=key;
@@ -46,6 +46,21 @@
    element('span','Открыть произведение','fmc-cta fmc-card-label'));
   card.append(open);return card;
  }
+ function lastRelease(){
+  const c=rows.find(row=>row.seriesId&&row.volumeId);if(!c)return null;
+  const section=element('section',null,'at-feature fmc-latest');
+  section.append(element('small','FOXIE STUDIO'),element('h2','Последний выпуск'));
+  const layout=element('div',null,'at-feature-grid'),copy=element('div');
+  copy.append(element('h3',c.series),element('p','Том '+c.volume+' · Глава '+c.number+' · '+c.title),
+   button('К произведению →',()=>{
+    const available=model.editions(rows,viewFilters()).some(g=>g.id===c.seriesId);
+    if(!available){
+     const reset=app.querySelector('[data-r-act="at-reset"]');if(reset)reset.click();
+    }
+    selected=c.seriesId;openVolumes.add(c.volumeId);pendingFocus='back';queue();
+   },'latest','fmc-btn fmc-cta'));
+  layout.append(cover(c),copy);section.append(layout);return section;
+ }
  function editionDetail(g){
   const detail=element('div',null,'fmc-detail');detail.dataset.mangaSeriesDetail=g.id;
   const back=button('← В каталог',()=>{selected=null;pendingFocus='series:'+g.id;queue();},'back','fmc-btn at-text');
@@ -56,9 +71,15 @@
   copy.append(element('small','FOXIE STUDIO / ORIGINAL EDITIONS'),heading,element('p','Манга · Томов: '+g.volumes.length+' · Глав: '+g.count));
   layout.append(cover(g.cover),copy);intro.append(layout);detail.append(back,intro);
   for(const v of g.volumes){
-   const section=element('section',null,'fmc-volume');section.dataset.mangaVolume=v.id;
-   const h=element('h4',v.title);h.id='fmc-volume-'+v.id;section.setAttribute('aria-labelledby',h.id);
-   const list=element('ol');list.append(...v.chapters.map(chapterRow));section.append(h,list);detail.append(section);
+   const section=element('details',null,'fmc-volume');section.dataset.mangaVolume=v.id;
+   section.open=openVolumes.has(v.id);
+   const header=element('summary',null,'fmc-volume-toggle');
+   const label='Том '+v.number;
+   const heading=v.title.toLocaleLowerCase('ru')===label.toLocaleLowerCase('ru')?label:label+' · '+v.title;
+   const h=element('h4',heading);h.id='fmc-volume-'+v.id;section.setAttribute('aria-labelledby',h.id);
+   header.append(h,element('span','Глав: '+v.chapters.length,'fmc-volume-count'));
+   section.addEventListener('toggle',()=>{if(section.open)openVolumes.add(v.id);else openVolumes.delete(v.id);});
+   const list=element('ol');list.append(...v.chapters.map(chapterRow));section.append(header,list);detail.append(section);
   }
   return detail;
  }
@@ -83,7 +104,10 @@
   panel.toggleAttribute('data-fmc-detail',!!edition);
   const layoutControl=legacy.parentElement.querySelector('header [data-r-act="layout"]');
   if(layoutControl)layoutControl.hidden=!!edition;
-  panel.toggleAttribute('data-fmc-results',results.length>0);
+  panel.toggleAttribute('data-fmc-results',true);
+  const oldLatest=legacy.parentElement.previousElementSibling;
+  if(oldLatest?.classList.contains('fmc-latest'))oldLatest.remove();
+  const latest=!edition&&lastRelease();if(latest)legacy.parentElement.before(latest);
   if(edition)panel.append(editionDetail(edition));
   else if(results.length){
    const grid=element('div',null,'at-editions fmc-grid'+(listMode?' at-list':''));
@@ -98,7 +122,11 @@
     more.disabled=busy;panel.append(more);
    }
   }
-  panel.hidden=!panel.childElementCount;
+  if(!panel.childElementCount){
+   const note=element('p',loaded?'Произведения не найдены. Попробуйте изменить фильтры.':'Каталог загружается…','fmc-status');
+   note.setAttribute('role','status');panel.append(note);
+  }
+  panel.hidden=false;
   const focusKey=pendingFocus||focused,pendingNavigation=!!pendingFocus&&pendingFocus!=='more';pendingFocus=null;
   if(focusKey){
    const next=[...panel.querySelectorAll('[data-fmc-focus]')].find(e=>e.dataset.fmcFocus===focusKey);

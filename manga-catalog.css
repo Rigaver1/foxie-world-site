@@ -41,3 +41,17 @@ html body #app #fm4-catalog button.fmc-cta:hover{background:#426eb1!important}
 
 /* There is no grid/list setting inside an open publication. */
 #fm4-catalog > header [data-r-act="layout"][hidden]{display:none!important}
+/* Native atelier typography and colors; volume headings are keyboard/touch controls. */
+#fm4-catalog .fmc-volume{display:block;color:#f4f1ef}
+#fm4-catalog .fmc-volume-toggle{display:flex;align-items:center;gap:12px;min-height:44px;padding:10px 12px;cursor:pointer;background:#151519;border:1px solid #ffffff21;border-radius:13px;list-style:none}
+#fm4-catalog .fmc-volume-toggle::-webkit-details-marker{display:none}
+#fm4-catalog .fmc-volume-toggle::before{content:'›';color:#d8b67a;font-size:22px;line-height:1;flex:none}
+#fm4-catalog .fmc-volume[open] .fmc-volume-toggle::before{transform:rotate(90deg)}
+#fm4-catalog .fmc-volume-toggle:focus-visible{outline:2px solid #94b5ff;outline-offset:3px}
+#fm4-catalog .fmc-volume-count{margin-inline-start:auto;color:#d8b67a;white-space:nowrap;flex:none;font-size:12px}
+#fm4-catalog .fmc-volume[open] ol{margin-top:8px}
+.fm4-manga .fmc-latest .at-feature-grid{grid-template-columns:minmax(0,128px) minmax(0,1fr);align-items:center}
+.fm4-manga .fmc-latest .fmc-cover{display:grid;place-items:center;aspect-ratio:2/3;background:#282127;color:#ebd4a0;border-radius:12px;overflow:hidden;position:relative;text-align:center}
+.fm4-manga .fmc-latest .fmc-cover img{position:absolute;inset:0;width:100%;height:100%;background:#282127;object-fit:contain}
+.fm4-manga .fmc-latest button.fmc-cta{min-height:44px;background:#3562a6;color:#fff;padding:9px 11px;border:0;border-radius:12px}
+@media(max-width:520px){.fm4-manga .fmc-latest .at-feature-grid{grid-template-columns:minmax(0,32%) minmax(0,1fr)}}
