@@ -312,7 +312,34 @@ function chooseLocal(f,row=null,attached=null){
   clearPreview();status('Браузер не смог открыть файл. Попробуйте пересохранить его в PNG, JPEG или WebP.');controls();
  });
 }
+const unconfirmedUploads=new WeakMap();
+async function confirmArtworkUpload(draft, sourceFile){
+ const current=await privateJSON(drafts+'/'+draft.id);
+ if(current?.id!==draft.id||!Number.isSafeInteger(current.draftRevision))
+  throw Object.assign(new Error(),{code:'WRITE_RETRYABLE'});
+ if(current.state==='archived')throw Object.assign(new Error(),{code:'ART_ARCHIVED',status:409});
+ if(current.artRevisionLock!==draft.artRevisionLock)
+  throw Object.assign(new Error(),{code:'ART_CHANGED',status:409});
+ if(current.draftRevision===draft.draftRevision)return null;
+ if(current.draftRevision===draft.draftRevision+1&&idOK(current.checkId)&&current.checkId!==draft.checkId){
+  // An older server can still handle an idempotent retry with the full file.
+  if(!Object.hasOwn(current,'originalSha256'))return null;
+  if(/^[a-f0-9]{64}$/.test(current.originalSha256||'')){
+   const digest=await crypto.subtle.digest('SHA-256',await sourceFile.arrayBuffer());
+   const hex=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+   if(hex===current.originalSha256)return current;
+  }
+ }
+ throw Object.assign(new Error(),{code:'DRAFT_CHANGED',status:409});
+}
 async function uploadArtwork(t, draft, sourceFile, report){
+ const attempt=draft.id+'/'+draft.draftRevision;
+ if(unconfirmedUploads.get(sourceFile)===attempt){
+  report('Проверяю результат предыдущей отправки…');
+  const confirmed=await confirmArtworkUpload(draft,sourceFile);
+  if(!live(t))return null;
+  if(confirmed){unconfirmedUploads.delete(sourceFile);return confirmed;}
+ }
  const controller=new AbortController();
  uploadController=controller;
  const box=part('uploadProgress'),progress=box.querySelector('progress');
@@ -328,7 +355,11 @@ async function uploadArtwork(t, draft, sourceFile, report){
    }
   });
   if(next?.id!==draft.id||!idOK(next.checkId))throw Object.assign(new Error(),{code:'PREVIEW_NOT_READY'});
+  unconfirmedUploads.delete(sourceFile);
   return next;
+ }catch(error){
+  if(!error.status||error.status>=500)unconfirmedUploads.set(sourceFile,attempt);
+  throw error;
  }finally{
   if(uploadController===controller){uploadController=null;box.hidden=true;}
  }
