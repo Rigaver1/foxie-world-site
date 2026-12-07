@@ -196,6 +196,10 @@
   else if(info.title)body.append(span('fls-title',info.title));
   if(!full)el.setAttribute('aria-label',(info.title?'Открыть '+info.title+' · ':'Открыть арт · ')+label);
   el.replaceChildren(image,body);
+  if(full&&info.isClub&&info.tier){
+   const openPlan=document.createElement('a');openPlan.href='#club';openPlan.dataset.foxieTeaserPlan='1';
+   openPlan.setAttribute('aria-label','Открыть тариф FOXIE CLUB '+info.tier);el.append(openPlan);
+  }
   image.src=base+info.id+'/teaser';
  }
  const ranks=Object.freeze({BASIC:1,PREMIUM:2,VIP:3});
@@ -227,13 +231,11 @@
   if(!required)return null;
   const account=window.foxieAccount;
   if(!account?.isSignedIn)return null;
-  if(!account.isSignedIn())return false;
-  if(typeof account.clubTier!=='function')return null;
+  if(typeof account.clubTier!=='function')return account.isSignedIn()?null:false;
   try {
    const tier=await account.clubTier();
-   if(!account.isSignedIn())return false;
    return Number.isInteger(tier)&&tier>=0&&tier<=3?tier>=required:null;
-  }catch{return account.isSignedIn()?null:false;}
+  }catch{return null;}
  }
  if(!window.foxieClubTierLink)Object.defineProperty(window,'foxieClubTierLink',{value:Object.freeze({open:openTier,mayOpenArt})});
  const tapPending=new WeakSet();
@@ -291,6 +293,8 @@
  min-height:clamp(230px,55dvh,530px)!important;width:100%;max-width:860px;margin:0 auto;border-radius:20px!important;
  padding:clamp(12px,4vw,25px)!important;box-sizing:border-box;background:radial-gradient(ellipse at 40% 24%,#684052,transparent 65%),#151019!important}
 #fsap-view .fsap-figure>.fsap-locked[data-foxie-locked-showcase]>.fls-teaser{object-fit:contain}
+#fsap-view [data-foxie-teaser-plan]{position:absolute;inset:0;z-index:3;cursor:pointer}
+#fsap-view [data-foxie-teaser-plan]:focus-visible{outline:2px solid #f5c282;outline-offset:-3px}
 #fsap-view [data-foxie-locked-showcase] .fls-pill{font-size:.86rem;padding:8px 12px}
 #fsap-view [data-foxie-locked-showcase] .fls-hint{font-size:.82rem;color:#faecec;text-shadow:0 1px 5px #000}
 @media (max-width:420px){#app .ob-three [data-foxie-locked-showcase] .fls-pill{padding-inline:4px;font-size:.57rem;gap:3px}
