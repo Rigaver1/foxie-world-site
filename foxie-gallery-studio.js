@@ -177,14 +177,7 @@
   el.dataset.foxieLockTone=info.tier?palettes[info.tier]:info.isClub?'club':'paid';
   const image=document.createElement('img');image.className='fls-teaser';image.alt='';image.setAttribute('aria-hidden','true');
   image.loading=full?'eager':'lazy';image.decoding='async';image.referrerPolicy='no-referrer';
-  let peek=null;
-  if(!full&&info.isClub&&el.parentElement){
-   peek=document.createElement('a');peek.href='#studio-art-'+info.id;
-   peek.className='fls-peek';peek.textContent='Превью';peek.hidden=true;
-   peek.setAttribute('aria-label','Посмотреть превью'+(info.title?': '+info.title:''));
-   el.after(peek);
-  }
-  image.addEventListener('load',()=>{if(image.naturalWidth>0){el.dataset.foxieTeaserReady='1';if(peek)peek.hidden=false;}},{once:true});
+  image.addEventListener('load',()=>{if(image.naturalWidth>0)el.dataset.foxieTeaserReady='1';},{once:true});
   // A missing derivative stays an elegant locked placeholder. Never fall back to source media.
   image.addEventListener('error',()=>{delete el.dataset.foxieTeaserReady;image.remove();},{once:true});
   const body=span('fls-caption');
@@ -277,11 +270,7 @@
 #app .ob-gallery a[data-foxie-locked-showcase]{position:absolute;inset:0;width:100%;height:100%;min-height:0;display:grid;place-items:end center;place-content:end stretch;
  text-decoration:none;padding:clamp(5px,1.3vw,12px);aspect-ratio:auto}
 #app a[data-foxie-locked-showcase]:focus-visible{outline:2px solid var(--fls-accent);outline-offset:-3px}
-#app .ob-gallery [data-g-card]>.fls-peek:not([hidden]){position:absolute;z-index:2;inset:5px 5px auto auto;display:grid;place-items:center;
- min-height:32px;padding:0 6px;border:1px solid #ffffff4a;border-radius:10px;background:#1a1424d9;color:#fff4fb;font-size:.67rem;text-decoration:none}
-#app .ob-gallery [data-g-card]>.fls-peek[hidden]{display:none!important}
-#app .ob-gallery [data-g-card]>.fls-peek:focus-visible{outline:2px solid #f5aed6;outline-offset:1px}
-
+#app .ob-gallery [data-g-card]>.fls-peek{display:none!important}
 #app [data-foxie-locked-showcase] .fls-caption{display:grid;gap:6px;justify-items:center;min-width:0;width:100%;text-align:center}
 #app [data-foxie-locked-showcase] .fls-pill{display:inline-flex;align-items:center;justify-content:center;gap:5px;max-width:100%;
  padding:5px 8px;box-sizing:border-box;border:1px solid var(--fls-accent);border-radius:999px;background:#17121feb;
