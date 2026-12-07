@@ -45,6 +45,7 @@ function studioPath(path,method){
  if(path.length>256)return '';
  const endpoint=path.slice('/api/v1/'.length);
  if(!path.startsWith('/api/v1/'))return '';
+ if(endpoint==='studio/shop/products'&&['GET','POST'].includes(method))return endpoint;
  if(/^(?:GET|POST)$/.test(method)&&/^studio\/news-drafts(?:\?cursor=[A-Za-z0-9_-]{1,160})?$/.test(endpoint)
     &&(method==='GET'||endpoint==='studio/news-drafts'))return endpoint;
  if(['GET','PATCH'].includes(method)&&new RegExp('^studio/news-drafts/'+STUDIO_UUID+'$').test(endpoint))return endpoint;
@@ -311,7 +312,7 @@ if(publicStudio&&typeof adminPage==='function'){
     <section class="foxie-studio-panel" aria-labelledby="fox-studio-progress">
      <h2 id="fox-studio-progress">В разработке</h2>
      <ul class="foxie-studio-pending">
-      <li data-news-coming>Новости и публикации</li><li data-manga-coming>Манга</li><li>Магазин и заказы</li>
+      <li data-news-coming>Новости и публикации</li><li data-manga-coming>Манга</li><li data-shop-coming>Каталог магазина</li><li>Заказы</li>
       <li>Клубный контент</li><li>Героини</li><li>Главная и оформление</li>
       <li data-media-coming>Медиатека</li><li>Пользователи и журнал</li><li>Обзор и настройки</li>
      </ul>

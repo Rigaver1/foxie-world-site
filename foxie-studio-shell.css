@@ -74,7 +74,7 @@
   outline-offset: 3px;
 }
 :root { --foxie-dialog-gutter: 12px; }
-dialog.foxie-publisher:is(#fsap-art-dialog, #foxie-studio-news, #foxie-studio-manga, #foxie-studio-media)[open] {
+dialog.foxie-publisher:is(#fsap-art-dialog, #foxie-studio-news, #foxie-studio-manga, #foxie-studio-media, #foxie-studio-shop)[open] {
   box-sizing: border-box;
   width: min(56rem, calc(100% - 2 * var(--foxie-dialog-gutter)));
   max-width: none;
@@ -145,7 +145,7 @@ dialog.foxie-publisher:is(#fsap-art-dialog, #foxie-studio-news, #foxie-studio-ma
   .foxie-publisher :is(input,textarea,select) { font-size: 16px; }
 }
 
-:root[data-foxie-studio-keyboard] dialog.foxie-publisher:is(#fsap-art-dialog, #foxie-studio-news, #foxie-studio-manga, #foxie-studio-media)[open] {
+:root[data-foxie-studio-keyboard] dialog.foxie-publisher:is(#fsap-art-dialog, #foxie-studio-news, #foxie-studio-manga, #foxie-studio-media, #foxie-studio-shop)[open] {
   position: fixed;
   inset-block: calc(var(--foxie-studio-view-top) + var(--foxie-dialog-gutter)) auto;
   max-height: calc(var(--foxie-studio-view-height) - 2 * var(--foxie-dialog-gutter));
@@ -189,3 +189,20 @@ dialog.foxie-publisher:is(#fsap-art-dialog, #foxie-studio-news, #foxie-studio-ma
 .foxie-media-grid p { margin: 6px 0; color: #e4d9ef; }
 
 #foxie-studio-media .foxie-publisher-actions:has([data-more][hidden]) { display: none; }
+
+#foxie-studio-shop form, #foxie-studio-shop label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+#foxie-studio-shop :is(input,textarea,select) {
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid #798eb8;
+  border-radius: 8px;
+  background: #2b2638;
+  color: #fff;
+  font: inherit;
+}
+.foxie-shop-product-premium { color: #ffe0ad; }
+#app .foxie-shop-catalog { margin-block: 16px; }
