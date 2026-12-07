@@ -8,6 +8,20 @@
  const call=(op,input,signal)=>account().mangaRequest(op,input,signal);
  let view=null,state=null,flight=null,blobUrl='',swipe=null,announced=false,clubReturn=null;
  const returnRoutes=new Set(['#manga','#feed','#home']);
+ function restoreFocus(trigger,from,id){
+  const visible=e=>e?.isConnected&&!e.disabled&&e.getClientRects().length>0;
+  if(visible(trigger)){trigger.focus({preventScroll:true});return;}
+  if(!returnRoutes.has(from)||location.hash!==from)return;
+  // Routes are re-rendered after Club; the original button can be detached.
+  const key=trigger?.dataset?.fmcFocus;
+  const matching=from==='#manga'&&key
+   ?[...document.querySelectorAll('[data-fmc-focus]')].find(e=>e.dataset.fmcFocus===key&&visible(e))
+   :null;
+  const chapter=goodId(id)&&[...document.querySelectorAll(from==='#feed'?'#lf2 [data-manga-chapter] [data-foxie-open-feed-chapter]':'[data-manga-chapter] [data-fmc-focus]')]
+   .find(e=>e.closest('[data-manga-chapter]')?.dataset.mangaChapter===id&&visible(e));
+  const link=[...document.querySelectorAll('a[href="'+from+'"]')].find(visible);
+  (matching||chapter||link)?.focus({preventScroll:true});
+ }
  function button(label,fn){
   const b=el('button',label,'fox-manga-r-btn');b.type='button';b.addEventListener('click',fn);return b;
  }
@@ -17,7 +31,7 @@
   const close=button('Закрыть',()=>drop());top.append(title,close);
   const scene=el('div',null,'fox-manga-r-stage');
   const img=el('img');img.hidden=true;img.alt='Страница манги';
-  const status=el('p');status.setAttribute('role','status');
+  const status=el('p');status.setAttribute('role','status');status.tabIndex=-1;
   const actions=el('div',null,'fox-manga-r-actions');scene.append(img,status,actions);
   const foot=el('footer'),prev=button('← Назад',()=>move(-1)),next=button('Дальше →',()=>move(1)),counter=el('span');
   foot.append(prev,counter,next);root.append(top,scene,foot);
@@ -42,9 +56,9 @@
  }
  function stop(){flight?.abort();flight=null;clearImage();}
  function drop(restore=true){
-  const trigger=state?.trigger;state=null;swipe=null;stop();
+  const previous=state;state=null;swipe=null;stop();
   if(view?.root.open)view.root.close();
-  if(restore&&trigger?.isConnected)trigger.focus({preventScroll:true});
+  if(restore&&previous)restoreFocus(previous.trigger,previous.from,previous.id);
  }
  function controls(){
   const count=state?.chapter?.pageCount||0;
@@ -69,12 +83,14 @@
    const club=button('Посмотреть тариф',()=>{
     const level=current.chapter.minimumTier,from=location.hash;
     clubReturn=returnRoutes.has(from)?{from,id:current.id,release:current.chapter.release,
-     position:current.position,until:Date.now()+10*60*1000,visitedClub:false}:null;
+     position:current.position,trigger:current.trigger,until:Date.now()+10*60*1000,visitedClub:false}:null;
     drop(false);
     if(window.foxieClubTierLink?.open&&level)window.foxieClubTierLink.open(level);else location.hash='#club';
    });
    const login=button('Войти',()=>{const t=current.trigger;drop(false);account()?.openLogin?.(t);});
-   message(label,...(account()?.isSignedIn?.()?[club,retry]:[login,club]));return;
+   message(label,...(account()?.isSignedIn?.()?[club,retry]:[login,club]));
+   if(!view.root.contains(document.activeElement)||document.activeElement?.disabled)view.status.focus({preventScroll:true});
+   return;
   }
   if(error?.code==='MANGA_RELEASE_CHANGED'){
    message('Глава обновилась. Можно открыть новую версию.',button('Обновить главу',()=>void loadChapter()));return;
@@ -131,7 +147,7 @@
  function openReader(id,options,resume){
   if(!active()||!goodId(id))return false;
   if(!view)view=make();
-  clubReturn=null;stop();state={id,trigger:options.trigger||document.activeElement,chapter:null,position:1,lockedAt:0,resume};
+  clubReturn=null;stop();state={id,trigger:options.trigger||document.activeElement,chapter:null,position:1,lockedAt:0,resume,from:location.hash};
   if(!view.root.open)view.root.showModal();
   view.close.focus();void loadChapter();return true;
  }
@@ -152,7 +168,7 @@
   clubReturn=null;
   if(target.visitedClub&&location.hash===target.from){
    // Reopen against current server state; carry no image or access decision from before Club.
-   openReader(target.id,{},target);
+   openReader(target.id,{trigger:target.trigger},target);
   }
  });
  for(const type of ['foxie:club-session-cleared','foxie:feed-account-change','pagehide'])
