@@ -226,7 +226,11 @@ async function mangaRequest(op,input={},signal){
  if(media&&restoring)throw Object.assign(Error('Вход ещё восстанавливается.'),{code:'SESSION_RESTORING'});
  const active=media&&isSignedIn()?current:null,ticket=epoch;
  const stillActive=()=>!media||ticket===epoch&&(active?active===current&&isSignedIn():!isSignedIn()&&!restoring);
- const sessionChanged=()=>Object.assign(Error('Сменился аккаунт.'),{code:'SESSION_CHANGED'});
+ // Discard the old response even during same-account token rotation. In that case
+ // keep the reader on the same page and let it request a fresh authorization.
+ const sessionChanged=()=>ticket===epoch&&active&&(restoring||isSignedIn())
+  ?Object.assign(Error('Вход обновляется.'),{code:'SESSION_RESTORING'})
+  :Object.assign(Error('Сменился аккаунт.'),{code:'SESSION_CHANGED'});
  const headers={Accept:media?'image/png, image/jpeg, image/webp':'application/json'};
  if(active)headers.Authorization='Bearer '+active.token;
  const timer=AbortSignal.timeout(media?20000:8000),abortSignal=signal?AbortSignal.any([signal,timer]):timer;
@@ -254,7 +258,7 @@ async function mangaRequest(op,input={},signal){
   let code;
   if(type==='application/json'){
    try{code=JSON.parse(await (await bounded(4096)).text()).code;}
-   catch(e){if(e?.code==='SESSION_CHANGED')throw e;}
+   catch(e){if(e?.code==='SESSION_CHANGED'||e?.code==='SESSION_RESTORING')throw e;}
   }else await response.body?.cancel().catch(()=>{});
   if(!stillActive())throw sessionChanged();
   throw Object.assign(Error('Не удалось открыть мангу.'),{status:response.status,
