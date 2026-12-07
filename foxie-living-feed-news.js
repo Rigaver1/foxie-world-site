@@ -81,12 +81,15 @@ function getDialog(){
  if(engageDialog)return engageDialog;
  const dlg=makeElement('dialog','lf-engage-dialog');
  dlg.setAttribute('aria-labelledby','lf-engage-dialog-title');
- dlg.innerHTML=`<header><div><h2 id="lf-engage-dialog-title">Комментарии</h2><p data-fe="title"></p></div><button type="button" data-feed-engage="close" aria-label="Закрыть комментарии">×</button></header>
-  <ul data-fe="list" aria-label="Комментарии"></ul><p data-fe="empty" hidden>Комментариев пока нет.</p>
-  <button type="button" data-feed-engage="more" hidden>Показать ещё</button>
-  <p data-fe="status" role="status"></p><button type="button" data-feed-engage="write">Написать</button>
-  <form data-fe="form" hidden><label>Комментарий<textarea name="comment" rows="3" maxlength="1000" required></textarea></label>
-   <div><button type="submit">Отправить</button><button type="button" data-feed-engage="cancel">Отмена</button></div></form>`;
+ dlg.innerHTML=`<header class="lf-engage-header"><span class="lf-engage-grip" aria-hidden="true"></span><div class="lf-engage-heading"><span class="lf-engage-kicker">ЛЕНТА FOXIE</span><h2 id="lf-engage-dialog-title">Комментарии</h2><p data-fe="title"></p></div><button type="button" class="lf-engage-close" data-feed-engage="close" aria-label="Закрыть комментарии">×</button></header>
+  <div class="lf-engage-scroll">
+   <ul data-fe="list" aria-label="Комментарии"></ul>
+   <div data-fe="empty" class="lf-engage-empty" hidden><span class="lf-engage-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.6 8.6 0 0 1-9 8.5 9.7 9.7 0 0 1-3.1-.5L4 21l1.5-4A8 8 0 0 1 3 11.5 8.6 8.6 0 0 1 12 3a8.6 8.6 0 0 1 9 8.5Z"/><path d="M8.5 11.5h7"/></svg></span><strong>Комментариев пока нет</strong><p>Твой комментарий может стать первым.</p></div>
+   <button type="button" class="lf-engage-more" data-feed-engage="more" hidden>Показать ещё</button>
+  </div>
+  <footer class="lf-engage-footer"><p data-fe="status" role="status"></p><button type="button" class="lf-engage-primary lf-engage-write" data-feed-engage="write">Написать</button>
+   <form data-fe="form" hidden><label>Комментарий<textarea name="comment" rows="3" maxlength="1000" placeholder="Что думаешь об этой публикации?" required></textarea></label>
+    <div><button type="button" data-feed-engage="cancel">Отмена</button><button type="submit" class="lf-engage-primary">Отправить</button></div></form></footer>`;
  dlg.addEventListener('close',()=>{
   ++engageRead;engageReadBusy=false;engagePostBusy=false;engagePost='';
   if(engageTrigger?.isConnected)engageTrigger.focus({preventScroll:true});
@@ -107,7 +110,10 @@ function commentItem(row){
  const author=makeElement('strong','',row.author.slice(0,120));
  const time=makeElement('time','',new Intl.DateTimeFormat('ru-RU',{dateStyle:'medium',timeStyle:'short'}).format(date));
  time.dateTime=date.toISOString();header.append(author,time);
- li.append(header,makeElement('p','',row.body.slice(0,3000)));return li;
+ const initials=(row.author.trim().match(/[\p{L}\p{N}]+/gu)||[]).slice(0,2).map(word=>[...word][0].toLocaleUpperCase('ru')).join('')||'•';
+ const avatar=makeElement('span','lf-engage-avatar',initials);avatar.setAttribute('aria-hidden','true');
+ const content=makeElement('div','lf-engage-comment-content');
+ content.append(header,makeElement('p','',row.body.slice(0,3000)));li.append(avatar,content);return li;
 }
 async function loadComments(first=false){
  if(!engageDialog?.open||engageReadBusy||!engagePost||(!first&&!engagePage))return;
@@ -240,20 +246,59 @@ engagementStyle.textContent=`/* Server-backed Feed engagement: inactive local fi
 #lf2 .lf-engage-actions button{min-height:44px}
 #lf2 .lf-engage-actions [aria-pressed=true]{color:#ffb5d7;background:#422638}
 #lf2 .lf-engage-post-status{flex:1 0 100%;color:#e8cadd}
-.lf-engage-dialog{box-sizing:border-box;width:min(560px,calc(100vw - 20px));max-width:100%;max-height:min(86dvh,740px);overflow:auto;border:1px solid #6f516c;border-radius:22px;padding:clamp(12px,4vw,24px);color:#fff3fa;background:#231b29;box-shadow:0 12px 64px #09060dce}
-.lf-engage-dialog::backdrop{background:#08060bc9}
+/* FOXIE comments: desktop drawer, mobile bottom sheet. */
+.lf-engage-dialog{--lfp-bg:#19151e;--lfp-line:#ffffff19;--lfp-text:#fff6fb;--lfp-muted:#c6b8ca;--lfp-accent:#f5aed6;
+ position:fixed;inset:0 0 0 auto;margin:0;width:min(480px,100%);height:100vh;height:100dvh;max-width:100%;max-height:none;box-sizing:border-box;overflow:hidden;padding:0;
+ border:0;border-left:1px solid var(--lfp-line);border-radius:24px 0 0 24px;color:var(--lfp-text);
+ background:radial-gradient(ellipse at 92% -15%,#4c2b47 0%,transparent 35%),var(--lfp-bg);box-shadow:-20px 0 65px #03020785;color-scheme:dark}
+.lf-engage-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;animation:lf-engage-slide-in .26s cubic-bezier(.2,.8,.2,1) both}
+@keyframes lf-engage-slide-in{from{transform:translateX(100%);opacity:.84}to{transform:translateX(0);opacity:1}}
+@keyframes lf-engage-rise-in{from{transform:translateY(100%);opacity:.84}to{transform:translateY(0);opacity:1}}
+.lf-engage-dialog::backdrop{background:#08060b99;backdrop-filter:blur(3px)}
+body:has(.lf-engage-dialog[open]){overflow:hidden}
 .lf-engage-dialog [hidden],#lf2 .lf-engage-post-status[hidden]{display:none!important}
-.lf-engage-dialog header,.lf-engage-comment-meta,.lf-engage-dialog form>div{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.lf-engage-dialog h2{margin:0}.lf-engage-dialog p{margin-block:5px 8px;overflow-wrap:anywhere}
-.lf-engage-dialog button{min-height:44px;border:1px solid #775371;border-radius:12px;padding:6px 12px;background:#312539;color:#fff4fb;cursor:pointer}
+.lf-engage-header{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px;padding:24px 22px 14px;border-bottom:1px solid var(--lfp-line)}
+.lf-engage-grip{display:none}
+.lf-engage-kicker{display:block;color:var(--lfp-accent);font-size:.68rem;font-weight:770;letter-spacing:.13em;margin-bottom:5px}
+.lf-engage-dialog h2{margin:0;font-size:clamp(1.35rem,4vw,1.65rem);line-height:1.15}
+.lf-engage-heading p{margin:6px 0 0;color:var(--lfp-muted);font-size:.87rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lf-engage-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:7px 20px 16px}
+.lf-engage-scroll:has(.lf-engage-empty:not([hidden])){display:grid;align-content:center}
+.lf-engage-dialog ul{list-style:none;padding:0;margin:0}
+.lf-engage-comment{display:grid;grid-template-columns:37px minmax(0,1fr);align-items:start;gap:10px;padding:14px 0;border-bottom:1px solid var(--lfp-line)}
+.lf-engage-avatar{display:grid;place-items:center;width:37px;height:37px;border:1px solid #ffffff26;border-radius:50%;background:#46314a;color:#ffe4f4;font-size:.78rem;font-weight:750}
+.lf-engage-comment-meta{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}.lf-engage-comment-meta strong{overflow-wrap:anywhere;font-size:.91rem}
+.lf-engage-comment time{font-size:.73rem;color:var(--lfp-muted)}
+.lf-engage-comment p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.44}
+.lf-engage-empty{text-align:center;padding:20px 0;color:var(--lfp-text)}.lf-engage-empty strong{display:block;line-height:1.4}.lf-engage-empty p{margin:6px 0 0;font-size:.87rem;color:var(--lfp-muted)}
+.lf-engage-empty-icon{display:grid;place-items:center;margin:0 auto 13px;width:50px;height:50px;border-radius:15px;border:1px solid #f5aed64a;background:#f5aed61a;color:var(--lfp-accent)}
+.lf-engage-empty-icon svg{width:24px;height:24px}
+.lf-engage-footer{padding:10px 20px max(16px,env(safe-area-inset-bottom));border-top:1px solid var(--lfp-line);background:#201824}
+.lf-engage-dialog button{min-height:44px;border:1px solid var(--lfp-line);border-radius:12px;padding:6px 13px;background:#302637;color:var(--lfp-text);font:inherit;cursor:pointer}
 .lf-engage-dialog button:disabled{opacity:.55}
 .lf-engage-dialog button:focus-visible,#lf2 .lf-engage-actions button:focus-visible{outline:2px solid #ffb1d5;outline-offset:2px}
-.lf-engage-dialog ul{list-style:none;padding:0;margin:12px 0}
-.lf-engage-comment{padding:9px 10px;margin-bottom:8px;border-radius:12px;background:#34273a}
-.lf-engage-comment p{white-space:pre-wrap}
-.lf-engage-comment time{font-size:.77rem;color:#ddc7db;flex-shrink:0}
-.lf-engage-dialog input,.lf-engage-dialog textarea{display:block;width:100%;box-sizing:border-box;margin:5px 0 8px;padding:10px;border:1px solid #7c647e;border-radius:9px;background:#18131d;color:#fff4fb;font:inherit}
-.lf-engage-dialog [data-fe=status]{min-height:1em;font-size:.88rem;color:#eccce1}
+.lf-engage-dialog .lf-engage-close{width:44px;padding:0;font-size:1.35rem;line-height:1;border-radius:50%}
+.lf-engage-dialog .lf-engage-primary{color:#21121e;background:var(--lfp-accent);border-color:transparent;font-weight:750}
+.lf-engage-write,.lf-engage-more{width:100%}.lf-engage-more{margin-top:10px}
+.lf-engage-dialog [data-fe=status]{margin:0 0 8px;color:#edc6e0;font-size:.84rem;overflow-wrap:anywhere}
+.lf-engage-dialog [data-fe=status]:empty{display:none}
+.lf-engage-dialog form label{display:block;color:var(--lfp-muted);font-size:.78rem}
+.lf-engage-dialog form>div{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.lf-engage-dialog textarea{display:block;width:100%;box-sizing:border-box;margin:5px 0 8px;padding:10px 12px;border:1px solid #8e6e8d;border-radius:12px;background:#19141e;color:var(--lfp-text);font:inherit;font-size:1rem;resize:vertical;max-height:24vh;max-height:24dvh}
+.lf-engage-dialog textarea:focus-visible{outline:2px solid var(--lfp-accent);outline-offset:1px}
+@media (max-width:760px){
+ .lf-engage-dialog{inset:auto 0 0;width:100%;height:min(82vh,720px);height:min(82dvh,720px);border:0;border-top:1px solid var(--lfp-line);border-radius:23px 23px 0 0}
+ .lf-engage-dialog[open]{animation-name:lf-engage-rise-in}
+ .lf-engage-header{padding:22px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left))}
+ .lf-engage-grip{display:block;position:absolute;top:8px;left:50%;transform:translateX(-50%);width:32px;height:3px;border-radius:3px;background:#e4cee65c}
+ .lf-engage-scroll{padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+ .lf-engage-footer{padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+}
+@media (max-height:500px){
+ .lf-engage-header{padding-block:15px 8px}.lf-engage-empty{padding-block:6px}.lf-engage-empty-icon{width:35px;height:35px;margin-bottom:6px}
+ .lf-engage-dialog textarea{min-height:35px}
+}
+@media (prefers-reduced-motion:reduce){.lf-engage-dialog[open]{animation:none}}
 `;
 document.head.append(engagementStyle);
 function dto(row){
