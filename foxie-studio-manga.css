@@ -80,3 +80,19 @@ dialog#foxie-studio-manga.foxie-manga-editor[open] {
 #foxie-studio-manga [data-cover-preview] img {max-height:105px;max-width:95px;object-fit:contain}
 #lf2 .lf-chapter-cover button {width:100%;display:block;padding:0;border:0;background:#141219;cursor:pointer}
 #lf2 .lf-chapter-cover img {width:100%;max-height:min(65vh,680px);display:block;object-fit:contain}
+
+#foxie-studio-manga [data-wizard-panel][hidden],#foxie-studio-manga [data-page-access][hidden],
+#foxie-studio-manga [data-library-more][hidden] {display:none!important}
+#foxie-studio-manga .manga-page-access {max-width:22rem;margin-block:8px 12px}
+#foxie-studio-manga [data-library-chapters] {display:grid;gap:7px;list-style:none;padding:0;margin:0 0 10px}
+#foxie-studio-manga [data-library-chapters] li {display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px;align-items:center;padding:8px 10px;background:#17151e;border:1px solid #494252;border-radius:10px}
+#foxie-studio-manga [data-library-chapters] li :is(strong,span) {display:block;overflow-wrap:anywhere}
+#foxie-studio-manga [data-library-chapters] li span,#foxie-studio-manga [data-library-empty] {color:#d4cbdd;font-size:.84rem;margin-block:3px}
+#foxie-studio-manga [data-library-empty]:empty {display:none}
+@media (max-width:390px) {
+  #foxie-studio-manga [data-library-chapters] li {grid-template-columns:minmax(0,1fr)}
+  #foxie-studio-manga [data-library-chapters] li button {justify-self:start}
+}
+#foxie-studio-manga [data-clear-fragment][hidden] {display:none!important}
+#foxie-studio-manga [data-page-state] {display:block;margin-top:3px;color:#e4b7df;font-size:.8rem}
+#foxie-studio-manga [data-page-state]:empty {display:none}

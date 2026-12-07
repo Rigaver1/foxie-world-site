@@ -48,7 +48,8 @@
  function controls(){
   const count=state?.chapter?.pageCount||0;
   view.counter.textContent=count?'Страница '+state.position+' из '+count:'';
-  view.prev.disabled=!count||state.position<=1;view.next.disabled=!count||state.position>=count;
+  view.prev.disabled=!count||state.position<=1;
+  view.next.disabled=!count||state.position>=Math.min(count,state.lockedAt||count);
  }
  function message(text,...actions){
   view.status.hidden=!text;view.status.textContent=text;
@@ -57,7 +58,13 @@
  function pageError(error,current){
   const retry=button('Повторить',()=>void page());
   if(error?.code==='MANGA_PAGE_LOCKED'){
-   const tier=current.chapter.tier,label=tier?'Для этой страницы нужен FOXIE CLUB · '+tier+'.':'Для этой страницы нужен доступ к главе.';
+   const {chapter,position}=current;
+   const firstLocked=chapter.tier&&chapter.freePages<chapter.pageCount
+    ?Math.min(chapter.freePages+1,position):position;
+   current.lockedAt=firstLocked;current.position=firstLocked;controls();
+   const label=chapter.tier
+    ?(firstLocked>1?'Бесплатный фрагмент завершён. ':'')+'Со страницы '+firstLocked+' нужен FOXIE CLUB · '+chapter.tier+'.'
+    :'Для этой страницы нужен доступ к главе.';
    const club=button('Посмотреть тариф',()=>{
     const level=current.chapter.minimumTier;drop(false);
     if(window.foxieClubTierLink?.open&&level)window.foxieClubTierLink.open(level);else location.hash='#club';
@@ -84,13 +91,14 @@
    const url=URL.createObjectURL(blob);blobUrl=url;view.img.alt=current.chapter.title+' · страница '+requested;view.img.src=url;
    await view.img.decode();
    if(token.signal.aborted||state!==current||document.hidden||blobUrl!==url||!active())return;
+   if(current.lockedAt&&requested>=current.lockedAt){current.lockedAt=0;controls();}
    view.img.hidden=false;message('');
   }catch(error){if(!token.signal.aborted&&state===current&&active()){clearImage();pageError(error,current);}}
   finally{if(flight===token)flight=null;}
  }
  async function loadChapter(){
   const current=state;if(!current||!active())return;
-  stop();current.chapter=null;controls();view.title.textContent='Манга FOXIE';message('Открываем главу…');
+  stop();current.chapter=null;current.lockedAt=0;controls();view.title.textContent='Манга FOXIE';message('Открываем главу…');
   const token=new AbortController();flight=token;
   try{
    const raw=await call('detail',{chapterId:current.id},token.signal);
@@ -108,13 +116,13 @@
  function move(delta){
   if(!state?.chapter||!active())return;
   const target=state.position+delta;
-  if(target<1||target>state.chapter.pageCount)return;
+  if(target<1||target>Math.min(state.chapter.pageCount,state.lockedAt||state.chapter.pageCount))return;
   state.position=target;void page();
  }
  function open(id,options={}){
   if(!active()||!goodId(id))return false;
   if(!view)view=make();
-  stop();state={id,trigger:options.trigger||document.activeElement,chapter:null,position:1};
+  stop();state={id,trigger:options.trigger||document.activeElement,chapter:null,position:1,lockedAt:0};
   if(!view.root.open)view.root.showModal();
   view.close.focus();void loadChapter();return true;
  }

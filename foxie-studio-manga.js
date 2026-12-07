@@ -10,24 +10,41 @@ const integer=(n,min,max=2147483647)=>Number.isInteger(n)&&n>=min&&n<=max;
 const doc=document.createElement('dialog');
 doc.id='foxie-studio-manga';doc.className='foxie-publisher foxie-manga-editor';doc.setAttribute('aria-labelledby','foxie-manga-editor-title');
 doc.innerHTML=`
- <div class="foxie-publisher-heading"><div><h2 id="foxie-manga-editor-title">Опубликовать главу</h2><p class="manga-step-counter" data-step-counter>Шаг 1 из 3 · Страницы</p></div><button class="btn outline" type="button" data-close aria-label="Закрыть редактор манги">×</button></div>
+ <div class="foxie-publisher-heading"><div><h2 id="foxie-manga-editor-title" data-heading>Опубликовать главу</h2><p class="manga-step-counter" data-step-counter>Шаг 1 из 3 · Страницы</p></div><button class="btn outline" type="button" data-close aria-label="Закрыть редактор манги">×</button></div>
  <div class="foxie-publisher-body" tabindex="0" role="region" aria-label="Поля главы">
+
+ <section class="manga-flow-step" data-wizard-panel="0" aria-labelledby="manga-step-0" hidden>
+ <h3 id="manga-step-0" tabindex="-1">Главы на сервере</h3>
+ <div class="foxie-manga-options">
+  <label>Серия <select data-library-series></select></label><label>Том <select data-library-volume></select></label>
+ </div>
+ <p data-library-empty>Выбери серию и том.</p>
+ <ul data-library-chapters aria-label="Главы выбранного тома"></ul>
+ <button class="btn outline" type="button" data-library-more hidden>Показать ещё главы</button>
+ </section>
  <section class="manga-flow-step" data-wizard-panel="1" aria-labelledby="manga-step-1">
- <h3 id="manga-step-1" tabindex="-1">Добавь страницы главы</h3>
+ <h3 id="manga-step-1" tabindex="-1" data-pages-heading>Добавь страницы главы</h3>
  <label class="manga-files"><b>Добавить файлы</b><input data-files type="file" accept="image/png,image/jpeg,image/webp" multiple aria-describedby="manga-file-hint"></label>
  <label class="manga-files manga-cover-field"><b>Обложка для Ленты (необязательно)</b><input data-cover-file type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="manga-cover-hint"></label><p id="manga-cover-hint">Отдельное публичное изображение, не страница главы. До 3 МиБ, до 2560 пикселей по каждой стороне.</p><div data-cover-preview hidden><img alt="Предпросмотр обложки"><button type="button" class="btn outline" data-clear-cover>Убрать выбранный файл</button></div>
  <p id="manga-file-hint">PNG, JPEG или WebP до 8 МиБ. До 200 страниц. Загружаются на сервер только при сохранении или публикации.</p>
  <p class="manga-queue" data-queue>Страницы не выбраны</p>
- <p id="manga-free-hint" class="manga-free-hint" hidden>Отметь последнюю страницу бесплатного начала: предыдущие отметятся тоже. Следующие страницы откроются по тарифу, выбранному на шаге 2.</p>
+ <p id="manga-free-hint" class="manga-free-hint" hidden>Отметь последнюю бесплатную страницу и выбери тариф рядом. Следующая страница будет первой закрытой.</p>
  <p data-free-overview class="manga-free-overview" aria-live="polite" hidden></p>
+ <label class="manga-page-access" data-page-access hidden>Доступ к продолжению
+  <select data-page-tier aria-describedby="manga-free-hint">
+   <option value="0">Всем бесплатно</option><option value="1">FOXIE CLUB · Basic и выше</option>
+   <option value="2">FOXIE CLUB · Premium и выше</option><option value="3">FOXIE CLUB · VIP</option>
+  </select>
+ </label>
+ <button class="btn outline" type="button" data-clear-fragment hidden>Снять отметку бесплатного начала</button>
  <ol data-pages aria-label="Порядок страниц"></ol>
  <section data-preview-panel hidden aria-label="Предпросмотр главы"><h3 data-preview-caption></h3><img alt=""><p><button class="btn outline" type="button" data-prev>Предыдущая</button> <button class="btn outline" type="button" data-next>Следующая</button> <button class="btn outline" type="button" data-end-preview>Закрыть предпросмотр</button></p></section>
  </section>
  <section class="manga-flow-step" data-wizard-panel="2" aria-labelledby="manga-step-2" hidden>
- <h3 id="manga-step-2" tabindex="-1">Куда выпустить главу</h3>
+ <h3 id="manga-step-2" tabindex="-1" data-fields-heading>Куда выпустить главу</h3>
 <button class="btn outline" type="button" data-refresh-catalog>Обновить список</button>
  <div class="foxie-manga-options">
-  <label>Серия <select data-series></select></label><label>Том <select data-volume></select></label><label>Глава <select data-chapter></select></label>
+  <label>Серия <select data-series></select></label><label>Том <select data-volume></select></label>
  </div>
  <details data-catalog><summary>Добавить серию или том</summary><div class="foxie-manga-options">
  <form data-new-series><label>Название серии <input name="title" maxlength="120" required></label><label>Адрес серии (необязательно) <input name="slug" maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" autocapitalize="off"></label><button class="btn outline">Создать серию</button></form>
@@ -43,12 +60,14 @@ doc.innerHTML=`
  <h3 id="manga-step-3" tabindex="-1">Проверь перед публикацией</h3>
  <dl class="manga-review"><dt>Серия и том</dt><dd data-review-series></dd><dt>Глава</dt><dd data-review-title></dd>
  <dt>Обложка</dt><dd data-review-cover></dd><dt>Страницы</dt><dd data-review-pages></dd><dt>Доступ</dt><dd data-review-access></dd></dl>
- <p class="manga-review-note">После подтверждения сервер сохранит файлы. Глава появится в «Манге», на Главной и в Ленте.</p>
+ <p class="manga-review-note" data-review-note>После подтверждения сервер сохранит файлы. Глава появится в «Манге», на Главной и в Ленте.</p>
  </section></div>
  <div class="manga-submit">
  <div class="manga-submit-status"><p role="status" aria-live="polite" aria-atomic="true"></p><p data-next-hint></p><progress data-progress aria-label="Прогресс отправки страниц" hidden></progress></div>
  <div class="foxie-publisher-actions" data-actions>
- <button class="btn outline" type="button" data-edit>Открыть существующую главу</button>
+ <button class="btn outline" type="button" data-edit>К списку глав</button>
+ <button class="btn outline" type="button" data-library-refresh hidden>Обновить список</button>
+ <button class="btn manga-primary" type="button" data-new-chapter hidden>Новая глава</button>
  <button class="btn outline" type="button" data-back hidden>Назад</button>
  <button class="btn outline" type="button" data-preview>Предпросмотр</button>
  <button class="btn manga-primary" type="button" data-advance>Далее: данные главы</button>
@@ -58,9 +77,11 @@ doc.innerHTML=`
  <button class="btn outline" type="button" data-abandon hidden>Прервать повтор</button>
  </div></div>`;
 document.body.append(doc);
-const $=q=>doc.querySelector(q), F=$('[data-fields]'), E=F.elements, series=$('[data-series]'), volume=$('[data-volume]'), chapter=$('[data-chapter]'), status=$('[role=status]'), files=$('[data-files]'), pages=$('[data-pages]'), preview=$('[data-preview-panel]'), previewImg=preview.querySelector('img');
-let life=0,busy=false,catalogRun=0,catalogLoading=false,pending,selected=null,rows=[],opener,previewUrl,previewIndex=0,lastSeries='',lastVolume='',lastChapter='',step=1;
-const meter=$('[data-progress]');
+const $=q=>doc.querySelector(q), F=$('[data-fields]'), E=F.elements, series=$('[data-series]'), volume=$('[data-volume]'), status=$('[role=status]'), files=$('[data-files]'), pages=$('[data-pages]'), preview=$('[data-preview-panel]'), previewImg=preview.querySelector('img');
+let life=0,busy=false,catalogRun=0,catalogLoading=false,pending,selected=null,rows=[],opener,previewUrl,previewIndex=0,step=1;
+const listSeries=$('[data-library-series]'),listVolume=$('[data-library-volume]'),listChapters=$('[data-library-chapters]');
+let listCursor=null;
+const meter=$('[data-progress]'),pageTier=$('[data-page-tier]');
 let cover=null;
 const coverField=$('[data-cover-file]'),coverBox=$('[data-cover-preview]'),coverImg=coverBox.querySelector('img');
 function clearCover(){if(cover)URL.revokeObjectURL(cover.url);cover=null;coverField.value='';coverBox.hidden=true;coverImg.removeAttribute('src');}
@@ -99,21 +120,31 @@ function updateFreeControls(hold){
  const limit=freePageLimit(rows.length),marked=clampFreePages(+E.freePages.value,rows.length);
  E.freePages.max=String(limit);
  const overview=$('[data-free-overview]');
- overview.hidden=$('#manga-free-hint').hidden=!rows.length;
- text(overview,rows.length<2?'Чтобы оставить бесплатное начало и платное продолжение, нужны хотя бы две страницы.':
-  marked?'Бесплатное начало: стр. 1–'+marked+' · по подписке с № '+(marked+1):
-  'Бесплатные страницы не отмечены. Без тарифа вся глава будет бесплатной.');
+ overview.hidden=$('#manga-free-hint').hidden=$('[data-page-access]').hidden=!rows.length;
+ pageTier.value=E.tier.value;
+ const clearFragment=$('[data-clear-fragment]');clearFragment.hidden=!marked;clearFragment.disabled=hold;
+ text(overview,rows.length===1?(+E.tier.value?'Единственная страница закрыта по выбранному тарифу.':'Одна страница: доступ ко всей главе. Для бесплатного начала и платного продолжения нужны две страницы.'):
+  marked&&+E.tier.value?'Бесплатно: стр. 1–'+marked+' · закрыто с № '+(marked+1)+' · '+optionLabel(E.tier):
+  marked?'Выбрано бесплатное начало до стр. '+marked+'. Выбери тариф: первая закрытая страница — № '+(marked+1)+'.':
+  +E.tier.value?'Вся глава закрыта по выбранному тарифу. Можно отметить бесплатное начало.':'Вся глава бесплатна. Чтобы закрыть продолжение, отметь последнюю бесплатную страницу и выбери тариф.');
+
  $('[data-fragment-note]').hidden=!+E.tier.value;
  for(const [i,row] of [...pages.children].entries()){
   const box=row.querySelector('[data-free-page]');
-  box.checked=i<marked;
+  box.checked=marked===i+1;
   box.disabled=hold||i>=limit;
   row.classList.toggle('manga-first-club-page',i===marked&&marked>0);
+  text(row.querySelector('[data-page-state]'),marked?(marked===i+1?'Последняя бесплатная':i<marked?'Бесплатная':
+   +E.tier.value?(i===marked?'Первая закрытая':'Закрытая'):'Нужен тариф'):+E.tier.value?'Закрытая':'');
  }
 }
 const snapshot=()=>({title:E.title.value.trim(),minimumTier:+E.tier.value,freePages:+E.tier.value?+E.freePages.value:0});
-const signature=()=>JSON.stringify([snapshot(),queue()]);
+const signature=()=>JSON.stringify([snapshot(),queue(),+E.freePages.value]);
 const changed=()=>!!cover||(selected?selected.signature!==signature():!!(E.title.value.trim()||rows.length));
+const validRevisionState=r=>integer(r?.revision,1)&&integer(r.release,0)&&
+ (r.release===0?r.publishedRevision===null:integer(r.publishedRevision,1,r.revision));
+const samePublished=record=>!!record?.release&&record.revision===record.publishedRevision;
+const chapterState=record=>!record.release?'Не опубликована':samePublished(record)?'Опубликована':'Есть неопубликованные изменения';
 const optionLabel=el=>el.selectedOptions[0]?.textContent?.trim()||'';
 function updateReview(){
  text($('[data-review-series]'),optionLabel(series)+' / '+optionLabel(volume));
@@ -125,33 +156,45 @@ function updateReview(){
 function setStep(next,focus=true){
  step=next;
  for(const panel of doc.querySelectorAll('[data-wizard-panel]'))panel.hidden=+panel.dataset.wizardPanel!==step;
- text($('[data-step-counter]'),'Шаг '+step+' из 3 · '+['Страницы','Данные главы','Проверка'][step-1]);
+ text($('[data-step-counter]'),step?'Шаг '+step+' из 3 · '+['Страницы','Данные главы','Проверка'][step-1]:'Опубликованные главы и черновики');
  if(step===3)updateReview();
  $('.foxie-publisher-body').scrollTop=0;
  controls();
  if(focus)$('#manga-step-'+step).focus();
 }
 function controls(){
- const hold=busy||!!pending, done=!!selected?.release&&!changed();
+ const hold=busy||!!pending, done=samePublished(selected)&&!changed();
+ text($('[data-heading]'),!step?'Главы манги':selected?'Редактировать главу № '+selected.number:'Опубликовать главу');
+ text($('[data-pages-heading]'),selected?'Страницы главы':'Добавь страницы главы');
+ text($('[data-fields-heading]'),selected?'Данные главы':'Куда выпустить главу');
+ text($('[data-review-note]'),selected?.release?'Текущая версия остаётся на сайте. «Сохранить без публикации» оставит правки в Studio; «Опубликовать изменения» заменит версию главы по прежней ссылке.':
+  'После подтверждения сервер сохранит файлы. Глава появится в «Манге», на Главной и в Ленте.');
+ $('[data-library-refresh]').hidden=$('[data-new-chapter]').hidden=!!step;
  for(const el of doc.querySelectorAll('input,select,button'))el.disabled=hold;
+ listVolume.disabled=hold||!listSeries.value;
+ $('[data-library-more]').hidden=!!step||!listCursor;
+ $('[data-library-more]').disabled=hold;
+ series.disabled=hold||!!selected;
+ volume.disabled=hold||!!selected;
+ $('[data-catalog]').hidden=!!selected;
  E.number.disabled=hold||!!selected;
  E.freePages.disabled=hold||!+E.tier.value;
  $('[data-fragment]').hidden=!+E.tier.value;
  $('[data-save]').hidden=$('[data-publish]').hidden=step!==3||!!pending&&!busy;
- $('[data-save]').disabled=hold||!volume.value||!!cover;
+ $('[data-save]').disabled=hold||!volume.value||!!cover||!!selected&&!changed();
  $('[data-publish]').disabled=hold||done||!volume.value||!rows.length||!E.title.value.trim();
- text($('[data-publish]'),busy&&pending?'Отправка…':done?'Уже опубликовано':'Опубликовать главу');
- $('[data-advance]').hidden=step===3||!!pending;
+ text($('[data-publish]'),busy&&pending?'Отправка…':done?'Уже опубликовано':selected?.release?'Опубликовать изменения':'Опубликовать главу');
+ $('[data-advance]').hidden=!step||step===3||!!pending;
  $('[data-advance]').disabled=hold||catalogLoading||(step===1?!rows.length:!volume.value||!E.title.value.trim()||!rows.length);
  text($('[data-advance]'),step===1?'Далее: данные главы':'Далее: проверка');
- $('[data-back]').hidden=step===1||!!pending;
- $('[data-edit]').hidden=step!==1||!!pending||!!rows.length;
+ $('[data-back]').hidden=step<=1||!!pending;
+ $('[data-edit]').hidden=!step||!!pending;
  $('[data-edit]').disabled=hold||catalogLoading;
  const hint=$('[data-next-hint]');
- hint.hidden=hold||doc.dataset.mangaState==='success'||doc.dataset.mangaState==='error';
+ hint.hidden=!step||hold||doc.dataset.mangaState==='success'||doc.dataset.mangaState==='error';
  text(hint,step===1?(rows.length?'Проверь порядок страниц.':'Выбери файлы. Они пока не отправляются на сервер.'):
   step===2?(!series.value?'Выбери или создай серию.':!volume.value?'Выбери или создай том.':!E.title.value.trim()?'Введи название главы.':!rows.length?'Вернись на первый шаг и добавь страницы.':'Проверь номер главы и доступ.'):
-  done?'Эта версия уже опубликована.':'Нажми «Опубликовать главу», чтобы начать отправку.');
+  done?'Эта версия уже опубликована.':selected?.release?'Проверь, что готов показать правки читателям.':'Нажми «Опубликовать главу», чтобы начать отправку.');
  text($('[data-queue]'),rows.length?'Страниц в главе: '+rows.length+' · Можно изменить порядок':'Страницы не выбраны');
  $('[data-preview]').hidden=step!==1||!rows.length||!!pending;
  $('[data-new-volume] button').disabled=hold||!series.value;
@@ -174,16 +217,16 @@ function clearRows(){stopPreview();for(const r of rows)if(r.url)URL.revokeObject
 function renderRows(){
  pages.replaceChildren();
  for(const [i,r] of rows.entries()){
-  const li=document.createElement('li'),label=document.createElement('span');
-  text(label,r.name?'Стр. '+(i+1)+' · '+r.name:'Страница '+(i+1));li.append(label);
+  const li=document.createElement('li'), label=document.createElement('span'), tag=document.createElement('small');
+  text(label,r.name?'Стр. '+(i+1)+' · '+r.name:'Страница '+(i+1));tag.dataset.pageState='';label.append(tag);li.append(label);
   const choice=document.createElement('label'), box=document.createElement('input'), caption=document.createElement('span');
-  choice.className='manga-free-page';box.type='checkbox';box.dataset.freePage='1';
-  box.setAttribute('aria-label','Бесплатная страница '+(i+1));
+  choice.className='manga-free-page';box.type='radio';box.name='manga-last-free-page';box.dataset.freePage='1';
+  box.setAttribute('aria-label','Выбрать страницу '+(i+1)+' последней бесплатной');
   box.setAttribute('aria-describedby','manga-free-hint');
-  text(caption,'Бесплатно');choice.append(box,caption);
+  text(caption,'Бесплатно до этой страницы');choice.append(box,caption);
   box.addEventListener('change',()=>{
-   if(box.disabled)return;
-   E.freePages.value=String(clampFreePages(box.checked?i+1:i,rows.length));
+   if(box.disabled||!box.checked)return;
+   E.freePages.value=String(clampFreePages(i+1,rows.length));
    if(!preview.hidden)updatePreviewCaption();
    controls();
   });
@@ -208,7 +251,7 @@ function renderRows(){
 function preserveDraft(job){
  const draft=job?.memo.get('draft')?.value, order=job?.memo.get('order')?.value;
  if(!UUID.test(draft?.id)||!integer(draft.revision,1))return;
- selected={...draft,revision:integer(order?.revision,1)?order.revision:draft.revision,release:selected?.release??0,coverId:selected?.coverId??null,signature:''};
+ selected={...draft,revision:integer(order?.revision,1)?order.revision:draft.revision,release:selected?.release??0,publishedRevision:selected?.publishedRevision??null,coverId:selected?.coverId??null,signature:''};
  for(const row of rows)if(job.memo.has('page:'+row.id))row.uploaded=true;
 }
 async function task(run){
@@ -223,37 +266,114 @@ function updateOption(s,label,rows,key){
  for(const item of rows){if(UUID.test(item?.id)&&typeof item.title==='string')s.add(new Option((item.number?'№ '+item.number+' · ':'')+item.title,item.id));}
  s.value=key||'';if(s.selectedIndex<0)s.selectedIndex=0;
 }
+function validPage(page){
+ if(!Array.isArray(page?.items)||page.items.length>50)throw Error('Invalid catalog response');
+}
 async function browse(t,kind,id){
  let after='', result=[];
  for(let i=0;i<20;i++){
-  const path=kind==='series'?'/series':kind==='volumes'?'/series/'+id+'/volumes':'/volumes/'+id+'/chapters';
+  const path=kind==='series'?'/series':'/series/'+id+'/volumes';
   const page=await req(path+(after?'?after='+encodeURIComponent(after):''));
-  check(t);
-  if(!Array.isArray(page?.items)||page.items.length>50)throw Error('Invalid catalog response');
+  check(t);validPage(page);
   result.push(...page.items);
   if(!page.nextCursor)return result;
-  if(page.nextCursor===after||!(kind==='chapters'?/^[1-9][0-9]{0,3}$/.test(page.nextCursor):UUID.test(page.nextCursor)))throw Error('Invalid catalog cursor');
+  if(page.nextCursor===after||!UUID.test(page.nextCursor))throw Error('Invalid catalog cursor');
   after=page.nextCursor;
  }
  throw Error('Catalog pagination limit');
 }
 function adopt(record){
+ if(record&&(!UUID.test(record.id)||record.volumeId!==volume.value||!integer(record.number,1,9999)||!validRevisionState(record)||
+  record.coverId!==null&&(!record.release||!UUID.test(record.coverId))||!integer(record.minimumTier,0,3)||!integer(record.freePages,0,199)||
+  typeof record.title!=='string'||!Array.isArray(record.pages)||record.pages.length>200||
+  new Set(record.pages.map(x=>x?.pageId)).size!==record.pages.length||record.pages.some(x=>!UUID.test(x?.pageId))))throw Error('Invalid chapter response');
  clearCover();clearRows();F.reset();selected=null;
  if(record){
-  if(!UUID.test(record.id)||record.volumeId!==volume.value||!integer(record.number,1,9999)||!integer(record.revision,1)||!integer(record.release,0)||!integer(record.minimumTier,0,3)||!integer(record.freePages,0,199)||typeof record.title!=='string'||!Array.isArray(record.pages)||record.pages.length>200||new Set(record.pages.map(x=>x?.pageId)).size!==record.pages.length||record.pages.some(x=>!UUID.test(x?.pageId)))throw Error('Invalid chapter response');
   selected={...record,signature:''};E.title.value=record.title;E.number.value=record.number;E.tier.value=record.minimumTier;E.freePages.value=record.freePages;
   rows=record.pages.map(r=>({id:r.pageId,uploaded:true}));selected.signature=signature();renderRows();
  }
  controls();
 }
-async function loadSeries(t,preferred){updateOption(series,'Выбери серию',await browse(t,'series'),preferred);lastSeries=series.value;await loadVolumes(t,'');}
-async function loadVolumes(t,preferred){updateOption(volume,'Выбери том',series.value?await browse(t,'volumes',series.value):[],preferred);lastVolume=volume.value;await loadChapters(t,'');if(step===2&&series.value&&volume.options.length===1)$('[data-catalog]').open=true;}
-async function loadChapters(t,preferred){updateOption(chapter,'Новая глава',volume.value?await browse(t,'chapters',volume.value):[],preferred);lastChapter=chapter.value;}
-function clearExistingChapter(){if(selected)adopt(null);}
+async function loadSeries(t,preferred){updateOption(series,'Выбери серию',await browse(t,'series'),preferred);await loadVolumes(t,'');}
+async function loadVolumes(t,preferred){updateOption(volume,'Выбери том',series.value?await browse(t,'volumes',series.value):[],preferred);if(step===2&&series.value&&volume.options.length===1)$('[data-catalog]').open=true;}
 function allowDiscard(){return !changed()||window.confirm('Продолжить без несохранённых изменений?');}
-for(const [el,revert,go] of [[series,()=>lastSeries,async t=>{lastSeries=series.value;clearExistingChapter();await loadVolumes(t,'');}],[volume,()=>lastVolume,async t=>{lastVolume=volume.value;clearExistingChapter();await loadChapters(t,'');}],[chapter,()=>lastChapter,async t=>{const id=chapter.value;const item=id?await req('/chapters/'+id):null;check(t);if(item&&item.id!==id)throw Error('Wrong chapter');adopt(item);lastChapter=id;say(item?.release?'Опубликована версия '+item.release+'. Изменения не попадут на сайт до повторной публикации.':'Редактирование главы.');}]]){
- el.addEventListener('change',()=>{if((el===chapter||selected)&&!allowDiscard()){el.value=revert();return;}void task(go);});
+series.addEventListener('change',()=>void task(t=>loadVolumes(t,'')));
+
+function clearLibrary(){
+ listChapters.replaceChildren();listCursor=null;text($('[data-library-empty]'),'Выбери серию и том.');
 }
+function autoChoice(items,preferred){
+ return items.some(item=>item.id===preferred)?preferred:items.length===1?items[0].id:'';
+}
+async function loadLibrary(t,preferredSeries,preferredVolume){
+ clearLibrary();
+ updateOption(listSeries,'Выбери серию',[]);updateOption(listVolume,'Выбери том',[]);
+ say('Загружаю список глав…','busy');
+ const seriesRows=await browse(t,'series');
+ updateOption(listSeries,'Выбери серию',seriesRows,autoChoice(seriesRows,preferredSeries));
+ if(!seriesRows.length){text($('[data-library-empty]'),'Серий ещё нет. Добавь первую при создании главы.');say('');return;}
+ await libraryVolumes(t,preferredVolume);
+}
+async function libraryVolumes(t,preferred){
+ updateOption(listVolume,'Выбери том',[]);clearLibrary();
+ if(!listSeries.value){say('');return;}
+ const items=await browse(t,'volumes',listSeries.value);
+ updateOption(listVolume,'Выбери том',items,autoChoice(items,preferred));
+ if(!items.length){text($('[data-library-empty]'),'В этой серии ещё нет томов.');say('');return;}
+ await libraryPage(t,false);
+}
+function copyOptions(from,to){
+ to.replaceChildren(...Array.from(from.options,o=>o.cloneNode(true)));to.value=from.value;
+}
+async function editListed(t,id){
+ say('Открываю главу…','busy');
+ const item=await req('/chapters/'+id);check(t);
+ if(item?.id!==id||item.volumeId!==listVolume.value)throw Error('Wrong chapter');
+ copyOptions(listSeries,series);copyOptions(listVolume,volume);
+ adopt(item);setStep(1);say((item.release?'Опубликована версия '+item.release+'. ':'')+
+  (item.release&&samePublished(item)?'Правки не попадут на сайт до повторной публикации.':item.release?'Открыты неопубликованные правки.':'Открыт черновик.'));
+}
+function libraryRow(item){
+ const li=document.createElement('li'), info=document.createElement('div'), label=document.createElement('strong'), state=document.createElement('span'), edit=document.createElement('button');
+ edit.type='button';edit.className='btn outline';edit.dataset.libraryChapter=item.id;
+ text(label,'№ '+item.number+' · '+item.title);text(state,chapterState(item));text(edit,'Редактировать');
+ edit.setAttribute('aria-label','Редактировать главу № '+item.number+': '+item.title);
+ edit.onclick=()=>void task(t=>editListed(t,item.id));info.append(label,state);li.append(info,edit);return li;
+}
+async function libraryPage(t,append){
+ if(!append)clearLibrary();
+ if(!listVolume.value){say('');return;}
+ const after=append?listCursor:null;
+ if(append&&!after)return;
+ say('Загружаю главы…','busy');
+ const page=await req('/volumes/'+listVolume.value+'/chapters'+(after?'?after='+encodeURIComponent(after):''));check(t);
+ validPage(page);
+ let latest=after?Number(after):0;
+ for(const item of page.items){
+  if(!UUID.test(item?.id)||typeof item.title!=='string'||!integer(item.number,latest+1,9999)||!validRevisionState(item))throw Error('Invalid chapter list');
+  latest=item.number;
+ }
+ if(page.nextCursor!==null&&(!page.items.length||page.nextCursor!==String(latest)))throw Error('Invalid chapter cursor');
+ const elements=page.items.map(libraryRow);
+ listChapters.append(...elements);listCursor=page.nextCursor;
+ text($('[data-library-empty]'),listChapters.childElementCount?'':'В этом томе ещё нет глав.');
+ say('');
+ if(append&&elements.length)queueMicrotask(()=>elements[0].querySelector('button').focus());
+}
+function goList(){
+ if(!allowDiscard())return;
+ const preferredSeries=series.value,preferredVolume=volume.value;
+ adopt(null);setStep(0);void task(t=>loadLibrary(t,preferredSeries,preferredVolume));
+}
+listSeries.onchange=()=>void task(t=>libraryVolumes(t,''));
+listVolume.onchange=()=>void task(t=>libraryPage(t,false));
+$('[data-library-more]').onclick=()=>void task(t=>libraryPage(t,true));
+$('[data-library-refresh]').onclick=()=>void task(t=>loadLibrary(t,listSeries.value,listVolume.value));
+$('[data-new-chapter]').onclick=()=>{
+ adopt(null);copyOptions(listSeries,series);copyOptions(listVolume,volume);
+ setStep(1);say('');
+ if(series.options.length<=1)void task(t=>loadSeries(t,''));
+};
 function perform(work){
  if(!pending)pending={work,memo:new Map()};
  void task(async t=>{const job=pending;say('Связываюсь с сервером…','busy');await job.work(t,job.memo);check(t);pending=null;});
@@ -271,13 +391,12 @@ async function write(t,memo,id,path,body){
 for(const [sel,kind] of [['[data-new-series]','series'],['[data-new-volume]','volume']]){
  const form=$(sel);
  form.onsubmit=e=>{
-  e.preventDefault();if(!form.reportValidity()||(selected&&!allowDiscard()))return;
+  e.preventDefault();if(!form.reportValidity()||selected)return;
   const title=form.elements.title.value.trim();if(!title)return;
   const body=kind==='series'?{title,slug:form.elements.slug.value.trim()||('series-'+crypto.randomUUID().slice(0,8))}:{seriesId:series.value,title,number:+form.elements.number.value};
   perform(async(t,memo)=>{
    const saved=await write(t,memo,'create','/'+(kind==='series'?'series':'volumes'),body);
    if(!UUID.test(saved?.id))throw Error('Invalid catalog receipt');
-   clearExistingChapter();
    if(kind==='series')await loadSeries(t,saved.id);else await loadVolumes(t,saved.id);
    form.reset();say(kind==='series'?'Серия создана. Теперь добавь том.':'Том создан. Добавь главу.');
   });
@@ -303,6 +422,7 @@ coverField.onchange=()=>{
 $('[data-clear-cover]').onclick=()=>{clearCover();say('Новый файл обложки снят.');controls();};
 function valid(publish){
  if(!volume.value||!F.reportValidity()||!snapshot().title){say('Выбери том и укажи название и номер главы.','error');return false;}
+ if(+E.freePages.value&&!+E.tier.value){say('Укажи тариф для отмеченного продолжения или сними отметки. Иначе вся глава была бы бесплатной.','error');E.tier.focus();return false;}
  if(publish&&(!rows.length||(+E.tier.value&&+E.freePages.value>=rows.length))){say('Добавь страницы. Для закрытой главы оставь хотя бы одну страницу только для участников.','error');return false;}
  return true;
 }
@@ -350,14 +470,14 @@ function submit(publish){
     window.dispatchEvent(new Event('foxie:studio-public-change'));
    }
   }
-  const done=publish?'✓ Глава опубликована.':'Глава сохранена без публикации.';
+  const done=publish?(initial?.release?'✓ Изменения опубликованы.':'✓ Глава опубликована.'):'Глава сохранена без публикации.';
   if(step===3)updateReview();
   say(done,'success');
   try{
    const fresh=await req('/chapters/'+result.id);check(t);
    if(fresh?.id!==result.id)throw Error('Invalid response');
-   adopt(fresh);await loadChapters(t,result.id);if(step===3)updateReview();say(done,'success');
-  }catch(e){if(!alive(t))return; selected={id:result.id,revision:result.revision,release:live?.release??initial?.release??0,signature:signature()};for(const row of rows)row.uploaded=true;
+   adopt(fresh);if(step===3)updateReview();say(done,'success');
+  }catch(e){if(!alive(t))return; selected={id:result.id,number,revision:result.revision,release:live?.release??initial?.release??0,publishedRevision:live?result.revision:initial?.publishedRevision??null,coverId:live?.coverId??initial?.coverId??null,signature:signature()};for(const row of rows)row.uploaded=true;if(live)clearCover();
    say(done+' Не удалось обновить список. Переоткрой редактор, чтобы сверить версию.','success');}
  });
 }
@@ -365,13 +485,14 @@ $('[data-save]').onclick=()=>submit(false);
 $('[data-publish]').onclick=()=>{if(step===3)submit(true);};
 $('[data-advance]').onclick=()=>{
  if(step===1&&!rows.length)return;
+ if(step===1&&+E.freePages.value&&!+E.tier.value){say('Выбери тариф для продолжения или сними отметки бесплатного начала.','error');pageTier.focus();return;}
  if(step===2&&!valid(true))return;
  say('');if(step===1)stopPreview();setStep(step+1);
  if(step===2&&(!series.value&&series.options.length===1||series.value&&volume.options.length===1))$('[data-catalog]').open=true;
 };
 $('[data-back]').onclick=()=>{say('');setStep(step-1);};
-$('[data-refresh-catalog]').onclick=()=>void task(async t=>{const keep=series.value, keepVol=volume.value;say('Обновляю список…','busy');updateOption(series,'Выбери серию',await browse(t,'series'),keep);lastSeries=series.value;await loadVolumes(t,keepVol);say('');});
-$('[data-edit]').onclick=()=>{say('Выбери серию, том и главу из списка.');setStep(2);};
+$('[data-refresh-catalog]').onclick=()=>void task(async t=>{const keep=series.value, keepVol=volume.value;say('Обновляю список…','busy');updateOption(series,'Выбери серию',await browse(t,'series'),keep);await loadVolumes(t,keepVol);say('');});
+$('[data-edit]').onclick=goList;
 function updatePreviewCaption(){
  text($('[data-preview-caption]'),'Предпросмотр · '+(previewIndex+1)+' / '+rows.length+
   (+E.tier.value?(previewIndex<+E.freePages.value?' · Бесплатно':' · По подписке'):''));
@@ -399,21 +520,38 @@ E.freePages.addEventListener('change',()=>{
  if(!E.freePages.validity.badInput&&E.freePages.value!=='')E.freePages.value=String(clampFreePages(+E.freePages.value,rows.length));
  controls();
 });
-E.tier.onchange=()=>{stopPreview();controls();};
+function applyTier(value){
+ E.tier.value=value;pageTier.value=value;
+ if(value==='0')E.freePages.value='0';
+ stopPreview();say('');controls();
+}
+E.tier.onchange=()=>applyTier(E.tier.value);
+pageTier.onchange=()=>applyTier(pageTier.value);
+$('[data-clear-fragment]').onclick=()=>{E.freePages.value='0';if(!preview.hidden)updatePreviewCaption();say('');controls();pageTier.focus();};
 F.onsubmit=e=>e.preventDefault();
 function mayClose(){return !busy&&!pending&&allowDiscard();}
 $('[data-close]').onclick=()=>{if(mayClose())doc.close();};
 doc.addEventListener('cancel',e=>{if(!mayClose())e.preventDefault();});
-doc.addEventListener('close',()=>{life++;pending=null;busy=false;adopt(null);if(opener?.isConnected)opener.focus();});
+doc.addEventListener('close',()=>{life++;pending=null;busy=false;catalogLoading=false;adopt(null);clearLibrary();if(opener?.isConnected)opener.focus();});
 function mount(){
- const old=app.querySelector('[data-studio-module="manga"]'), nav=app.querySelector('.foxie-studio-entries');
- if(!active()){old?.remove();if(doc.open){life++;doc.close();}return;}
- if(!nav||old)return;
- const b=document.createElement('button');b.type='button';b.dataset.studioModule='manga';b.setAttribute('aria-haspopup','dialog');
- b.innerHTML='<strong>Опубликовать главу</strong><small>Манга и Главная FOXIE</small>';nav.append(b);
- b.onclick=()=>{if(!active()||doc.open)return;opener=b;doc.showModal();setStep(1);say('');const t=life,run=++catalogRun;catalogLoading=true;controls();
-  void loadSeries(t,'').catch(()=>{if(alive(t))say('Каталог не загрузился. Загруженные с устройства страницы не потеряны. Можно повторить.','error');})
-   .finally(()=>{if(alive(t)&&run===catalogRun){catalogLoading=false;controls();}});};
+ const old=[...app.querySelectorAll('[data-studio-module="manga"], [data-studio-module="manga-library"]')],nav=app.querySelector('.foxie-studio-entries');
+ if(!active()){for(const b of old)b.remove();if(doc.open){life++;doc.close();}return;}
+ if(!nav)return;
+ for(const [key,label,subtitle,start] of [
+  ['manga','Опубликовать главу','Манга и Главная FOXIE',1],['manga-library','Главы манги','Список и редактирование на сервере',0]
+ ]){
+  if(old.some(b=>b.dataset.studioModule===key))continue;
+  const b=document.createElement('button');b.type='button';b.dataset.studioModule=key;b.setAttribute('aria-haspopup','dialog');
+  const strong=document.createElement('strong'),small=document.createElement('small');text(strong,label);text(small,subtitle);b.append(strong,small);nav.append(b);
+  b.onclick=()=>{
+   if(!active()||doc.open)return;
+   opener=b;doc.showModal();setStep(start);say('');
+   if(!start){void task(t=>loadLibrary(t,'',''));return;}
+   const t=life,run=++catalogRun;catalogLoading=true;controls();
+   void loadSeries(t,'').catch(()=>{if(alive(t))say('Каталог не загрузился. Загруженные с устройства страницы не потеряны. Можно повторить.','error');})
+    .finally(()=>{if(alive(t)&&run===catalogRun){catalogLoading=false;controls();}});
+  };
+ }
 }
 new MutationObserver(mount).observe(app,{childList:true,subtree:true});
 for(const event of ['hashchange','foxie:studio-ready','foxie:manga-features','foxie:feed-account-change'])window.addEventListener(event,mount);
