@@ -7,14 +7,15 @@ const api=()=>window.foxieAccount;
 const pub=()=>window.foxieStudioPublic;
 const eligible=()=>location.hash==='#admin'&&api()?.isAdmin()&&pub()?.newsActive?.();
 const dialog=document.createElement('dialog');
-dialog.id='foxie-studio-news';dialog.setAttribute('aria-labelledby','foxie-studio-news-title');
-dialog.innerHTML='<header><h2 id="foxie-studio-news-title">Публикации и новости</h2><button class="btn outline" type="button" data-close aria-label="Закрыть новости">×</button></header>'+
+dialog.id='foxie-studio-news';dialog.className='foxie-publisher';dialog.setAttribute('aria-labelledby','foxie-studio-news-title');
+dialog.innerHTML='<div class="foxie-publisher-heading"><h2 id="foxie-studio-news-title">Публикации и новости</h2><button class="btn outline" type="button" data-close aria-label="Закрыть новости">×</button></div><div class="foxie-publisher-body">'+
  '<p role="status" aria-live="polite"></p><div class="foxie-news-layout"><section aria-label="Серверные черновики"><button class="btn outline" type="button" data-new>Новая новость</button><ul data-drafts></ul><button class="btn outline" data-more type="button" hidden>Ещё черновики</button></section>'+
- '<form><p data-info></p><label>Заголовок<input name="title" maxlength="120" required></label><label>Текст<textarea name="body" maxlength="2000" rows="6"></textarea></label>'+
+ '<form id="foxie-news-form"><p data-info></p><label>Заголовок<input name="title" maxlength="120" required></label><label>Текст<textarea name="body" maxlength="2000" rows="6"></textarea></label>'+
  '<label>От кого<select name="byline"><option value="studio">FOXIE Studio</option><option value="MIA">Мия</option><option value="EMI">Эми</option><option value="RIN">Рин</option><option value="AKANE">Акане</option><option value="YUNA">Юна</option></select></label>'+
  '<label>Обложка из бесплатных артов<select name="cover"><option value="">Без обложки</option></select></label>'+
- '<div class="foxie-news-actions"><button class="btn outline" type="submit" data-save>Сохранить черновик</button><button class="btn outline" type="button" data-preview>Предпросмотр</button><button class="btn" type="button" data-publish>Опубликовать в Ленте</button><button class="btn outline" type="button" data-archive hidden>Убрать из Ленты</button></div></form></div>'+
- '<section data-card hidden aria-label="Предпросмотр"><h3></h3><div data-byline></div><p></p><img alt="" hidden></section><div data-confirm hidden><p></p><button class="btn" type="button" data-confirm-yes>Подтвердить</button> <button class="btn outline" type="button" data-confirm-no>Отмена</button></div>';
+ '</form></div><section data-card hidden aria-label="Предпросмотр"><h3></h3><div data-byline></div><p></p><img alt="" hidden></section>'+
+ '<div data-confirm hidden><p></p><button class="btn" type="button" data-confirm-yes>Подтвердить</button> <button class="btn outline" type="button" data-confirm-no>Отмена</button></div></div>'+
+ '<div class="foxie-publisher-actions foxie-news-actions"><button class="btn outline" type="submit" form="foxie-news-form" data-save>Сохранить черновик</button><button class="btn outline" type="button" data-preview>Предпросмотр</button><button class="btn" type="button" data-publish>Опубликовать в Ленте</button><button class="btn outline" type="button" data-archive hidden>Убрать из Ленты</button></div>';
 document.body.append(dialog);
 const $=q=>dialog.querySelector(q),form=dialog.querySelector('form'),fields=form.elements,status=$('[role=status]'),list=$('[data-drafts]');
 const card=$('[data-card]'), confirmBox=$('[data-confirm]');

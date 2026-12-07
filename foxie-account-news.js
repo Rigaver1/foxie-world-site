@@ -272,25 +272,43 @@ document.addEventListener('click',e=>{
 // The public domain has no local write fallback. Keep the offline editor in the
 // portable build, without changing or deleting any saved browser data.
 const publicStudio=location.origin==='https://miafan.ru';
+if(publicStudio&&window.visualViewport){
+ const viewport=window.visualViewport,doc=document.documentElement;
+ const updateStudioViewport=()=>{
+  const keyboard=location.hash==='#admin'&&viewport.scale===1&&innerHeight-viewport.height>80;
+  doc.toggleAttribute('data-foxie-studio-keyboard',keyboard);
+  if(keyboard){
+   doc.style.setProperty('--foxie-studio-view-height',viewport.height+'px');
+   doc.style.setProperty('--foxie-studio-view-top',viewport.offsetTop+'px');
+  }
+ };
+ viewport.addEventListener('resize',updateStudioViewport);
+ viewport.addEventListener('scroll',updateStudioViewport);
+ window.addEventListener('hashchange',updateStudioViewport);
+}
 if(publicStudio&&typeof adminPage==='function'){
  adminPage=function(){
   if(!admin())return page('FOXIE Studio','Для работы нужен аккаунт администратора.', '');
-  return page('FOXIE Studio','Публикации и права доступа сохраняются на сервере.',
-   `<section class="fox-studio-dashboard" aria-labelledby="fox-studio-sections">
-    <header><h2 id="fox-studio-sections">Рабочие разделы</h2><p>Галерея публикует в Галерею и Ленту. Тарифы выдаются через «Участники FOXIE CLUB».</p></header>
-    <nav class="fox-studio-modules" aria-label="Редакторы Studio">
-     <button class="fox-studio-module" type="button" aria-label="Редактор артов" data-studio-module="arts" aria-haspopup="dialog">
-      <span><strong>Галерея</strong><small>Опубликовать арт на сайте</small></span>
-     </button>
-    </nav>
-   </section>
-   <section class="fox-studio-dashboard" aria-labelledby="fox-studio-progress">
-    <header><h2 id="fox-studio-progress">Ещё не подключены к серверу</h2><p>Эти редакторы пока не принимают публикации.</p></header>
-    <ul class="fox-studio-modules" aria-label="Разделы в разработке">
-     <li data-news-coming>Новости и публикации</li><li>Манга</li><li>Наборы магазина</li><li>Интерфейс сайта</li><li>Героини</li>
-     <li>Клубный контент и голосования</li><li>Заказы</li><li>Модерация и журнал</li>
-    </ul>
-   </section>`);
+  return `<main class="foxie-studio-shell" aria-labelledby="foxie-studio-title">
+    <h1 id="foxie-studio-title">FOXIE Studio</h1>
+    <section class="foxie-studio-panel" aria-labelledby="fox-studio-sections">
+     <h2 id="fox-studio-sections">Публикации</h2>
+     <nav class="foxie-studio-entries" aria-label="Редакторы Studio">
+      <button type="button" aria-label="Редактор артов" data-studio-module="arts" aria-haspopup="dialog">
+       <strong>Галерея</strong><small>Загрузить и опубликовать арт</small>
+      </button>
+     </nav>
+     <div data-foxie-studio-tools></div>
+    </section>
+    <section class="foxie-studio-panel" aria-labelledby="fox-studio-progress">
+     <h2 id="fox-studio-progress">В разработке</h2>
+     <ul class="foxie-studio-pending">
+      <li data-news-coming>Новости и публикации</li><li data-manga-coming>Манга</li><li>Магазин и заказы</li>
+      <li>Клубный контент</li><li>Героини</li><li>Главная и оформление</li>
+      <li>Медиатека</li><li>Пользователи и журнал</li><li>Обзор и настройки</li>
+     </ul>
+    </section>
+   </main>`;
  };
 }
 function syncStudio(){
@@ -305,7 +323,10 @@ function syncStudio(){
   studioDestination()?'Галерея публикует арты на сайт. Остальные редакторы сохраняют изменения в этом браузере.':'Локальные инструменты работают только в этом браузере.';
  const availability=document.createElement('span');availability.dataset.fsapAvailability='1';availability.setAttribute('role','status');
  const button=document.createElement('button');button.type='button';button.className='btn outline';button.textContent='Черновики текстов';button.dataset.studioTextNotes='1';
- button.addEventListener('click',()=>draftScreen(button));banner.append(note,button,availability);root.prepend(banner);
+ button.addEventListener('click',()=>draftScreen(button));
+ const tools=root.querySelector('[data-foxie-studio-tools]');
+ if(tools){banner.append(button,availability);tools.append(banner);}
+ else{banner.append(note,button,availability);root.prepend(banner);}
 }
 function accountButton(action,label){
  const button=document.createElement('button');button.type='button';

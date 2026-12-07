@@ -1,0 +1,148 @@
+#app .foxie-studio-shell {
+  width: min(100% - 24px, 72rem);
+  margin: 0 auto;
+  padding-block: clamp(16px, 3vw, 36px);
+  display: grid;
+  gap: 16px;
+  color: #f7f3ff;
+}
+.foxie-studio-shell h1,
+.foxie-studio-shell h2 {
+  margin: 0;
+  line-height: 1.2;
+}
+.foxie-studio-shell h1 { font-size: clamp(1.75rem, 5vw, 2.75rem); }
+.foxie-studio-shell h2 { font-size: clamp(1.15rem, 3vw, 1.5rem); }
+.foxie-studio-panel {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  padding: clamp(12px, 3vw, 22px);
+  border: 1px solid #625772;
+  border-radius: 16px;
+  background: #211b2c;
+}
+.foxie-studio-entries {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 10px;
+}
+#app .foxie-studio-shell button,
+.foxie-publisher .foxie-publisher-actions button:not(:disabled) {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border: 1px solid #798eb8;
+  border-radius: 10px;
+  background: #354c73;
+  color: #fff;
+  text-shadow: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#app .foxie-studio-shell button[data-club-members] {
+  border-color: #b59562;
+  background: #4a392a;
+  color: #fff2d6;
+}
+.foxie-studio-entries button {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+}
+.foxie-studio-entries small { display: block; color: #e4ecfc; }
+.foxie-studio-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.foxie-studio-pending li { padding: 5px 8px; border-radius: 8px; background: #322b40; }
+.foxie-studio-pending [hidden] { display: none; }
+#app .foxie-studio-shell #foxie-account-studio-note {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.foxie-studio-shell button:focus-visible,
+.foxie-publisher :is(button,input,select,textarea):focus-visible {
+  outline: 2px solid #e6ecff;
+  outline-offset: 3px;
+}
+:root { --foxie-dialog-gutter: 12px; }
+dialog.foxie-publisher:is(#fsap-art-dialog, #foxie-studio-news, #foxie-studio-manga)[open] {
+  box-sizing: border-box;
+  width: min(56rem, calc(100% - 2 * var(--foxie-dialog-gutter)));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--foxie-dialog-gutter));
+  margin: auto;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid #756684;
+  border-radius: 16px;
+  background: #1d1828;
+  color: #fff4fc;
+  color-scheme: dark;
+}
+.foxie-publisher-heading {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #65566e;
+}
+.foxie-publisher-heading h2 { margin: 0; font-size: clamp(1.1rem, 4vw, 1.5rem); }
+.foxie-publisher-heading button { min-width: 44px; min-height: 44px; }
+.foxie-publisher .foxie-publisher-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 16px;
+  overscroll-behavior: contain;
+  scroll-padding: 12px;
+}
+.foxie-publisher .foxie-publisher-actions {
+  flex: none;
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  border: 0;
+  border-top: 1px solid #65566e;
+  border-radius: 0;
+  background: #221c30;
+  box-shadow: none;
+}
+.foxie-publisher .foxie-publisher-actions[hidden] { display: none; }
+.foxie-publisher button { min-height: 44px; }
+.foxie-publisher :is([data-confirm],[data-part=archiveConfirm],[data-card]) {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  :root { --foxie-dialog-gutter: 8px; }
+  .foxie-publisher .foxie-publisher-actions { justify-content: stretch; }
+  .foxie-publisher .foxie-publisher-actions button {
+    flex: 1 1 auto;
+    font-size: .9rem;
+  }
+  .foxie-publisher :is(input,textarea,select) { font-size: 16px; }
+}
+
+:root[data-foxie-studio-keyboard] dialog.foxie-publisher:is(#fsap-art-dialog, #foxie-studio-news, #foxie-studio-manga)[open] {
+  position: fixed;
+  inset-block: calc(var(--foxie-studio-view-top) + var(--foxie-dialog-gutter)) auto;
+  max-height: calc(var(--foxie-studio-view-height) - 2 * var(--foxie-dialog-gutter));
+  margin-block: 0;
+}
