@@ -53,3 +53,16 @@ dialog#foxie-studio-manga.foxie-manga-editor[open] {
   #foxie-studio-manga .manga-submit-status {padding-inline:10px}
 }
 #foxie-studio-manga [data-next-hint] {margin:3px 0 0;color:#d4cbdd;font-size:.81rem}
+
+#foxie-studio-manga .manga-step-counter {margin:4px 0 0;color:#f4c7e2;font-weight:600;font-size:.88rem}
+#foxie-studio-manga .manga-flow-step {margin:0}
+#foxie-studio-manga .manga-review {display:grid;grid-template-columns: minmax(88px, 1fr) minmax(0, 3fr); gap:9px 14px;padding:12px;background:#17151e;border-radius:12px}
+#foxie-studio-manga .manga-review dt {color:#d8cce1}
+#foxie-studio-manga .manga-review dd {margin:0;overflow-wrap:anywhere}
+#foxie-studio-manga .manga-review-note {margin:10px 0 0;color:#dfd3e6}
+#foxie-studio-manga [data-refresh-catalog] {font-size:.84rem;min-height:44px}
+#foxie-studio-manga :is([data-back],[data-edit]) {margin-inline-end:auto}
+@media (max-width:520px) {
+  #foxie-studio-manga .manga-review {gap:7px; padding:8px; font-size:.9rem}
+  #foxie-studio-manga [data-edit] {flex-basis:100%}
+}

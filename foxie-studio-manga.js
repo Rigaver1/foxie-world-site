@@ -10,33 +10,52 @@ const integer=(n,min,max=2147483647)=>Number.isInteger(n)&&n>=min&&n<=max;
 const doc=document.createElement('dialog');
 doc.id='foxie-studio-manga';doc.className='foxie-publisher foxie-manga-editor';doc.setAttribute('aria-labelledby','foxie-manga-editor-title');
 doc.innerHTML=`
- <div class="foxie-publisher-heading"><h2 id="foxie-manga-editor-title">Опубликовать главу</h2><button class="btn outline" type="button" data-close aria-label="Закрыть редактор манги">×</button></div>
- <div class="foxie-publisher-body" tabindex="0" role="region" aria-label="Поля главы"><section class="manga-flow-step" aria-labelledby="manga-step-1"><h3 id="manga-step-1"><span>1</span> Серия и том</h3>
- <div class="foxie-manga-options">
-  <label>Серия <select data-series></select></label><label>Том <select data-volume></select></label><label>Глава <select data-chapter></select></label>
- </div>
- <details data-catalog><summary>Добавить серию или том</summary><div class="foxie-manga-options">
- <form data-new-series><label>Название серии <input name="title" maxlength="120" required></label><label>Адрес серии латиницей <input name="slug" required maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" autocapitalize="off"></label><button class="btn outline">Создать серию</button></form>
- <form data-new-volume><label>Название тома <input name="title" maxlength="120" required></label><label>Номер тома <input name="number" type="number" min="1" max="999" step="1" required></label><button class="btn outline">Создать том</button></form></div></details></section><section class="manga-flow-step" aria-labelledby="manga-step-2"><h3 id="manga-step-2"><span>2</span> Название и доступ</h3>
- <form data-fields>
- <div class="foxie-manga-options"><label>Номер главы <input name="number" type="number" min="1" max="9999" value="1" step="1" required></label><label>Название главы <input name="title" maxlength="120" required></label>
- <label>Доступ <select name="tier"><option value="0">Всем бесплатно</option><option value="1">FOXIE CLUB · Basic и выше</option><option value="2">FOXIE CLUB · Premium и выше</option><option value="3">FOXIE CLUB · VIP</option></select></label>
- <label data-fragment hidden>Бесплатных страниц <input name="freePages" type="number" min="0" max="199" step="1" value="0" required></label></div>
- </form></section>
- <section class="manga-flow-step" aria-labelledby="manga-step-3"><h3 id="manga-step-3"><span>3</span> Страницы главы</h3>
+ <div class="foxie-publisher-heading"><div><h2 id="foxie-manga-editor-title">Опубликовать главу</h2><p class="manga-step-counter" data-step-counter>Шаг 1 из 3 · Страницы</p></div><button class="btn outline" type="button" data-close aria-label="Закрыть редактор манги">×</button></div>
+ <div class="foxie-publisher-body" tabindex="0" role="region" aria-label="Поля главы">
+ <section class="manga-flow-step" data-wizard-panel="1" aria-labelledby="manga-step-1">
+ <h3 id="manga-step-1" tabindex="-1">Добавь страницы главы</h3>
  <label class="manga-files"><b>Добавить файлы</b><input data-files type="file" accept="image/png,image/jpeg,image/webp" multiple aria-describedby="manga-file-hint"></label>
  <p id="manga-file-hint">PNG, JPEG или WebP до 8 МиБ. До 200 страниц. Загружаются на сервер только при сохранении или публикации.</p>
  <p class="manga-queue" data-queue>Страницы не выбраны</p>
  <ol data-pages aria-label="Порядок страниц"></ol>
  <section data-preview-panel hidden aria-label="Предпросмотр главы"><h3 data-preview-caption></h3><img alt=""><p><button class="btn outline" type="button" data-prev>Предыдущая</button> <button class="btn outline" type="button" data-next>Следующая</button> <button class="btn outline" type="button" data-end-preview>Закрыть предпросмотр</button></p></section>
+ </section>
+ <section class="manga-flow-step" data-wizard-panel="2" aria-labelledby="manga-step-2" hidden>
+ <h3 id="manga-step-2" tabindex="-1">Куда выпустить главу</h3>
+<button class="btn outline" type="button" data-refresh-catalog>Обновить список</button>
+ <div class="foxie-manga-options">
+  <label>Серия <select data-series></select></label><label>Том <select data-volume></select></label><label>Глава <select data-chapter></select></label>
+ </div>
+ <details data-catalog><summary>Добавить серию или том</summary><div class="foxie-manga-options">
+ <form data-new-series><label>Название серии <input name="title" maxlength="120" required></label><label>Адрес серии (необязательно) <input name="slug" maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" autocapitalize="off"></label><button class="btn outline">Создать серию</button></form>
+ <form data-new-volume><label>Название тома <input name="title" maxlength="120" required></label><label>Номер тома <input name="number" type="number" min="1" max="999" step="1" required></label><button class="btn outline">Создать том</button></form></div></details>
+ <form data-fields>
+ <div class="foxie-manga-options"><label>Номер главы <input name="number" type="number" min="1" max="9999" value="1" step="1" required></label><label>Название главы <input name="title" maxlength="120" required></label>
+ <label>Доступ <select name="tier"><option value="0">Всем бесплатно</option><option value="1">FOXIE CLUB · Basic и выше</option><option value="2">FOXIE CLUB · Premium и выше</option><option value="3">FOXIE CLUB · VIP</option></select></label>
+ <label data-fragment hidden>Бесплатных страниц <input name="freePages" type="number" min="0" max="199" step="1" value="0" required></label></div>
+ </form>
+ </section>
+ <section class="manga-flow-step" data-wizard-panel="3" aria-labelledby="manga-step-3" hidden>
+ <h3 id="manga-step-3" tabindex="-1">Проверь перед публикацией</h3>
+ <dl class="manga-review"><dt>Серия и том</dt><dd data-review-series></dd><dt>Глава</dt><dd data-review-title></dd>
+ <dt>Страницы</dt><dd data-review-pages></dd><dt>Доступ</dt><dd data-review-access></dd></dl>
+ <p class="manga-review-note">После подтверждения сервер сохранит файлы. Глава появится в «Манге», на Главной и в Ленте.</p>
  </section></div>
  <div class="manga-submit">
  <div class="manga-submit-status"><p role="status" aria-live="polite" aria-atomic="true"></p><p data-next-hint></p><progress data-progress aria-label="Прогресс отправки страниц" hidden></progress></div>
- <div data-confirm hidden><p>Глава появится в «Манге», на Главной и в Ленте.</p><div><button class="btn manga-primary" type="button" data-yes>Да, опубликовать</button> <button class="btn outline" type="button" data-no>Назад</button></div></div>
- <div class="foxie-publisher-actions" data-actions><button class="btn outline" type="button" data-save>Сохранить без публикации</button><button class="btn outline" type="button" data-preview>Предпросмотр</button><button class="btn manga-primary" type="button" data-publish>Опубликовать главу</button><button class="btn" type="button" data-retry hidden>Повторить отправку</button><button class="btn outline" type="button" data-abandon hidden>Прервать повтор</button></div></div>`;
+ <div class="foxie-publisher-actions" data-actions>
+ <button class="btn outline" type="button" data-edit>Открыть существующую главу</button>
+ <button class="btn outline" type="button" data-back hidden>Назад</button>
+ <button class="btn outline" type="button" data-preview>Предпросмотр</button>
+ <button class="btn manga-primary" type="button" data-advance>Далее: данные главы</button>
+ <button class="btn outline" type="button" data-save hidden>Сохранить без публикации</button>
+ <button class="btn manga-primary" type="button" data-publish hidden>Опубликовать главу</button>
+ <button class="btn" type="button" data-retry hidden>Повторить отправку</button>
+ <button class="btn outline" type="button" data-abandon hidden>Прервать повтор</button>
+ </div></div>`;
 document.body.append(doc);
-const $=q=>doc.querySelector(q), F=$('[data-fields]'), E=F.elements, series=$('[data-series]'), volume=$('[data-volume]'), chapter=$('[data-chapter]'), status=$('[role=status]'), files=$('[data-files]'), pages=$('[data-pages]'), confirmBox=$('[data-confirm]'), preview=$('[data-preview-panel]'), previewImg=preview.querySelector('img');
-let life=0,busy=false,pending,selected=null,rows=[],opener,previewUrl,previewIndex=0,lastSeries='',lastVolume='',lastChapter='';
+const $=q=>doc.querySelector(q), F=$('[data-fields]'), E=F.elements, series=$('[data-series]'), volume=$('[data-volume]'), chapter=$('[data-chapter]'), status=$('[role=status]'), files=$('[data-files]'), pages=$('[data-pages]'), preview=$('[data-preview-panel]'), previewImg=preview.querySelector('img');
+let life=0,busy=false,catalogRun=0,catalogLoading=false,pending,selected=null,rows=[],opener,previewUrl,previewIndex=0,lastSeries='',lastVolume='',lastChapter='',step=1;
 const meter=$('[data-progress]');
 function say(message,tone='idle',total=0,uploaded){
  text(status,message);doc.dataset.mangaState=tone;
@@ -64,26 +83,49 @@ const check=t=>{if(!alive(t))throw Error('Editor closed');};
 const snapshot=()=>({title:E.title.value.trim(),minimumTier:+E.tier.value,freePages:+E.tier.value?+E.freePages.value:0});
 const signature=()=>JSON.stringify([snapshot(),queue()]);
 const changed=()=>selected?selected.signature!==signature():!!(E.title.value.trim()||rows.length);
+const optionLabel=el=>el.selectedOptions[0]?.textContent?.trim()||'';
+function updateReview(){
+ text($('[data-review-series]'),optionLabel(series)+' / '+optionLabel(volume));
+ text($('[data-review-title]'),'№ '+E.number.value+' · '+E.title.value.trim());
+ text($('[data-review-pages]'),rows.length+' стр.');
+ text($('[data-review-access]'),optionLabel(E.tier)+(+E.tier.value?' · Бесплатных страниц: '+E.freePages.value:''));
+}
+function setStep(next,focus=true){
+ step=next;
+ for(const panel of doc.querySelectorAll('[data-wizard-panel]'))panel.hidden=+panel.dataset.wizardPanel!==step;
+ text($('[data-step-counter]'),'Шаг '+step+' из 3 · '+['Страницы','Данные главы','Проверка'][step-1]);
+ if(step===3)updateReview();
+ $('.foxie-publisher-body').scrollTop=0;
+ controls();
+ if(focus)$('#manga-step-'+step).focus();
+}
 function controls(){
- const hold=busy||!!pending||!confirmBox.hidden;
+ const hold=busy||!!pending, done=!!selected?.release&&!changed();
  for(const el of doc.querySelectorAll('input,select,button'))el.disabled=hold;
  E.number.disabled=hold||!!selected;
  E.freePages.disabled=hold||!+E.tier.value;
  $('[data-fragment]').hidden=!+E.tier.value;
+ $('[data-save]').hidden=$('[data-publish]').hidden=step!==3||!!pending&&!busy;
  $('[data-save]').disabled=hold||!volume.value;
- $('[data-publish]').disabled=hold||!volume.value||!rows.length||!E.title.value.trim();
- $('[data-publish]').textContent=busy&&pending?'Отправка…':'Опубликовать главу';
- $('[data-actions]').hidden=!confirmBox.hidden;
+ $('[data-publish]').disabled=hold||done||!volume.value||!rows.length||!E.title.value.trim();
+ text($('[data-publish]'),busy&&pending?'Отправка…':done?'Уже опубликовано':'Опубликовать главу');
+ $('[data-advance]').hidden=step===3||!!pending;
+ $('[data-advance]').disabled=hold||catalogLoading||(step===1?!rows.length:!volume.value||!E.title.value.trim()||!rows.length);
+ text($('[data-advance]'),step===1?'Далее: данные главы':'Далее: проверка');
+ $('[data-back]').hidden=step===1||!!pending;
+ $('[data-edit]').hidden=step!==1||!!pending||!!rows.length;
+ $('[data-edit]').disabled=hold||catalogLoading;
  const hint=$('[data-next-hint]');
  hint.hidden=hold||doc.dataset.mangaState==='success'||doc.dataset.mangaState==='error';
- text(hint,!series.value?'Сначала выбери или создай серию.':!volume.value?'Выбери или создай том.':!E.title.value.trim()?'Введи название главы.':!rows.length?'Добавь хотя бы одну страницу.':'Всё готово. Можно открыть предпросмотр или опубликовать.');
+ text(hint,step===1?(rows.length?'Проверь порядок страниц.':'Выбери файлы. Они пока не отправляются на сервер.'):
+  step===2?(!series.value?'Выбери или создай серию.':!volume.value?'Выбери или создай том.':!E.title.value.trim()?'Введи название главы.':!rows.length?'Вернись на первый шаг и добавь страницы.':'Проверь номер главы и доступ.'):
+  done?'Эта версия уже опубликована.':'Нажми «Опубликовать главу», чтобы начать отправку.');
  text($('[data-queue]'),rows.length?'Страниц в главе: '+rows.length+' · Можно изменить порядок':'Страницы не выбраны');
- $('[data-preview]').disabled=hold||!rows.length;
+ $('[data-preview]').hidden=step!==1||!rows.length||!!pending;
  $('[data-new-volume] button').disabled=hold||!series.value;
+ $('[data-refresh-catalog]').disabled=hold||!!selected;
  $('[data-prev]').disabled=hold||previewIndex===0;
  $('[data-next]').disabled=hold||previewIndex>=rows.length-1;
- $('[data-yes]').disabled=busy||!!pending;
- $('[data-no]').disabled=busy||!!pending;
  $('[data-retry]').disabled=$('[data-abandon]').disabled=busy;
  $('[data-retry]').hidden=$('[data-abandon]').hidden=!pending;
  for(const [i,row] of [...pages.children].entries()){
@@ -156,11 +198,12 @@ function adopt(record){
  controls();
 }
 async function loadSeries(t,preferred){updateOption(series,'Выбери серию',await browse(t,'series'),preferred);lastSeries=series.value;await loadVolumes(t,'');}
-async function loadVolumes(t,preferred){updateOption(volume,'Выбери том',series.value?await browse(t,'volumes',series.value):[],preferred);lastVolume=volume.value;await loadChapters(t,'');}
+async function loadVolumes(t,preferred){updateOption(volume,'Выбери том',series.value?await browse(t,'volumes',series.value):[],preferred);lastVolume=volume.value;await loadChapters(t,'');if(step===2&&series.value&&volume.options.length===1)$('[data-catalog]').open=true;}
 async function loadChapters(t,preferred){updateOption(chapter,'Новая глава',volume.value?await browse(t,'chapters',volume.value):[],preferred);lastChapter=chapter.value;}
+function clearExistingChapter(){if(selected)adopt(null);}
 function allowDiscard(){return !changed()||window.confirm('Продолжить без несохранённых изменений?');}
-for(const [el,revert,go] of [[series,()=>lastSeries,async t=>{lastSeries=series.value;adopt(null);await loadVolumes(t,'');}],[volume,()=>lastVolume,async t=>{lastVolume=volume.value;adopt(null);await loadChapters(t,'');}],[chapter,()=>lastChapter,async t=>{const id=chapter.value;const item=id?await req('/chapters/'+id):null;check(t);if(item&&item.id!==id)throw Error('Wrong chapter');adopt(item);lastChapter=id;say(item?.release?'Опубликована версия '+item.release+'. Изменения не попадут на сайт до повторной публикации.':'Редактирование главы.');}]]){
- el.addEventListener('change',()=>{if(!allowDiscard()){el.value=revert();return;}void task(go);});
+for(const [el,revert,go] of [[series,()=>lastSeries,async t=>{lastSeries=series.value;clearExistingChapter();await loadVolumes(t,'');}],[volume,()=>lastVolume,async t=>{lastVolume=volume.value;clearExistingChapter();await loadChapters(t,'');}],[chapter,()=>lastChapter,async t=>{const id=chapter.value;const item=id?await req('/chapters/'+id):null;check(t);if(item&&item.id!==id)throw Error('Wrong chapter');adopt(item);lastChapter=id;say(item?.release?'Опубликована версия '+item.release+'. Изменения не попадут на сайт до повторной публикации.':'Редактирование главы.');}]]){
+ el.addEventListener('change',()=>{if((el===chapter||selected)&&!allowDiscard()){el.value=revert();return;}void task(go);});
 }
 function perform(work){
  if(!pending)pending={work,memo:new Map()};
@@ -179,13 +222,13 @@ async function write(t,memo,id,path,body){
 for(const [sel,kind] of [['[data-new-series]','series'],['[data-new-volume]','volume']]){
  const form=$(sel);
  form.onsubmit=e=>{
-  e.preventDefault();if(!form.reportValidity()||!allowDiscard())return;
+  e.preventDefault();if(!form.reportValidity()||(selected&&!allowDiscard()))return;
   const title=form.elements.title.value.trim();if(!title)return;
-  const body=kind==='series'?{title,slug:form.elements.slug.value}:{seriesId:series.value,title,number:+form.elements.number.value};
+  const body=kind==='series'?{title,slug:form.elements.slug.value.trim()||('series-'+crypto.randomUUID().slice(0,8))}:{seriesId:series.value,title,number:+form.elements.number.value};
   perform(async(t,memo)=>{
    const saved=await write(t,memo,'create','/'+(kind==='series'?'series':'volumes'),body);
    if(!UUID.test(saved?.id))throw Error('Invalid catalog receipt');
-   adopt(null);
+   clearExistingChapter();
    if(kind==='series')await loadSeries(t,saved.id);else await loadVolumes(t,saved.id);
    form.reset();say(kind==='series'?'Серия создана. Теперь добавь том.':'Том создан. Добавь главу.');
   });
@@ -241,19 +284,27 @@ function submit(publish){
    }
   }
   const done=publish?'✓ Глава опубликована.':'Глава сохранена без публикации.';
+  if(step===3)updateReview();
   say(done,'success');
   try{
    const fresh=await req('/chapters/'+result.id);check(t);
    if(fresh?.id!==result.id)throw Error('Invalid response');
-   adopt(fresh);await loadChapters(t,result.id);say(done,'success');
+   adopt(fresh);await loadChapters(t,result.id);if(step===3)updateReview();say(done,'success');
   }catch(e){if(!alive(t))return; selected={id:result.id,revision:result.revision,release:live?.release??initial?.release??0,signature:signature()};for(const row of rows)row.uploaded=true;
    say(done+' Не удалось обновить список. Переоткрой редактор, чтобы сверить версию.','success');}
  });
 }
 $('[data-save]').onclick=()=>submit(false);
-$('[data-publish]').onclick=()=>{if(!valid(true))return;confirmBox.hidden=false;controls();$('[data-yes]').focus();};
-$('[data-no]').onclick=()=>{confirmBox.hidden=true;controls();$('[data-publish]').focus();};
-$('[data-yes]').onclick=()=>{confirmBox.hidden=true;submit(true);};
+$('[data-publish]').onclick=()=>{if(step===3)submit(true);};
+$('[data-advance]').onclick=()=>{
+ if(step===1&&!rows.length)return;
+ if(step===2&&!valid(true))return;
+ say('');if(step===1)stopPreview();setStep(step+1);
+ if(step===2&&(!series.value&&series.options.length===1||series.value&&volume.options.length===1))$('[data-catalog]').open=true;
+};
+$('[data-back]').onclick=()=>{say('');setStep(step-1);};
+$('[data-refresh-catalog]').onclick=()=>void task(async t=>{const keep=series.value, keepVol=volume.value;say('Обновляю список…','busy');updateOption(series,'Выбери серию',await browse(t,'series'),keep);lastSeries=series.value;await loadVolumes(t,keepVol);say('');});
+$('[data-edit]').onclick=()=>{say('Выбери серию, том и главу из списка.');setStep(2);};
 async function show(t,i){
  const row=rows[i];if(!row)return;
  stopPreview();previewIndex=i;
@@ -274,17 +325,19 @@ preview.tabIndex=-1;
 E.title.addEventListener('input',controls);
 E.tier.onchange=()=>{stopPreview();controls();};
 F.onsubmit=e=>e.preventDefault();
-function mayClose(){return !busy&&!pending&&confirmBox.hidden&&allowDiscard();}
+function mayClose(){return !busy&&!pending&&allowDiscard();}
 $('[data-close]').onclick=()=>{if(mayClose())doc.close();};
 doc.addEventListener('cancel',e=>{if(!mayClose())e.preventDefault();});
-doc.addEventListener('close',()=>{life++;pending=null;busy=false;confirmBox.hidden=true;adopt(null);if(opener?.isConnected)opener.focus();});
+doc.addEventListener('close',()=>{life++;pending=null;busy=false;adopt(null);if(opener?.isConnected)opener.focus();});
 function mount(){
  const old=app.querySelector('[data-studio-module="manga"]'), nav=app.querySelector('.foxie-studio-entries');
  if(!active()){old?.remove();if(doc.open){life++;doc.close();}return;}
  if(!nav||old)return;
  const b=document.createElement('button');b.type='button';b.dataset.studioModule='manga';b.setAttribute('aria-haspopup','dialog');
  b.innerHTML='<strong>Опубликовать главу</strong><small>Манга и Главная FOXIE</small>';nav.append(b);
- b.onclick=()=>{if(!active()||doc.open)return;opener=b;doc.showModal();say('Загружаю каталог…','busy');void task(async t=>{await loadSeries(t,'');if(series.options.length===1){$('[data-catalog]').open=true;say('Серий пока нет. Создай серию и том, затем добавь главу.');}else say('Начни с серии и тома.');});};
+ b.onclick=()=>{if(!active()||doc.open)return;opener=b;doc.showModal();setStep(1);say('');const t=life,run=++catalogRun;catalogLoading=true;controls();
+  void loadSeries(t,'').catch(()=>{if(alive(t))say('Каталог не загрузился. Загруженные с устройства страницы не потеряны. Можно повторить.','error');})
+   .finally(()=>{if(alive(t)&&run===catalogRun){catalogLoading=false;controls();}});};
 }
 new MutationObserver(mount).observe(app,{childList:true,subtree:true});
 for(const event of ['hashchange','foxie:studio-ready','foxie:manga-features','foxie:feed-account-change'])window.addEventListener(event,mount);
