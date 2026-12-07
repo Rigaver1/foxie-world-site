@@ -34,7 +34,15 @@ function studioDestination(){
  return '';
 }
 function studioPath(path,method){
- if(typeof path!=='string'||path.length>256)return '';
+ if(typeof path!=='string'||path.length>900)return '';
+ if(method==='GET'&&(path==='/api/v1/studio/media'||path.startsWith('/api/v1/studio/media?'))){
+  const query=new URLSearchParams(path.split('?').slice(1).join('?'));
+  for(const name of query.keys())if(!['q','after'].includes(name)||query.getAll(name).length!==1)return '';
+  const search=query.get('q')||'',after=query.get('after');
+  if([...search].length>60||search.includes('\0')||after!==null&&!new RegExp('^'+STUDIO_UUID+'$').test(after))return '';
+  return 'studio/media'+(query.size?'?'+query:'');
+ }
+ if(path.length>256)return '';
  const endpoint=path.slice('/api/v1/'.length);
  if(!path.startsWith('/api/v1/'))return '';
  if(/^(?:GET|POST)$/.test(method)&&/^studio\/news-drafts(?:\?cursor=[A-Za-z0-9_-]{1,160})?$/.test(endpoint)
@@ -305,7 +313,7 @@ if(publicStudio&&typeof adminPage==='function'){
      <ul class="foxie-studio-pending">
       <li data-news-coming>Новости и публикации</li><li data-manga-coming>Манга</li><li>Магазин и заказы</li>
       <li>Клубный контент</li><li>Героини</li><li>Главная и оформление</li>
-      <li>Медиатека</li><li>Пользователи и журнал</li><li>Обзор и настройки</li>
+      <li data-media-coming>Медиатека</li><li>Пользователи и журнал</li><li>Обзор и настройки</li>
      </ul>
     </section>
    </main>`;
