@@ -29,15 +29,22 @@
   meta.append(element('small','Глава '+c.number),element('h5',c.title),
    element('small',c.tier?'FOXIE CLUB · '+c.tier:'Бесплатно'),
    element('p',c.pageCount+' стр.'+(c.tier&&c.freePages?' · Есть бесплатный фрагмент':'')));
-  const status=element('p',null,'fmc-status');status.setAttribute('role','status');
-  const read=button(c.action+' →',()=>{
+  const status=readerStatus();
+  meta.append(readerButton(c,c.action+' →',status,'chapter:'+c.chapterId),status);row.append(cover(c),meta);return row;
+ }
+ function readerStatus(){
+  const status=element('p',null,'fmc-status');status.setAttribute('role','status');return status;
+ }
+ function readerButton(c,label,status,key){
+  const read=button(label,()=>{
+   if(read.disabled)return;
    status.textContent='';read.disabled=true;read.setAttribute('aria-busy','true');
    Promise.resolve().then(()=>api().open(c.chapterId,{release:c.release,trigger:read}))
     .then(opened=>{if(opened===false)status.textContent='Глава сейчас недоступна.';})
     .catch(()=>{status.textContent='Не удалось открыть главу. Попробуйте ещё раз.';})
     .finally(()=>{read.disabled=false;read.removeAttribute('aria-busy');});
-  },'chapter:'+c.chapterId,'fmc-btn fmc-cta');
-  meta.append(read,status);row.append(cover(c),meta);return row;
+  },key,'fmc-btn fmc-cta');
+  return read;
  }
  function editionCard(g){
   const card=element('article',null,'at-edition fmc-edition');card.dataset.mangaSeries=g.id;
@@ -51,14 +58,10 @@
   const section=element('section',null,'at-feature fmc-latest');
   section.append(element('small','FOXIE STUDIO'),element('h2','Последний выпуск'));
   const layout=element('div',null,'at-feature-grid'),copy=element('div');
+  const status=readerStatus();
+  const caption=c.tier?(c.freePages?'Читать фрагмент →':'Открыть главу →'):'Читать главу →';
   copy.append(element('h3',c.series),element('p','Том '+c.volume+' · Глава '+c.number+' · '+c.title),
-   button('К произведению →',()=>{
-    const available=model.editions(rows,viewFilters()).some(g=>g.id===c.seriesId);
-    if(!available){
-     const reset=app.querySelector('[data-r-act="at-reset"]');if(reset)reset.click();
-    }
-    selected=c.seriesId;openVolumes.add(c.volumeId);pendingFocus='back';queue();
-   },'latest','fmc-btn fmc-cta'));
+   readerButton(c,caption,status,'latest'),status);
   layout.append(cover(c),copy);section.append(layout);return section;
  }
  function editionDetail(g){
