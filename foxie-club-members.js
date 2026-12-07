@@ -10,41 +10,84 @@ dialog.id='foxie-club-members';
 dialog.className='fsap-dialog';
 dialog.setAttribute('aria-labelledby','foxie-club-members-title');
 dialog.innerHTML='<header><h2 id="foxie-club-members-title">Участники FOXIE CLUB</h2><button type="button" class="btn outline" data-close aria-label="Закрыть участников">×</button></header>'+
- '<p role="status" aria-live="polite"></p><form data-find><label>Точный email аккаунта<input name="email" type="email" maxlength="254" autocomplete="off" required></label> <button class="btn" type="submit">Найти</button></form>'+
- '<form data-assign hidden><p data-member></p><label>Тариф<select name="tier"><option value="1">Basic</option><option value="2">Premium</option><option value="3">VIP</option><option value="0">Отозвать доступ</option></select></label>'+
+ '<p role="status" aria-live="polite"></p>'+
+ '<form data-find><label>Поиск по имени, ID или точному email<input name="query" type="search" maxlength="80" autocomplete="off"></label> <div data-buttons><button class="btn" type="submit">Найти</button> <button class="btn outline" data-reset type="button">Все профили</button></div></form>'+
+ '<div data-directory><ul data-list aria-label="Профили участников"></ul><button class="btn outline" type="button" data-more hidden>Показать ещё профили</button></div>'+
+ '<form data-assign hidden><h3 data-member></h3>'+
  '<label data-date>Доступ до (местное время)<input name="until" type="datetime-local"></label><label>Причина изменения<input name="reason" minlength="2" maxlength="240" required></label>'+
- '<p data-access></p><button class="btn" type="submit" data-save>Проверить изменение</button> <button class="btn outline" data-cancel type="button" hidden>Отмена</button></form>';
+ '<p data-access></p><div data-buttons><button class="btn" type="submit" data-save>Проверить изменение</button> <button class="btn outline" data-cancel type="button">К списку</button></div></form>';
 document.body.append(dialog);
 const $=q=>dialog.querySelector(q);
-const find=$('[data-find]'), form=$('[data-assign]'), save=$('[data-save]'), cancel=$('[data-cancel]'), status=$('[role=status]');
+const find=$('[data-find]'), form=$('[data-assign]'), save=$('[data-save]'), cancel=$('[data-cancel]'), status=$('[role=status]'), list=$('[data-list]'), more=$('[data-more]');
 const fields=form.elements;
-let member=null,pending=null,busy=false,generation=0,opener=null;
-const still=t=>dialog.open&&t===generation&&location.hash==='#admin'&&window.foxieAccount?.isAdmin();
+let member=null,pending=null,busy=false,generation=0,opener=null,rowOpener=null,rows=[],cursor=null,query='',choice=0,retryPage=false;
+const still=t=>dialog.open&&t===generation&&location.hash==='#admin'&&window.foxieAccount?.isAdmin()===true;
 const dateText=iso=>new Date(iso).toLocaleString('ru-RU',{dateStyle:'medium',timeStyle:'short'});
+const validTier=x=>[0,1,2,3].includes(x);
+const validDate=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));
+const validMember=x=>x&&idPattern.test(x.id)&&
+ (x.name===null||typeof x.name==='string'&&x.name.length<=200)&&
+ (x.emailHint===null||typeof x.emailHint==='string'&&x.emailHint.length<=200)&&
+ typeof x.editable==='boolean'&&Number.isSafeInteger(x.version)&&x.version>=0&&validTier(x.tier)&&validTier(x.activeTier)&&
+ (x.expiresAt===null||validDate(x.expiresAt));
+const display=x=>x.name||x.emailHint||'Профиль '+x.id.slice(0,8);
 function localInput(date){
  const n=new Date(date);n.setMinutes(n.getMinutes()-n.getTimezoneOffset());return n.toISOString().slice(0,16);
 }
 function options(){
- const selected=Number(fields.tier.value), isConfirm=!!pending;
- $('[data-date]').hidden=selected===0;fields.until.required=selected!==0;
- for(const el of [fields.until,fields.tier,fields.reason])el.disabled=busy||isConfirm;
- find.querySelector('button').disabled=busy;find.elements.email.disabled=busy;
- cancel.hidden=!isConfirm;cancel.disabled=busy;save.disabled=busy;
- save.textContent=isConfirm?'Подтвердить изменение':'Проверить изменение';
- $('[data-access]').textContent=selected===0?'Клубные арты закроются.':('Откроются арты: '+tiers.slice(1,selected+1).join(', ')+'.');
+ const confirming=!!pending, selected=!!member;
+ form.hidden=!selected;
+ $('[data-directory]').hidden=selected;
+ find.hidden=selected;
+ $('[data-date]').hidden=choice===0;fields.until.required=choice!==0;
+ for(const el of [fields.until,fields.reason])el.disabled=busy||confirming;
+ for(const el of [find.elements.query,...find.querySelectorAll('button'),more,...list.querySelectorAll('button')])el.disabled=busy;
+ cancel.disabled=busy;save.disabled=busy;
+ save.textContent=confirming?(choice?'Выдать '+tiers[choice]:'Подтвердить снятие'):'Проверить изменение';
+ $('[data-access]').textContent=choice===0?'Клубные арты и главы закроются.':('Будут доступны материалы: '+tiers.slice(1,choice+1).join(', ')+'.');
+ more.hidden=!cursor&&!retryPage;
+ more.textContent=retryPage?'Повторить загрузку':'Показать ещё профили';
 }
-function install(data){
- member=data;pending=null;form.hidden=!data;form.reset();
- if(data){
-  const active=tiers[data.activeTier];
-  $('[data-member]').textContent=data.email+' · '+active+(data.activeTier&&data.expiresAt?' до '+dateText(data.expiresAt):'');
-  fields.tier.value=String(data.activeTier||data.tier||1);
-  // A new grant starts with no preset date; an existing grant retains its current cutoff for tier changes.
-  fields.until.value=data.activeTier&&data.expiresAt?localInput(data.expiresAt):'';
+function render(){
+ list.replaceChildren();
+ for(const x of rows){
+  const row=document.createElement('li');
+  const title=document.createElement('strong');title.textContent=display(x);
+  const identity=document.createElement('p');identity.textContent=[x.name?x.emailHint:null,'ID '+x.id.slice(0,8),!x.editable?'Аккаунт не подтверждён':null].filter(Boolean).join(' · ');
+  const info=document.createElement('p'); info.textContent=x.activeTier?tiers[x.activeTier]+(x.expiresAt?' до '+dateText(x.expiresAt):''):x.tier?'Доступ истёк':'Нет доступа';
+  row.append(title,identity,info);
+  if(x.editable){
+   const actions=document.createElement('div');actions.dataset.buttons='';
+   for(const v of x.tier?[1,2,3,0]:[1,2,3]){
+    const b=document.createElement('button');b.className='btn outline';b.type='button';
+    b.textContent=v?tiers[v]:'Снять доступ';
+    b.setAttribute('aria-label',(v?'Выдать '+tiers[v]:'Снять доступ')+' · '+display(x));
+    b.addEventListener('click',()=>selectMember(x,v,b));actions.append(b);
+   }
+   row.append(actions);
+  }
+  list.append(row);
  }
  options();
 }
-function reset(){generation++;busy=false;opener=null;find.reset();install(null);status.textContent='';}
+function selectMember(x,tier,button){
+ if(busy||!x.editable)return;
+ member=x;choice=tier;pending=null;rowOpener=button;form.reset();
+ $('[data-member]').textContent=display(x)+' · '+(tier?'Выдать '+tiers[tier]:'Снять доступ');
+ fields.until.value=tier&&x.activeTier&&x.expiresAt?localInput(x.expiresAt):'';
+ status.textContent='Доступ изменится только после подтверждения.';
+ options();(tier?fields.until:fields.reason).focus();
+}
+function returnToList(){
+ const previous=rowOpener;
+ member=null;pending=null;rowOpener=null;choice=0;form.reset();options();
+ if(previous?.isConnected)previous.focus();else find.elements.query.focus();
+}
+function reset(){
+ generation++;busy=false;opener=null;member=null;pending=null;rowOpener=null;
+ rows=[];cursor=null;query='';choice=0;retryPage=false;find.reset();form.reset();
+ status.textContent='';render();
+}
 async function api(action,body,key){
  const response=await window.foxieAccount.studioRequest('/api/v1/studio/club-members/'+action,
   {method:'POST',headers:{'Content-Type':'application/json',...(key?{'Idempotency-Key':key}:{})},body:JSON.stringify(body)});
@@ -52,46 +95,57 @@ async function api(action,body,key){
  if(!response.ok)throw Object.assign(new Error('Server request failed'),{code:data?.error||data?.code,status:response.status});
  return data;
 }
-const messages={CLUB_MEMBER_NOT_FOUND:'Подтверждённый аккаунт с таким email не найден.',CLUB_MEMBERSHIP_CHANGED:'Тариф уже изменили. Найди аккаунт заново.',SESSION_REQUIRED:'Войди в Studio заново.',STUDIO_REQUIRED:'У этого аккаунта нет доступа к Studio.',INVALID_CLUB_ASSIGNMENT:'Проверь тариф, срок и причину изменения.'};
-find.addEventListener('submit',async e=>{
- e.preventDefault();if(busy)return;const t=generation,email=find.elements.email.value.trim();
- busy=true;install(null);status.textContent='Ищу аккаунт…';
+const messages={CLUB_MEMBER_NOT_FOUND:'Этот профиль больше недоступен.',CLUB_MEMBERSHIP_CHANGED:'Тариф уже изменили. Список обновлён.',SESSION_REQUIRED:'Войди в Studio заново.',STUDIO_REQUIRED:'У этого аккаунта нет доступа к Studio.',INVALID_CLUB_ASSIGNMENT:'Проверь тариф, срок и причину изменения.'};
+async function load(resetList){
+ if(busy)return;
+ const t=generation, after=resetList?null:cursor;
+ if(resetList){rows=[];cursor=null;}
+ retryPage=false;busy=true;render();status.textContent='Загружаю профили…';
  try{
-  const data=await api('find',{email});
+  const result=await api('find',{mode:'list',query,after});
   if(!still(t))return;
-  if(!idPattern.test(data?.id)||typeof data.email!=='string'||!Number.isSafeInteger(data.version)||
-     ![0,1,2,3].includes(data.tier)||![0,1,2,3].includes(data.activeTier))throw Error('Unexpected response');
-  install(data);status.textContent='Аккаунт найден. Выбери тариф и срок.';
- }catch(error){if(still(t))status.textContent=messages[error.code]||'Не удалось найти аккаунт. Попробуй снова.';}
- finally{if(still(t)){busy=false;options();if(member)fields.tier.focus();}}
-});
-fields.tier.addEventListener('change',options);
-cancel.addEventListener('click',()=>{pending=null;status.textContent='Изменение не отправлено. Если сервер не ответил на предыдущую попытку, найди аккаунт заново.';options();fields.tier.focus();});
+  if(!Array.isArray(result?.items)||result.items.length>20||
+     !result.items.every((x,i)=>validMember(x)&&(!i||result.items[i-1].id<x.id)&&(!after||after<x.id))||
+     (result.nextCursor!==null&&(result.items.length!==20||result.nextCursor!==result.items[19].id)))throw Error('Unexpected response');
+  rows.push(...result.items);cursor=result.nextCursor;
+  status.textContent=rows.length?(cursor?'Показано профилей: '+rows.length+'.':'Профилей: '+rows.length+'.'):
+   query?'Не нашёл профилей по этому запросу.':'Профилей пока нет.';
+ }catch(error){
+  if(!still(t))return;
+  retryPage=true;status.textContent=messages[error.code]||'Не удалось загрузить список. Повтори попытку.';
+ }finally{if(still(t)){busy=false;render();}}
+}
+find.addEventListener('submit',e=>{e.preventDefault();if(busy)return;query=find.elements.query.value.trim();void load(true);});
+$('[data-reset]').onclick=()=>{if(busy)return;find.reset();query='';void load(true);};
+more.onclick=()=>void load(false);
+cancel.onclick=()=>{if(!busy){status.textContent=pending?'Если подтверждение уже отправлялось, обнови список, чтобы проверить результат.':'';returnToList();}};
 form.addEventListener('submit',async e=>{
  e.preventDefault();if(!member||busy)return;
  if(!pending){
-  const tier=Number(fields.tier.value), reason=fields.reason.value.trim();
+  const tier=choice, reason=fields.reason.value.trim();
   const date=tier?new Date(fields.until.value):null;
   if(reason.length<2||date&&(!Number.isFinite(date.valueOf())||date.valueOf()<=Date.now())){status.textContent='Выбери будущую дату окончания и введи причину.';return;}
   const unchangedCutoff=tier&&member.activeTier&&member.expiresAt&&fields.until.value===localInput(member.expiresAt);
   pending={key:crypto.randomUUID(),body:{id:member.id,tier,expiresAt:date?(unchangedCutoff?new Date(member.expiresAt).toISOString():date.toISOString()):null,version:member.version,reason}};
-  status.textContent=member.email+': '+(tier?tiers[tier]+' до '+dateText(pending.body.expiresAt):'отозвать доступ')+'.';
+  status.textContent=display(member)+': '+(tier?tiers[tier]+' до '+dateText(pending.body.expiresAt):'снять доступ')+'.';
   options();save.focus();return;
  }
  const t=generation;busy=true;options();status.textContent='Сохраняю тариф…';
  try{
   const sent=pending.body,data=await api('assign',sent,pending.key);
   if(!still(t))return;
-  if(data?.tier!==sent.tier||data?.version!==sent.version+1||data?.expiresAt!==null&&!Number.isFinite(Date.parse(data.expiresAt)))throw Error('Unexpected response');
-  // A retried request may return an earlier receipt. Refresh before showing current access.
-  const current=await api('find',{email:member.email});
+  if(data?.tier!==sent.tier||data?.version!==sent.version+1||data?.expiresAt!==null&&!validDate(data.expiresAt))throw Error('Unexpected response');
+  const current=await api('find',{mode:'profile',id:sent.id});
   if(!still(t))return;
-  if(current?.id!==sent.id||!Number.isSafeInteger(current.version)||current.version<data.version)throw Error('Unexpected response');
-  install(current);status.textContent=current.version!==data.version?'Изменение сохранено. Ниже показан более новый тариф.':sent.tier?'Тариф сохранён.':'Доступ отозван.';
+  if(!validMember(current)||current.id!==sent.id||current.version<data.version)throw Error('Unexpected response');
+  rows=rows.map(x=>x.id===current.id?current:x);
+  returnToList();render();find.elements.query.focus();
+  status.textContent=current.version!==data.version?'Изменение сохранено. Показан более новый тариф.':sent.tier?'Тариф сохранён.':'Доступ отозван.';
  }catch(error){
   if(!still(t))return;
-  if(error.code==='CLUB_MEMBERSHIP_CHANGED'){install(null);status.textContent=messages[error.code];}
-  else status.textContent=messages[error.code]||'Сервер не подтвердил результат. Повтори подтверждение или найди аккаунт заново.';
+  if(error.code==='CLUB_MEMBERSHIP_CHANGED'||error.code==='CLUB_MEMBER_NOT_FOUND'){
+   const message=messages[error.code];returnToList();busy=false;await load(true);if(still(t)&&!retryPage)status.textContent=message;
+  }else status.textContent=messages[error.code]||'Сервер не подтвердил результат. Повтори подтверждение с тем же запросом.';
  }finally{if(still(t)){busy=false;options();}}
 });
 $('[data-close]').addEventListener('click',()=>dialog.close());
@@ -115,9 +169,9 @@ async function sync(){
  if(!capability)return;
  const b=document.createElement('button');b.type='button';b.className='btn outline';
  b.dataset.clubMembers='1';b.textContent='Участники FOXIE CLUB';
- b.addEventListener('click',()=>{if(dialog.open||!window.foxieAccount?.isAdmin())return;reset();opener=b;dialog.showModal();find.elements.email.focus();});
+ b.addEventListener('click',()=>{if(dialog.open||!window.foxieAccount?.isAdmin())return;reset();opener=b;dialog.showModal();$('[data-close]').focus();void load(true);});
  host.append(b);
 }
 new MutationObserver(sync).observe(root,{childList:true,subtree:true});
-window.addEventListener('hashchange',sync);sync();
+window.addEventListener('hashchange',sync);window.addEventListener('foxie:feed-account-change',sync);sync();
 })();

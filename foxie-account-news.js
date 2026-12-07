@@ -11,7 +11,8 @@ const get=s=>document.getElementById('foxie-account-'+s);
 const login=get('login'), draftForm=get('draft-form');
 const RESUME_KEY='foxie.auth.tab.v1'+(config?'.'+new URL(API).hostname:'');
 let current=null, epoch=0, opener=null, mode='account', refreshTimer, renewal=null;
-let resumeToken='';let restoring=false;
+let resumeToken='';let restoring=false, recoveryPending=false, rolePending=false;
+const INVALID_REFRESH=new Set(['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired','user_not_found','user_banned','invalid_grant']);
 // Keep a signed-in preview frame independent of the desktop session.
 const embeddedAccount=window.self!==window.top;
 function readResume(){if(embeddedAccount)return '';try{return sessionStorage.getItem(RESUME_KEY)||'';}catch{return '';}}
@@ -122,18 +123,22 @@ async function studioRequest(path,{method='GET',body,headers,onUploadProgress,si
  const base=studioDestination(),endpoint=studioPath(path,method);
  if(!base||!endpoint)throw new Error('Unsupported Studio request');
  if(!admin())throw Object.assign(new Error('Studio session required'),{code:'SESSION_REQUIRED'});
- const ticket=epoch, args=new Headers();
+ const ticket=epoch, active=current, args=new Headers();
  for(const [key,value] of new Headers(headers)){
   if(!['content-type','idempotency-key','x-foxie-draft-revision'].includes(key))throw new Error('Unsupported Studio header');
   args.set(key,value);
  }
- args.set('Authorization','Bearer '+current.token);
+ args.set('Authorization','Bearer '+active.token);
  if(onUploadProgress&&(!endpoint.endsWith('/upload')||!(body instanceof Blob)))throw new Error('Unsupported Studio upload');
  const response=onUploadProgress
   ?await uploadRequest(base+endpoint,method,args,body,onUploadProgress,signal)
   :await fetch(base+endpoint,{method,headers:args,body,credentials:base===STUDIO_EDGE?'omit':'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
  if(ticket!==epoch||!admin())throw Object.assign(new Error('Studio session changed'),{code:'SESSION_REQUIRED'});
- if(response.status===403){current.admin=false;goHomeIfAdmin();sync();}
+ if(response.status===403&&active===current){
+  // Edge or VPN proxy denial is not an authoritative role lookup. Fail closed
+  // immediately, then recheck the role without discarding the editor route.
+  rolePending=true;suspendStudio();paint('Вход сохранён. Перепроверяю права Studio.');scheduleRecovery();
+ }
  return response;
 }
 const clubId=new RegExp('^'+STUDIO_UUID+'$');
@@ -265,13 +270,14 @@ async function mangaRequest(op,input={},signal){
 
 Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,mangaRequest,openLogin:openFrom}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
-function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('close'):current?get('profile'):login.elements.email).focus();}
+function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function paint(msg=''){
- const signed=!!current, work=mode==='drafts'&&admin();
+ const signed=isSignedIn(), work=mode==='drafts'&&admin();
  get('title').textContent=work?'Серверные черновики':signed?'Ваш аккаунт FOXIE':'Вход в FOXIE';
- login.hidden=signed||restoring;get('actions').hidden=!signed||work||restoring;get('studio').hidden=!admin()||restoring;
+ login.hidden=signed||restoring;get('actions').hidden=(!signed&&!restoring)||work;get('profile').hidden=!signed;
+ get('studio').hidden=!admin();
  get('drafts').hidden=!work;
- notify(msg||(restoring?'Восстанавливаю вход…':signed?(admin()?'Администратор FOXIE':'Аккаунт читателя'):'Войди с почтой и паролем или закрой окно, чтобы продолжить как гость.'));
+ notify(msg||(restoring?'Восстанавливаю вход…':signed?(admin()?'Администратор FOXIE':rolePending?'Вход сохранён. Права Studio ещё проверяются.':'Аккаунт читателя'):'Войди с почтой и паролем или закрой окно, чтобы продолжить как гость.'));
 }
 function goHomeIfAdmin(){
  if(!/^#admin(?:[/?-]|$)/i.test(location.hash))return;
@@ -279,7 +285,7 @@ function goHomeIfAdmin(){
  if(typeof render==='function')render();
 }
 function clear(){
- ++epoch;current=null;restoring=false;writeResume('');clearTimeout(refreshTimer);mode='account';
+ ++epoch;current=null;restoring=false;recoveryPending=false;rolePending=false;writeResume('');clearTimeout(refreshTimer);mode='account';
  window.dispatchEvent(new Event('foxie:club-session-cleared'));syncFeedAccount();
  login.reset();draftForm.reset();get('draft-list').replaceChildren();goHomeIfAdmin();syncStudio();syncEntries();
 }
@@ -287,15 +293,24 @@ async function request(path,{method='GET',body,token}={}){
  const headers={apikey:KEY, 'Content-Type':'application/json'};
  if(token)headers.Authorization='Bearer '+token;
  const r=await fetch(API+path,{method,headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000),body:body===undefined?undefined:JSON.stringify(body)});
- if(!r.ok)throw Object.assign(new Error('Request rejected'),{status:r.status});
+ if(!r.ok){
+  let authCode;
+  // Only the Auth endpoint can establish permanent refresh-token failure. A blocked role
+  // request, a proxy response, or a timeout is not evidence that the session was revoked.
+  if(path==='/auth/v1/token?grant_type=refresh_token'&&[400,401,403,422].includes(r.status)){
+   try{const data=await r.json();authCode=data?.error_code||data?.code||data?.error;}catch{}
+  }
+  throw Object.assign(new Error('Request rejected'),{status:r.status,authCode});
+ }
  const text=await r.text();return text?JSON.parse(text):null;
 }
 function chooseRole(rows){return Array.isArray(rows)&&rows.length===1;}
 async function confirmRole(expected=current){
  if(!expected||expected!==current||Date.now()>=expected.expires)return false;
  const rows=await request('/rest/v1/foxie_studio_admins?select=user_id&limit=1',{token:expected.token});
- if(expected!==current)return false;
- expected.admin=chooseRole(rows);if(!expected.admin){mode='account';goHomeIfAdmin();syncStudio();}syncEntries();
+ if(expected!==current||Date.now()>=expected.expires)return false;
+ if(!Array.isArray(rows))throw new Error('Invalid Studio role response');
+ rolePending=false;expected.admin=chooseRole(rows);if(!expected.admin){mode='account';goHomeIfAdmin();syncStudio();}syncEntries();
  return expected.admin;
 }
 function sessionOf(result){
@@ -305,40 +320,51 @@ function sessionOf(result){
 }
 function scheduleRefresh(){
  clearTimeout(refreshTimer);
- if(current&&resumeToken)refreshTimer=setTimeout(()=>renew(false),Math.max(1000,current.expires-Date.now()-Math.min(60000,(current.expires-Date.now())/2)));
+ if(current&&resumeToken)refreshTimer=setTimeout(()=>renew(),Math.max(1000,current.expires-Date.now()-Math.min(60000,(current.expires-Date.now())/2)));
 }
-function renew(initial){
+function scheduleRecovery(){
+ clearTimeout(refreshTimer);recoveryPending=true;
+ if(resumeToken)refreshTimer=setTimeout(()=>renew(),15000);
+}
+function suspendStudio(){
+ if(current)current.admin=false;
+ if(mode==='drafts')mode='account';
+ sync();
+}
+function renew(initial=false){
  if(renewal||!resumeToken)return renewal;
  clearTimeout(refreshTimer);
- const ticket=epoch, previous=current, seed=resumeToken;
- if(initial){restoring=true;paint();}
+ const ticket=epoch, seed=resumeToken;
+ if(initial||!isSignedIn()){restoring=true;suspendStudio();paint();}
  renewal=(async()=>{
   try{
-   const next=sessionOf(await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:seed}}));
+   if(!rolePending||!isSignedIn()){
+    const next=sessionOf(await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:seed}}));
+    if(ticket!==epoch)return;
+    writeResume(next.refresh);current=next;rolePending=true;
+   }
+   restoring=false;
+   await confirmRole();
    if(ticket!==epoch)return;
-   writeResume(next.refresh);
-   const rows=await request('/rest/v1/foxie_studio_admins?select=user_id&limit=1',{token:next.token});
-   if(ticket!==epoch)return;
-   next.admin=chooseRole(rows);current=next;restoring=false;
-   if(!admin()){mode='account';goHomeIfAdmin();}
-   else if(initial&&location.hash==='#admin'&&typeof render==='function')render();
+   recoveryPending=false;
+   if(admin()&&location.hash==='#admin'&&!document.querySelector('#app .foxie-studio-shell')&&typeof render==='function')render();
    paint();sync();scheduleRefresh();
   }catch(e){
    if(ticket!==epoch)return;
-   if(e.status===400||e.status===401||e.status===403){clear();paint('Сеанс закончился. Войдите снова.');return;}
-   restoring=false;
-   if(initial||!previous||Date.now()>=previous.expires){
-    current=null;mode='account';goHomeIfAdmin();sync();
-    paint('Не удалось восстановить вход. При доступной сети попробуйте снова.');
-   }else{
-    previous.admin=false;mode='account';goHomeIfAdmin();sync();paint('Не удалось перепроверить права. Пробую восстановить соединение.');
-   }
-   refreshTimer=setTimeout(()=>renew(!current),30000);
+   if(INVALID_REFRESH.has(e.authCode)){clear();paint('Сеанс закончился. Войдите снова.');return;}
+   if(rolePending&&e.status===401)rolePending=false;
+   restoring=!isSignedIn();
+   suspendStudio();
+   paint(restoring?'Связь прервалась. Восстановлю вход, когда сеть появится.':'Вход сохранён. Не удалось перепроверить права Studio, пробую снова.');
+   scheduleRecovery();
   }
  })().finally(()=>{renewal=null;});
  return renewal;
 }
-window.addEventListener('online',()=>{if(resumeToken&&!current)renew(true);});
+const retryConnection=()=>{if(resumeToken&&(recoveryPending||!isSignedIn()))void renew();};
+window.addEventListener('online',retryConnection);
+window.addEventListener('focus',retryConnection);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)retryConnection();});
 login.addEventListener('submit',async e=>{
  e.preventDefault();const button=login.querySelector('button');if(button.disabled||restoring)return;
  button.disabled=true;const values=new FormData(login);const ticket=++epoch;
@@ -346,9 +372,10 @@ login.addEventListener('submit',async e=>{
  try{
   const result=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:String(values.get('email')).trim(),password:String(values.get('password'))}});
   if(ticket!==epoch)return;
-  current=sessionOf(result);
-  await confirmRole();if(ticket!==epoch)return;
-  writeResume(current.refresh);login.reset();scheduleRefresh();
+  current=sessionOf(result);writeResume(current.refresh);rolePending=true;
+  try{await confirmRole();if(ticket!==epoch)return;recoveryPending=false;scheduleRefresh();}
+  catch{if(ticket!==epoch)return;suspendStudio();scheduleRecovery();}
+  login.reset();
   mode='account';paint();if(dlg.open)dlg.close();go('home');sync();
  }catch(e){if(ticket===epoch){clear();paint(e.status===400||e.status===401?'Не удалось войти. Проверьте почту и пароль.':'Не удалось проверить вход. Попробуйте ещё раз.');}}
  finally{button.disabled=false;}
@@ -376,7 +403,7 @@ async function openStudio(button){
   }
   if(dlg.open)dlg.close();closeMobileMenu();go('admin');syncStudio();
  }catch{
-  if(expected===current){openFrom(button);paint('Не удалось проверить права Studio. Попробуй ещё раз.');}
+  if(expected===current){rolePending=true;suspendStudio();scheduleRecovery();openFrom(button);paint('Не удалось проверить права Studio. Попробую снова.');}
  }finally{button.disabled=false;}
 }
 get('studio').addEventListener('click',e=>openStudio(e.currentTarget));
@@ -564,7 +591,7 @@ function syncEntries(){
  const body=document.querySelector('#fox-profile-content');
  const root=document.getElementById('app');
  const old=document.getElementById('foxie-account-profile-tools');
- if(!current||!/^#profile(?:$|-)/.test(location.hash)||!root){old?.remove();return;}
+ if(!isSignedIn()||!/^#profile(?:$|-)/.test(location.hash)||!root){old?.remove();return;}
  const kind=admin()?'admin':'reader';
  if(old?.dataset.kind===kind&&(body?old.previousElementSibling===body:old.parentElement===root))return;
  old?.remove();
@@ -576,7 +603,7 @@ function syncEntries(){
  tools.append(accountButton('logout','Выйти'));if(body)body.after(tools);else root.prepend(tools);
 }
 function sync(){syncEntries();syncStudio();syncFeedAccount();}
-window.addEventListener('hashchange',()=>{if(!admin())goHomeIfAdmin();sync();});
+window.addEventListener('hashchange',()=>{if(!admin()&&!resumeToken)goHomeIfAdmin();sync();});
 const watcher=new MutationObserver(sync);
 watcher.observe(document.getElementById('app'),{childList:true,subtree:true});
 watcher.observe(document.getElementById('navlinks'),{childList:true});

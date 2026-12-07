@@ -9,3 +9,11 @@
 #foxie-club-members input,#foxie-club-members select{width:100%;min-width:0;box-sizing:border-box;color:inherit;background:#232c3a;border:1px solid #66788c;border-radius:.5rem;padding:.65rem;font-size:1rem;min-height:44px}
 #foxie-club-members button{min-height:44px;min-width:44px;white-space:normal}
 #foxie-club-members p{margin:.4rem 0;overflow-wrap:anywhere}
+#foxie-club-members{width:min(42rem,calc(100vw - 1.5rem))}
+#foxie-club-members [data-buttons]{display:flex;flex-wrap:wrap;gap:.45rem}
+#foxie-club-members [data-list]{list-style:none;padding:0;display:grid;gap:.6rem}
+#foxie-club-members [data-list]>li{min-width:0;background:#1f2936;border:1px solid #536274;border-radius:.65rem;padding:.7rem;overflow-wrap:anywhere}
+#foxie-club-members [data-list] p{font-size:.875rem}
+#foxie-club-members [data-list] p:first-of-type{color:#c8d3e2}
+#foxie-club-members [data-list] button{padding-inline:.65rem}
+#foxie-club-members [data-member]{margin:.4rem 0;overflow-wrap:anywhere}
