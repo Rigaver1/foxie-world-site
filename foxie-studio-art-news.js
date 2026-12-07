@@ -28,7 +28,7 @@ dialog.innerHTML=`<header><div><small>FOXIE STUDIO / СЕРВЕРНАЯ ПУБЛ
 <p data-part="stage" class="fsap-stage"></p><p data-part="status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1"></p><div class="fsap-layout">
 <aside><details class="fsap-drafts"><summary>Незавершённое и опубликованное</summary><button type="button" data-action="new">Новый арт</button><ul data-part="drafts"></ul></details></aside>
 <section><div data-part="asset"><div class="fsap-file"><label for="fsap-art-image"><span class="fsap-file-button">Выбрать файл арта</span><input id="fsap-art-image" type="file" name="image" accept="image/png,image/jpeg,image/webp" aria-describedby="fsap-file-limits"></label><small id="fsap-file-limits">Статичный PNG, JPEG или WebP до 8 МиБ. Оригинал сохраняется без изменений в закрытом хранилище. Отдельное публичное превью создаётся автоматически.</small></div><p data-part="fileSummary" class="fsap-file-summary"></p>
-<details data-part="batch"><summary>Загрузить несколько артов</summary><label>Файлы для пакетной загрузки<input type="file" name="batchFiles" multiple accept="image/png,image/jpeg,image/webp" aria-describedby="fsap-batch-help"></label><small id="fsap-batch-help">До 8 файлов за раз, по 8 МиБ каждый и до 40 МиБ всего. Файлы остаются на устройстве. Откройте нужный арт и настройте его. Загрузка начнётся только после «Опубликовать арт».</small><p data-part="batchStatus" role="status" aria-live="polite"></p><ul data-part="batchRows" style="list-style:none;padding-inline-start:0;overflow-wrap:anywhere"></ul></details>
+<details data-part="batch"><summary>Загрузить несколько артов</summary><label>Файлы для пакетной загрузки<input type="file" name="batchFiles" multiple accept="image/png,image/jpeg,image/webp" aria-describedby="fsap-batch-help"></label><small id="fsap-batch-help">До 8 файлов за раз, по 8 МиБ каждый и до 40 МиБ всего. Файлы остаются на устройстве. Откройте нужный арт и настройте его. Выберите арт из списка и загрузите его для предпросмотра.</small><p data-part="batchStatus" role="status" aria-live="polite"></p><ul data-part="batchRows" style="list-style:none;padding-inline-start:0;overflow-wrap:anywhere"></ul></details>
 <div class="fsap-actions"><button type="button" data-action="review" hidden>Загрузить предпросмотр</button><button type="button" data-action="reload" hidden>Обновить версию, не теряя текст</button></div>
 <figure data-part="preview" hidden><img alt="Предпросмотр одного арта"><figcaption>Предпросмотр · не публикует материал</figcaption></figure>
 <form data-part="form" id="fsap-art-form" hidden><label>Название<input name="title" maxlength="120" required></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label><div data-part="attribution" hidden><label>От кого<select name="author"></select></label><fieldset data-part="heroes"><legend>Кто на арте</legend></fieldset><label>В какую подборку<select name="collectionId"></select></label><div class="fsap-actions"><button type="button" data-action="collectionsRetry" hidden>Обновить список подборок</button></div><details data-part="newCollection"><summary>Создать подборку</summary><label>Название новой подборки<input name="collectionName" maxlength="80"></label><button type="button" data-action="collectionCreate">Создать</button></details></div><div data-part="accessMode" hidden><label>Доступ к арту<select name="access"><option value="free">Бесплатно</option><option value="paid">Платный арт</option></select></label><label data-part="clubTierField" hidden>Минимальный тариф<select name="clubTier"><option value="1">Basic</option><option value="2">Premium</option><option value="3">VIP</option></select></label><small data-part="accessHelp"></small></div></form>
@@ -93,7 +93,7 @@ function showCollections(id){
 const selected=()=>heroInputs().filter(x=>x.checked).map(x=>x.value);
 const normalizedHeroes=ids=>Object.keys(heroNames).filter(id=>Array.isArray(ids)&&ids.includes(id));
 function accessCaption(){
- if(localFile){part('preview').querySelector('figcaption').textContent='Локальный предпросмотр. Файл отправится после нажатия «Опубликовать арт».';return;}
+ if(localFile&&(!approved||approved!==stamp())){part('preview').querySelector('figcaption').textContent='Локальный просмотр. Загрузите файл для серверного предпросмотра.';return;}
  const privateArt=accessSelect.value==='paid'||accessSelect.value==='club';
  part('preview').querySelector('figcaption').textContent=privateArt?'Превью для редактора. Гости увидят карточку с замком, без изображения.':'Предпросмотр публикации для читателя.';
 }
@@ -120,11 +120,11 @@ function clearPreview(){if(previewURL)URL.revokeObjectURL(previewURL);previewURL
 let conflict=false;
 function controls(){
  const archived=model?.state==='archived', lock=working||!!pending, selected=!!localFile;
- const prepared=selected?localReady:!!model?.checkId&&approved===stamp();
+ const prepared=!!model?.checkId&&approved===stamp()&&(!selected||attachedCheck===model.checkId&&!dirty());
  const finished=!selected&&model?.state==='published'&&!dirty()&&model.publishedDraftRevision===model.draftRevision;
  const canRelease=prepared&&!archived&&!conflict&&(!finished||pending?.operation==='publish');
  part('stage').textContent=archived?'В архиве':pending?.operation==='publish'?'Подтвердите результат':conflict?'Обновите версию':finished?'В Галерее и Ленте':prepared?'2 / 2 · Название и публикация':'1 / 2 · Файл и предпросмотр';
- part('fileSummary').textContent=selected?'На устройстве: '+localFile.name:checkedName?'Проверен: '+checkedName:model?.checkId?'Проверенный файл сохранён.':'';
+ part('fileSummary').textContent=selected?(attachedCheck?'Файл на сервере: ':'На устройстве: ')+localFile.name:checkedName?'Проверен: '+checkedName:model?.checkId?'Проверенный файл сохранён.':'';
  form.hidden=!selected&&!prepared&&!conflict&&!finished&&!model?.checkId;
  part('links').hidden=model?.state!=='published'||!idOK(model?.artId);
  if(!part('links').hidden)part('openArt').href=artLink(model.artId);
@@ -143,11 +143,13 @@ function controls(){
  action('collectionCreate').disabled=lock||archived||!collectionsReady;form.elements.collectionName.disabled=lock||archived;
  action('new').disabled=lock;action('reload').hidden=!conflict||!model;action('reload').disabled=lock;
  for(const cell of part('drafts').querySelectorAll('button'))cell.disabled=lock;
- action('review').hidden=prepared||selected||working||archived||conflict||!model?.checkId;
- action('review').disabled=lock;
+ const retryCreate=selected&&pending?.operation==='create';
+ action('review').hidden=prepared||archived||conflict||!(selected?localReady:!!model?.checkId);
+ action('review').disabled=working||!!pending&&!retryCreate||selected&&!fields().title;
+ action('review').textContent=selected&&!attachedCheck?'Загрузить для предпросмотра':'Загрузить предпросмотр';
  file.disabled=lock||archived;batchControls(lock);
  part('release').hidden=!canRelease;
- action('publish').disabled=!canRelease||working||!fields().title||!!pending&&!['publish',...(selected?['create']:[])].includes(pending.operation);
+ action('publish').disabled=!canRelease||working||!fields().title||!!pending&&pending.operation!=='publish';
  action('archive').hidden=selected||model?.state!=='published';action('archive').disabled=lock;
  action('archiveYes').disabled=working||!!pending&&pending.operation!=='archive';action('archiveNo').disabled=lock;
  if(archived)part('archiveConfirm').hidden=true;
@@ -293,7 +295,7 @@ function chooseLocal(f,row=null,attached=null){
  const url=URL.createObjectURL(f);previewURL=url;
  const preview=part('preview'),img=preview.querySelector('img');
  img.src=url;img.alt=form.elements.title.value;preview.hidden=false;
- status('Файл на устройстве. Настройте арт и нажмите «Опубликовать арт».');controls();
+ status('Файл на устройстве. Заполните данные и загрузите его для предпросмотра.');controls();
  img.decode().then(()=>{
   if(localFile!==f||previewURL!==url)return;
   const w=img.naturalWidth,h=img.naturalHeight;
@@ -309,37 +311,43 @@ function chooseLocal(f,row=null,attached=null){
   clearPreview();status('Браузер не смог открыть файл. Попробуйте пересохранить его в PNG, JPEG или WebP.');controls();
  });
 }
-async function sendLocal(t){
- const f=localFile,row=localRow;
- if(!f||!localReady)return;
+async function prepareLocal(t){
+ const f=localFile;
+ if(!f||!localReady||!fields().title)return;
  const payload=fields();
- if(!pending||pending.operation!=='publish'){
-  if(!model){
-   status('Начинаю публикацию…');
-   const out=await command('create',drafts,{title:payload.title,body:payload.body,...(paidArtEnabled?{access:payload.access,...(payload.access==='club'?{clubTier:payload.clubTier}:{})}:{})});
-   if(!live(t))return;
-   const next=await privateJSON(drafts+'/'+out.id);
-   if(!live(t))return;
-   if(next?.id!==out.id||!idOK(next.id))throw Object.assign(new Error(),{code:'WRITE_RETRYABLE'});
-   rememberDraft(next);pending=null;
-  }
-  const path=drafts+'/'+model.id;
-  if(!attachedCheck||attachedCheck!==model.checkId){
-   status('Загружаю и проверяю изображение…');
-   const next=await privateJSON(path+'/upload',{method:'POST',headers:{'Content-Type':artMime(f),'X-FOXIE-Draft-Revision':String(model.draftRevision)},body:f});
-   if(!live(t))return;
-   if(next?.id!==model.id||!idOK(next.checkId))throw Object.assign(new Error(),{code:'PREVIEW_NOT_READY'});
-   attachedCheck=next.checkId;rememberDraft(next);
-  }
-  if(dirty()){
-   status('Сохраняю настройки…');
-   const next=await privateJSON(path,jsonOptions('PATCH',{...payload,expectedDraftRevision:model.draftRevision}));
-   if(!live(t))return;
-   if(next?.id!==model.id||next.checkId!==attachedCheck||!sameAccess(next,payload))throw Object.assign(new Error(),{code:'PREVIEW_CHANGED'});
-   rememberDraft(next);
-  }
-  if(!sameAccess(model,payload))throw Object.assign(new Error(),{code:'PREVIEW_CHANGED'});
+ if(!model){
+  status('Подготавливаю загрузку…');
+  const out=await command('create',drafts,{title:payload.title,body:payload.body,...(paidArtEnabled?{access:payload.access,...(payload.access==='club'?{clubTier:payload.clubTier}:{})}:{})});
+  if(!live(t))return;
+  const next=await privateJSON(drafts+'/'+out.id);
+  if(!live(t))return;
+  if(next?.id!==out.id||!idOK(next.id))throw Object.assign(new Error(),{code:'WRITE_RETRYABLE'});
+  rememberDraft(next);pending=null;
  }
+ const path=drafts+'/'+model.id;
+ if(!attachedCheck||attachedCheck!==model.checkId){
+  status('Загружаю и проверяю изображение…');
+  const next=await privateJSON(path+'/upload',{method:'POST',headers:{'Content-Type':artMime(f),'X-FOXIE-Draft-Revision':String(model.draftRevision)},body:f});
+  if(!live(t))return;
+  if(next?.id!==model.id||!idOK(next.checkId))throw Object.assign(new Error(),{code:'PREVIEW_NOT_READY'});
+  attachedCheck=next.checkId;rememberDraft(next);
+ }
+ if(dirty()){
+  status('Сохраняю настройки…');
+  const next=await privateJSON(path,jsonOptions('PATCH',{...payload,expectedDraftRevision:model.draftRevision}));
+  if(!live(t))return;
+  if(next?.id!==model.id||next.checkId!==attachedCheck||!sameAccess(next,payload))throw Object.assign(new Error(),{code:'PREVIEW_CHANGED'});
+  rememberDraft(next);
+ }
+ if(!sameAccess(model,payload))throw Object.assign(new Error(),{code:'PREVIEW_CHANGED'});
+ await review(t);
+ if(!live(t))return;
+ if(approved!==stamp())throw Object.assign(new Error(),{code:'PREVIEW_NOT_READY'});
+ status('Серверный предпросмотр готов. Проверьте арт перед публикацией.');
+}
+async function sendLocal(t){
+ if(!model?.checkId||attachedCheck!==model.checkId||approved!==stamp()||dirty())return;
+ const row=localRow,payload=fields();
  status('Публикую арт…');
  const path=drafts+'/'+model.id;
  await command('publish',path+'/publish',{expectedDraftRevision:model.draftRevision,previewCheckId:attachedCheck,expectedArtRevisionLock:model.artRevisionLock,...expectedAccess(payload)});
@@ -370,7 +378,10 @@ file.addEventListener('change',()=>{
  const f=file.files[0];file.value='';
  if(f&&!working&&!pending)chooseLocal(f);
 });
-action('review').addEventListener('click',()=>run(async t=>{await review(t);if(live(t))status('Предпросмотр готов.');}));
+action('review').addEventListener('click',()=>run(async t=>{
+ if(localFile){await prepareLocal(t);return;}
+ await review(t);if(live(t))status('Предпросмотр готов.');
+}));
 form.addEventListener('submit',e=>{e.preventDefault();void run(async t=>{
  if(conflict||!fields().title)return;
  if(localFile){await sendLocal(t);return;}
