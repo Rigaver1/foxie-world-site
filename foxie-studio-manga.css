@@ -66,3 +66,10 @@ dialog#foxie-studio-manga.foxie-manga-editor[open] {
   #foxie-studio-manga .manga-review {gap:7px; padding:8px; font-size:.9rem}
   #foxie-studio-manga [data-edit] {flex-basis:100%}
 }
+
+#foxie-studio-manga :is(.manga-free-hint,.manga-free-overview) {margin:8px 0;color:#e4d8ec;font-size:.84rem;line-height:1.35}
+#foxie-studio-manga .manga-free-overview {color:#ffd9f1;font-weight:600}
+#foxie-studio-manga .manga-free-page {grid-column:1/-1;justify-self:start;display:flex;align-items:center;gap:7px;min-height:44px;padding-inline:5px;cursor:pointer}
+#foxie-studio-manga .manga-free-page input {appearance:auto;width:20px;min-height:20px;height:20px;margin:0;padding:0;accent-color:#f8a7d6}
+#foxie-studio-manga .manga-free-page:has(input:disabled) {opacity:.62;cursor:default}
+#foxie-studio-manga .manga-first-club-page {border-top:1px dashed #bb8dad}

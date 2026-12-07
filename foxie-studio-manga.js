@@ -17,6 +17,8 @@ doc.innerHTML=`
  <label class="manga-files"><b>Добавить файлы</b><input data-files type="file" accept="image/png,image/jpeg,image/webp" multiple aria-describedby="manga-file-hint"></label>
  <p id="manga-file-hint">PNG, JPEG или WebP до 8 МиБ. До 200 страниц. Загружаются на сервер только при сохранении или публикации.</p>
  <p class="manga-queue" data-queue>Страницы не выбраны</p>
+ <p id="manga-free-hint" class="manga-free-hint" hidden>Отметь последнюю страницу бесплатного начала: предыдущие отметятся тоже. Следующие страницы откроются по тарифу, выбранному на шаге 2.</p>
+ <p data-free-overview class="manga-free-overview" aria-live="polite" hidden></p>
  <ol data-pages aria-label="Порядок страниц"></ol>
  <section data-preview-panel hidden aria-label="Предпросмотр главы"><h3 data-preview-caption></h3><img alt=""><p><button class="btn outline" type="button" data-prev>Предыдущая</button> <button class="btn outline" type="button" data-next>Следующая</button> <button class="btn outline" type="button" data-end-preview>Закрыть предпросмотр</button></p></section>
  </section>
@@ -32,7 +34,8 @@ doc.innerHTML=`
  <form data-fields>
  <div class="foxie-manga-options"><label>Номер главы <input name="number" type="number" min="1" max="9999" value="1" step="1" required></label><label>Название главы <input name="title" maxlength="120" required></label>
  <label>Доступ <select name="tier"><option value="0">Всем бесплатно</option><option value="1">FOXIE CLUB · Basic и выше</option><option value="2">FOXIE CLUB · Premium и выше</option><option value="3">FOXIE CLUB · VIP</option></select></label>
- <label data-fragment hidden>Бесплатных страниц <input name="freePages" type="number" min="0" max="199" step="1" value="0" required></label></div>
+ <label data-fragment hidden>Бесплатных страниц с начала <input name="freePages" type="number" min="0" max="199" step="1" value="0" aria-describedby="manga-fragment-hint" required></label></div>
+ <p data-fragment-note id="manga-fragment-hint" class="manga-free-hint" hidden>Это первые страницы по порядку. Можно изменить границу здесь или галочками на шаге «Страницы». 0 — вся глава по подписке.</p>
  </form>
  </section>
  <section class="manga-flow-step" data-wizard-panel="3" aria-labelledby="manga-step-3" hidden>
@@ -80,6 +83,30 @@ const req=async(path,opt,binary=false)=>{
 };
 const alive=t=>t===life&&doc.open&&active();
 const check=t=>{if(!alive(t))throw Error('Editor closed');};
+const freePageLimit=count=>Math.max(0,Math.min(199,count-1));
+const clampFreePages=(value,count)=>integer(value,0)?Math.min(value,freePageLimit(count)):0;
+const afterRemovedPage=(free,index,count)=>clampFreePages(free-(index<free?1:0),count);
+function freeSummary(count,free,tier){
+ if(!tier)return 'Вся глава бесплатно';
+ if(!free)return 'Вся глава · '+tier;
+ return 'Первые '+free+' из '+count+' бесплатно · с № '+(free+1)+' — '+tier;
+}
+function updateFreeControls(hold){
+ const limit=freePageLimit(rows.length),marked=clampFreePages(+E.freePages.value,rows.length);
+ E.freePages.max=String(limit);
+ const overview=$('[data-free-overview]');
+ overview.hidden=$('#manga-free-hint').hidden=!rows.length;
+ text(overview,rows.length<2?'Чтобы оставить бесплатное начало и платное продолжение, нужны хотя бы две страницы.':
+  marked?'Бесплатное начало: стр. 1–'+marked+' · по подписке с № '+(marked+1):
+  'Бесплатные страницы не отмечены. Без тарифа вся глава будет бесплатной.');
+ $('[data-fragment-note]').hidden=!+E.tier.value;
+ for(const [i,row] of [...pages.children].entries()){
+  const box=row.querySelector('[data-free-page]');
+  box.checked=i<marked;
+  box.disabled=hold||i>=limit;
+  row.classList.toggle('manga-first-club-page',i===marked&&marked>0);
+ }
+}
 const snapshot=()=>({title:E.title.value.trim(),minimumTier:+E.tier.value,freePages:+E.tier.value?+E.freePages.value:0});
 const signature=()=>JSON.stringify([snapshot(),queue()]);
 const changed=()=>selected?selected.signature!==signature():!!(E.title.value.trim()||rows.length);
@@ -88,7 +115,7 @@ function updateReview(){
  text($('[data-review-series]'),optionLabel(series)+' / '+optionLabel(volume));
  text($('[data-review-title]'),'№ '+E.number.value+' · '+E.title.value.trim());
  text($('[data-review-pages]'),rows.length+' стр.');
- text($('[data-review-access]'),optionLabel(E.tier)+(+E.tier.value?' · Бесплатных страниц: '+E.freePages.value:''));
+ text($('[data-review-access]'),freeSummary(rows.length,+E.freePages.value,+E.tier.value?optionLabel(E.tier):''));
 }
 function setStep(next,focus=true){
  step=next;
@@ -128,6 +155,7 @@ function controls(){
  $('[data-next]').disabled=hold||previewIndex>=rows.length-1;
  $('[data-retry]').disabled=$('[data-abandon]').disabled=busy;
  $('[data-retry]').hidden=$('[data-abandon]').hidden=!pending;
+ updateFreeControls(hold);
  for(const [i,row] of [...pages.children].entries()){
   row.querySelector('[data-up]').disabled=hold||i===0;
   row.querySelector('[data-down]').disabled=hold||i===rows.length-1;
@@ -142,17 +170,33 @@ function renderRows(){
  pages.replaceChildren();
  for(const [i,r] of rows.entries()){
   const li=document.createElement('li'),label=document.createElement('span');
-  text(label,r.name||'Страница '+(i+1));li.append(label);
+  text(label,r.name?'Стр. '+(i+1)+' · '+r.name:'Страница '+(i+1));li.append(label);
+  const choice=document.createElement('label'), box=document.createElement('input'), caption=document.createElement('span');
+  choice.className='manga-free-page';box.type='checkbox';box.dataset.freePage='1';
+  box.setAttribute('aria-label','Бесплатная страница '+(i+1));
+  box.setAttribute('aria-describedby','manga-free-hint');
+  text(caption,'Бесплатно');choice.append(box,caption);
+  box.addEventListener('change',()=>{
+   if(box.disabled)return;
+   E.freePages.value=String(clampFreePages(box.checked?i+1:i,rows.length));
+   if(!preview.hidden)updatePreviewCaption();
+   controls();
+  });
   if(r.url){const img=document.createElement('img');img.src=r.url;img.alt='';img.loading='lazy';li.prepend(img);}
   for(const [k,title,glyph] of [['up','Выше','↑'],['down','Ниже','↓'],['remove','Убрать','×']]){
    const b=document.createElement('button');b.type='button';b.className='btn outline';b.dataset[k]='1';b.textContent=glyph;b.setAttribute('aria-label',title+': страница '+(i+1));li.append(b);
-   b.addEventListener('click',()=>{if(b.disabled)return;stopPreview();
-    if(k==='remove'){if(r.url)URL.revokeObjectURL(r.url);rows.splice(i,1);}
-    else{const j=i+(k==='up'?-1:1);[rows[i],rows[j]]=[rows[j],rows[i]];}
+   b.addEventListener('click',()=>{if(b.disabled)return;
+    const free=clampFreePages(+E.freePages.value,rows.length),j=i+(k==='up'?-1:1);
+    if(k!=='remove'&&(i<free)!==(j<free)&&!window.confirm('Страница перейдёт через границу доступа: одна из платных страниц станет бесплатной. Переместить?'))return;
+    stopPreview();
+    if(k==='remove'){
+     if(r.url)URL.revokeObjectURL(r.url);rows.splice(i,1);
+     E.freePages.value=String(afterRemovedPage(free,i,rows.length));
+    }else [rows[i],rows[j]]=[rows[j],rows[i]];
     renderRows();const next=pages.children[Math.min(rows.length-1,k==='up'?i-1:k==='down'?i+1:i)]?.querySelector('[data-'+k+']');if(next&&!next.disabled)next.focus();else files.focus();
    });
   }
-  pages.append(li);
+  li.append(choice);pages.append(li);
  }
  controls();
 }
@@ -305,6 +349,10 @@ $('[data-advance]').onclick=()=>{
 $('[data-back]').onclick=()=>{say('');setStep(step-1);};
 $('[data-refresh-catalog]').onclick=()=>void task(async t=>{const keep=series.value, keepVol=volume.value;say('Обновляю список…','busy');updateOption(series,'Выбери серию',await browse(t,'series'),keep);lastSeries=series.value;await loadVolumes(t,keepVol);say('');});
 $('[data-edit]').onclick=()=>{say('Выбери серию, том и главу из списка.');setStep(2);};
+function updatePreviewCaption(){
+ text($('[data-preview-caption]'),'Предпросмотр · '+(previewIndex+1)+' / '+rows.length+
+  (+E.tier.value?(previewIndex<+E.freePages.value?' · Бесплатно':' · По подписке'):''));
+}
 async function show(t,i){
  const row=rows[i];if(!row)return;
  stopPreview();previewIndex=i;
@@ -314,7 +362,7 @@ async function show(t,i){
   previewUrl=URL.createObjectURL(blob);previewImg.src=previewUrl;
  }
  previewImg.alt='Страница '+(i+1);
- text($('[data-preview-caption]'),'Предпросмотр · '+(i+1)+' / '+rows.length+((+E.tier.value&&i>=+E.freePages.value)?' · Только для участников':''));
+ updatePreviewCaption();
  preview.hidden=false;preview.focus();
 }
 $('[data-preview]').onclick=()=>void task(t=>show(t,0));
@@ -323,6 +371,11 @@ $('[data-next]').onclick=()=>void task(t=>show(t,previewIndex+1));
 $('[data-end-preview]').onclick=()=>{stopPreview();$('[data-preview]').focus();};
 preview.tabIndex=-1;
 E.title.addEventListener('input',controls);
+E.freePages.addEventListener('input',controls);
+E.freePages.addEventListener('change',()=>{
+ if(!E.freePages.validity.badInput&&E.freePages.value!=='')E.freePages.value=String(clampFreePages(+E.freePages.value,rows.length));
+ controls();
+});
 E.tier.onchange=()=>{stopPreview();controls();};
 F.onsubmit=e=>e.preventDefault();
 function mayClose(){return !busy&&!pending&&allowDiscard();}
