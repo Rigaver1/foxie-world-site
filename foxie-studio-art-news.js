@@ -11,7 +11,7 @@ let shopEnabled=false;
 const uid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const newKey=()=>crypto.randomUUID();
 const describe={ART_ACCESS_FIXED:'Доступ уже опубликованного арта нельзя изменить. Создайте новый арт с нужным доступом.',SESSION_REQUIRED:'Сеанс закончился. Войдите снова.',STUDIO_REQUIRED:'У аккаунта больше нет доступа к Studio.',
-  INVALID_DRAFT:'Проверьте название и описание.',INVALID_IMAGE:'Не удалось проверить изображение. Выберите статичный PNG, JPEG или WebP.',
+  INVALID_DRAFT:'Проверьте название и описание.',INVALID_IMAGE:'Сервер не смог проверить изображение или подготовить превью. Попробуйте пересохранить файл как статичный PNG, JPEG или WebP.',
   UPLOAD_CANCELED:'Загрузка остановлена. Можно повторить отправку файла.',TOO_LARGE:'Файл больше 8 МиБ.',DRAFT_CHANGED:'Этот черновик изменился. Текст в форме оставлен. Загрузите актуальную версию перед следующим действием.',
   PREVIEW_CHANGED:'Проверенное изображение изменилось. Откройте актуальную версию.',PREVIEW_NOT_READY:'Проверенного превью пока нет.',
   ART_CHANGED:'Публикация изменена в другом окне. Откройте актуальную версию.',ART_ARCHIVED:'Этот арт в архиве.',
@@ -45,6 +45,7 @@ const queueStyle=el('style',`
 #fsap-art-dialog [data-part="batchRows"]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px;list-style:none;padding:0}
 #fsap-art-dialog .fsap-queue-row{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere;align-content:start}
 #fsap-art-dialog .fsap-queue-row button{display:flex;align-items:center;text-align:left;gap:7px;min-height:44px;width:100%;overflow-wrap:anywhere;white-space:normal}
+#fsap-art-dialog .fsap-queue-row button.fsap-queue-remove{width:auto;justify-self:start;margin:0;font-size:.81rem}
 #fsap-art-dialog .fsap-queue-row button[aria-pressed=true]{outline:2px solid #d780b2;outline-offset:-2px}
 #fsap-art-dialog .fsap-queue-row img{width:37px;height:44px;object-fit:contain;flex:0 0 auto;background:#19151e}
 #fsap-art-dialog [data-part="batchRows"]{max-height:min(37vh,320px);overflow:auto}
@@ -64,6 +65,64 @@ function artMime(f){
 function uploadError(f){
  if(f.size>8*1024*1024)return 'TOO_LARGE';
  if(!f.size||!/^image\/(?:png|jpeg|webp)$/.test(artMime(f)))return 'INVALID_IMAGE';
+ return '';
+}
+function explainLocalFile(f,code){
+ if(!f.size)return 'Файл пустой (0 байт).';
+ if(code==='TOO_LARGE')return 'Файл '+sizeLabel(f.size)+' МиБ. На один арт можно до 8 МиБ.';
+ if(code==='INVALID_IMAGE')return 'Формат не подходит. Выберите статичный PNG, JPEG или WebP.';
+ return '';
+}
+function sizeLabel(bytes){return (bytes/(1024*1024)).toLocaleString('ru-RU',{maximumFractionDigits:2});}
+async function inspectUploadFormat(f){
+ const b=new Uint8Array(await f.arrayBuffer());
+ const magic=(n,s)=>n+s.length<=b.length&&[...s].every((c,i)=>b[n+i]===c.charCodeAt(0));
+ const png=magic(0,'\x89PNG\r\n\x1a\n'), webp=magic(0,'RIFF')&&magic(8,'WEBP');
+ const jpeg=b[0]===255&&b[1]===216&&b[2]===255;
+ const actual=png?'image/png':webp?'image/webp':jpeg?'image/jpeg':'';
+ if(!actual||actual!==artMime(f))return 'Содержимое файла не соответствует формату. Пересохраните изображение как PNG, JPEG или WebP.';
+ const view=new DataView(b.buffer);
+ const rotation=(start,end)=>{
+  if(magic(start,'Exif\0\0'))start+=6;
+  if(end-start<8)return '';
+  const little=magic(start,'II');
+  if(!little&&!magic(start,'MM'))return '';
+  if(view.getUint16(start+2,little)!==42)return '';
+  const dir=start+view.getUint32(start+4,little);
+  if(dir+2>end)return '';
+  const count=view.getUint16(dir,little);
+  if(dir+2+count*12>end)return '';
+  for(let i=dir+2;i<dir+2+count*12;i+=12){
+   if(view.getUint16(i,little)===274&&view.getUint16(i+2,little)===3&&view.getUint32(i+4,little)===1&&view.getUint16(i+8,little)!==1)
+    return 'Файл хранит поворот в EXIF. Откройте картинку и экспортируйте её заново с правильной ориентацией.';
+  }
+  return '';
+ };
+ if(jpeg){
+  for(let i=2;i<b.length;){
+   if(b[i++]!==255)break;
+   while(i<b.length&&b[i]===255)i++;
+   const mark=b[i++];if(mark===218||mark===217||i+2>b.length)break;
+   const length=view.getUint16(i);if(length<2||i+length>b.length)break;
+   if(mark===225&&magic(i+2,'Exif\0\0')){const issue=rotation(i+2,i+length);if(issue)return issue;}
+   i+=length;
+  }
+  return '';
+ }
+ if(webp&&(b.length<12||view.getUint32(4,true)!==b.length-8))return 'Структура WebP повреждена или файл скачан не полностью.';
+ for(let i=png?8:12;i+(png?12:8)<=b.length;){
+  const type=png?i+4:i;
+  const length=view.getUint32(png?i:i+4,!png),data=i+8;
+  const end=data+length+(png?4:(length%2));
+  if(end>b.length)return 'Файл повреждён или скачан не полностью.';
+  if(png&&(magic(type,'acTL')||magic(type,'fcTL')||magic(type,'fdAT')))
+   return 'Это анимированный PNG. Сохраните один кадр как статичный PNG.';
+  if(webp&&(magic(type,'ANIM')||magic(type,'ANMF')||(magic(type,'VP8X')&&length>=1&&(b[data]&2))))
+   return 'Это анимированный WebP. Сохраните один кадр как статичный WebP.';
+  if((png&&magic(type,'eXIf'))||(webp&&magic(type,'EXIF'))){const issue=rotation(data,data+length);if(issue)return issue;}
+  if(png&&magic(type,'IEND'))break;
+  i=end;
+ }
  return '';
 }
 function fileTitle(f){return [...f.name.replace(/\.[^.]*$/,'').replace(/[\x00-\x1f\x7f]/g,' ').trim()].slice(0,120).join('')||'Новый арт';}
@@ -103,9 +162,28 @@ function renderBatch(){
    item.append(button('Открыть · '+row.config.title,()=>openDraft(row.id)));
   }else item.append(el('strong',row.config.title||row.name));
   item.append(el('small',label+(row.error?' — '+row.error:'')));
+  if(!row.started&&['checking','ready','invalid'].includes(row.state)){
+   const remove=button('Убрать из очереди',()=>removeQueueRow(row),'fsap-queue-remove');
+   remove.setAttribute('aria-label','Убрать из очереди: '+row.name);item.append(remove);
+  }
   return item;
  }));
  batchControls(working||!!pending);
+}
+function removeQueueRow(row){
+ if(working||pending||row.started||!batchRows.includes(row))return;
+ const index=batchRows.indexOf(row),active=localRow===row;
+ if(active){resetLocal();install(null);}
+ batchRows.splice(index,1);
+ if(row.url)URL.revokeObjectURL(row.url);
+ row.url=null;row.file=null;
+ const replacement=batchRows.slice(index).concat(batchRows.slice(0,index)).find(r=>r.state==='ready'||r.state==='retry');
+ if(active&&replacement)selectQueueRow(replacement);
+ else renderBatch();
+ batchText('В очереди: '+batchRows.length+'.');
+ if(!batchRows.length)status('Арт убран из очереди. Можно выбрать другой файл.');
+ const focus=part('batchRows').querySelector('[aria-pressed=true]')||part('batchRows').querySelector('button')||file;
+ focus.focus({preventScroll:true});
 }
 function removeQueue(){
  for(const row of batchRows)if(row.url)URL.revokeObjectURL(row.url);
@@ -345,14 +423,14 @@ function resetLocal(){localFile=null;localRow=null;localReady=false;attachedChec
 function rememberDraft(next){model=next;if(localRow){localRow.draft=next;localRow.attached=attachedCheck;}}
 function chooseLocal(f,row=null,attached=null){
  const code=uploadError(f);
- if(code){if(row){row.state='invalid';row.error=describe[code];renderBatch();}status(describe[code]||'Выберите непустое изображение PNG, JPEG или WebP.');return;}
+ if(code){const reason=explainLocalFile(f,code);if(row){row.state='invalid';row.error=reason;renderBatch();}status(reason);return;}
  localFile=f;localRow=row;attachedCheck=attached;localReady=false;clearPreview();conflict=false;
  if(!form.elements.title.value.trim())form.elements.title.value=fileTitle(f);
  const url=URL.createObjectURL(f);previewURL=url;
  const preview=part('preview'),img=preview.querySelector('img');
  img.src=url;img.alt=form.elements.title.value;preview.hidden=false;
  status('Файл на устройстве. Заполните данные и загрузите его для предпросмотра.');controls();
- img.decode().then(()=>{
+ inspectUploadFormat(f).then(reason=>{if(reason)throw Object.assign(new Error(),{reason});return img.decode();}).then(()=>{
   if(localFile!==f||previewURL!==url)return;
   const w=img.naturalWidth,h=img.naturalHeight;
   if(w<8||h<8||w>8192||h>8192||w*h>6*1024*1024){
@@ -361,10 +439,11 @@ function chooseLocal(f,row=null,attached=null){
    clearPreview();status(msg);controls();return;
   }
   localReady=true;controls();
- }).catch(()=>{
+ }).catch(error=>{
   if(previewURL!==url)return;
-  if(row){row.state='invalid';row.error='Браузер не смог открыть изображение.';renderBatch();}
-  clearPreview();status('Браузер не смог открыть файл. Попробуйте пересохранить его в PNG, JPEG или WebP.');controls();
+  const reason=error.reason||'Браузер не смог открыть файл. Попробуйте пересохранить его в PNG, JPEG или WebP.';
+  if(row){row.state='invalid';row.error=reason;renderBatch();}
+  clearPreview();status(reason);controls();
  });
 }
 const unconfirmedUploads=new WeakMap();
@@ -478,7 +557,7 @@ function publishQueue(state){
    try{await publishQueueItem(t,row);}
    catch(error){
     if(!live(t))return;
-    row.error=describe[error.code]||describe.WRITE_RETRYABLE;
+    row.error=(describe[error.code]||describe.WRITE_RETRYABLE)+(error.requestId?' Код запроса: '+error.requestId:'');
     row.state=error.status===409&&row.id?'conflict':'retry';
     if(['UPLOAD_CANCELED','SESSION_REQUIRED','STUDIO_REQUIRED'].includes(error.code))break;
    }finally{if(live(t))renderBatch();}
@@ -555,7 +634,8 @@ file.addEventListener('change',()=>{
  const files=[...file.files];file.value='';
  if(!files.length||working||pending)return;
  if(files.length>batchMaxFiles||files.reduce((sum,f)=>sum+f.size,0)>batchMaxBytes){
-  status('Выберите до '+batchMaxFiles+' файлов общим размером до 40 МиБ.');return;
+  const bytes=files.reduce((sum,f)=>sum+f.size,0);
+  status('Выбрано: '+files.length+' файлов, '+sizeLabel(bytes)+' МиБ. За раз можно до '+batchMaxFiles+' файлов и до 40 МиБ.');return;
  }
  if((localFile||dirty()||batchRows.some(r=>r.state==='ready'||r.state==='retry'))&&
    !window.confirm('Заменить текущий выбор? Опубликованные арты не изменятся.'))return;
@@ -569,28 +649,35 @@ file.addEventListener('change',()=>{
   const code=uploadError(f);
   return {file:code?null:f,name:f.name,url:code?null:URL.createObjectURL(f),createKey:newKey(),publishKey:newKey(),
    config:{title:fileTitle(f),body:'',...(attributionEnabled?{author:'studio',heroIds:[],collectionId:null}:{}),...(paidArtEnabled?{access:'free'}:{})},
-   state:code?'invalid':'checking',error:code?describe[code]:''};
+   state:code?'invalid':'checking',error:code?explainLocalFile(f,code):''};
  });
  const batch=batchRows;
  renderBatch();batchText('Проверяю файлы на устройстве. Ничего не отправлено.');
  void (async()=>{
-  for(const row of batch){
-   if(row.state!=='checking')continue;
-   const img=el('img');img.src=row.url;
+  for(const row of [...batch]){
+   if(row.state!=='checking'||!batch.includes(row))continue;
    try{
+    const formatError=await inspectUploadFormat(row.file);
+    if(batch!==batchRows||!dialog.open)return;
+    if(!batch.includes(row))continue;
+    if(formatError){row.state='invalid';row.error=formatError;URL.revokeObjectURL(row.url);row.url=null;row.file=null;continue;}
+    const img=el('img');img.src=row.url;
     await img.decode();if(batch!==batchRows||!dialog.open)return;
+    if(!batch.includes(row))continue;
     const w=img.naturalWidth,h=img.naturalHeight;
     if(w<8||h<8||w>8192||h>8192||w*h>6*1024*1024){
      row.state='invalid';row.error=w+'×'+h+' px: от 8 px по каждой стороне, до 8192 px по длинной и до 6,3 млн пикселей всего.';
     }else row.state='ready';
    }catch{
     if(batch!==batchRows||!dialog.open)return;
-    row.state='invalid';row.error='Браузер не смог открыть изображение.';
+    if(!batch.includes(row))continue;
+    row.state='invalid';row.error='Браузер не смог открыть изображение. Пересохраните файл.';
    }
    if(row.state==='invalid'){URL.revokeObjectURL(row.url);row.url=null;row.file=null;}
    if(row.state==='ready'&&!localRow&&!localFile)selectQueueRow(row);
   }
   if(batch!==batchRows||!dialog.open)return;
+  if(!batch.length)return;
   renderBatch();
   batchText('Готово к настройке: '+batch.filter(r=>r.state==='ready').length+' из '+batch.length+'. Ничего не отправлено.');
  })();
