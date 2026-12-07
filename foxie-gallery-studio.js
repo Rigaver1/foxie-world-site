@@ -126,3 +126,186 @@
     else if(++attempts>=40)clearInterval(s);
   },250);
 })();
+
+/* Studio locked artwork: this painter uses the public derivative only.
+   It deliberately does not touch the authenticated clear-image flow. */
+(() => {
+ 'use strict';
+ if(location.origin!=='https://miafan.ru')return;
+ const root=document.getElementById('app');
+ if(!root)return;
+ const uid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+ const base='https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/artworks/';
+ const numeric=Object.freeze({1:'Basic',2:'Premium',3:'VIP'});
+ const palettes=Object.freeze({Basic:'basic',Premium:'premium',VIP:'vip'});
+ const gallery='.ob-gallery [data-g-card] > a.fm3-open.fsap-locked-card';
+ const direct='#fsap-view .fsap-figure > p.fsap-locked';
+ const ns='http://www.w3.org/2000/svg';
+ function icon(){
+  const svg=document.createElementNS(ns,'svg');
+  for(const [k,v] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.6','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false'}))svg.setAttribute(k,v);
+  const p=document.createElementNS(ns,'path');p.setAttribute('d','M7.5 10V7.5a4.5 4.5 0 0 1 9 0V10m-4.5 4v2.5');svg.append(p);
+  const rect=document.createElementNS(ns,'rect');for(const [k,v] of Object.entries({x:'5',y:'10',width:'14',height:'11',rx:'2.8'}))rect.setAttribute(k,v);svg.append(rect);
+  return svg;
+ }
+ function span(cls,text){
+  const n=document.createElement('span');n.className=cls;if(text)n.textContent=text;return n;
+ }
+ function details(element,full){
+  const card=full?element.closest('#fsap-view'):element.closest('[data-g-card]');
+  const id=full?card?.dataset.art:(element.getAttribute('href')||'').replace(/^#studio-art-/,'');
+  if(!id||!uid.test(id))return null;
+  const source=element.textContent||'';
+  const record=window.foxieGalleryStudio?.record('studio-'+id.toLowerCase());
+  if(record&&!record.serverLocked)return null;
+  // A direct artwork may render before the Gallery catalog is available.
+  // Read only the internally rendered exact access marker (not its title).
+  const signal=element.dataset.foxieOriginalLock||(full?source:(element.querySelector('strong')?.textContent||''));
+  const found=/^\s*(?:🔒\s*)?FOXIE CLUB\s*·\s*(Basic|Premium|VIP)\s*$/i.exec(signal);
+  const known=found&&Object.keys(palettes).find(x=>x.toLowerCase()===found[1].toLowerCase());
+  const isClub=record?.access==='club'||/^\s*(?:🔒\s*)?FOXIE CLUB\b/.test(signal);
+  const isPaid=record?.access==='paid'||/^\s*(?:🔒\s*)?Платный арт\s*$/i.test(signal);
+  if(!isClub&&!isPaid)return null;
+  const tier=isClub?(numeric[record?.clubTier]||known||''):'';
+  return {id:id.toLowerCase(),isClub,tier,title:full?'':(element.querySelector('small')?.textContent||'')};
+ }
+ function render(el,full){
+  if(el.dataset.foxieLockedShowcase==='1')return;
+  const info=details(el,full);if(!info)return;
+  el.dataset.foxieOriginalLock=info.isClub?'FOXIE CLUB · '+(info.tier||'Тариф'):'Платный арт';
+  el.dataset.foxieLockedShowcase='1';
+  el.dataset.foxieLockTone=info.tier?palettes[info.tier]:info.isClub?'club':'paid';
+  const image=document.createElement('img');image.className='fls-teaser';image.alt='';image.setAttribute('aria-hidden','true');
+  image.loading=full?'eager':'lazy';image.decoding='async';image.referrerPolicy='no-referrer';
+  let peek=null;
+  if(!full&&info.isClub&&el.parentElement){
+   peek=document.createElement('a');peek.href='#studio-art-'+info.id;
+   peek.className='fls-peek';peek.textContent='Превью';peek.hidden=true;
+   peek.setAttribute('aria-label','Посмотреть превью'+(info.title?': '+info.title:''));
+   el.after(peek);
+  }
+  image.addEventListener('load',()=>{if(image.naturalWidth>0){el.dataset.foxieTeaserReady='1';if(peek)peek.hidden=false;}},{once:true});
+  // A missing derivative stays an elegant locked placeholder. Never fall back to source media.
+  image.addEventListener('error',()=>{delete el.dataset.foxieTeaserReady;image.remove();},{once:true});
+  const body=span('fls-caption');
+  const badge=span('fls-pill');
+  const label=info.isClub?(info.tier?'FOXIE CLUB · '+info.tier:'FOXIE CLUB'):'Платный арт';
+  badge.append(icon(),span('fls-label',label));
+  body.append(badge);
+  if(full)body.append(span('fls-hint',info.isClub&&info.tier?'Полная версия с уровня '+info.tier+' и выше':'Закрытая иллюстрация FOXIE'));
+  else if(info.title)body.append(span('fls-title',info.title));
+  if(!full)el.setAttribute('aria-label',(info.title?'Открыть '+info.title+' · ':'Открыть арт · ')+label);
+  el.replaceChildren(image,body);
+  image.src=base+info.id+'/teaser';
+ }
+ const ranks=Object.freeze({BASIC:1,PREMIUM:2,VIP:3});
+ function key(tier){
+  const value=typeof tier==='number'?numeric[tier]?.toUpperCase():typeof tier==='string'?tier.toUpperCase():'';
+  return Object.hasOwn(ranks,value)?value:'';
+ }
+ let tierOpenRequest=0;
+ function openTier(tier){
+  const plan=key(tier),tag=++tierOpenRequest;
+  if(location.hash!=='#club')location.hash='#club';
+  if(!plan)return false;
+  const frame=(attempt=0)=>{
+   if(tag!==tierOpenRequest||location.hash!=='#club')return;
+   const exact=root.querySelector('.roy-plans [data-roy="pick"][data-key="'+plan+'"]');
+   if(exact&&!exact.disabled){exact.click();return;}
+   if(attempt<24){requestAnimationFrame(()=>frame(attempt+1));return;}
+   // A locally simulated same-tier profile may hide its details button.
+   // Select/highlight that exact card without changing a subscription.
+   const rank=ranks[plan]-1, card=root.querySelector('.roy-plans .roy-tier-'+rank+', .fc2-plan[data-mg-tier="'+plan+'"]');
+   if(card){card.tabIndex=-1;card.scrollIntoView({block:'center'});card.focus({preventScroll:true});}
+  };
+  requestAnimationFrame(()=>frame());
+  return true;
+ }
+ async function mayOpenArt(artId,tier){
+  if(typeof artId!=='string'||!uid.test(artId))return null;
+  const required=ranks[key(tier)];
+  if(!required)return null;
+  const account=window.foxieAccount;
+  if(!account?.isSignedIn)return null;
+  if(!account.isSignedIn())return false;
+  if(typeof account.clubTier!=='function')return null;
+  try {
+   const tier=await account.clubTier();
+   if(!account.isSignedIn())return false;
+   return Number.isInteger(tier)&&tier>=0&&tier<=3?tier>=required:null;
+  }catch{return account.isSignedIn()?null:false;}
+ }
+ if(!window.foxieClubTierLink)Object.defineProperty(window,'foxieClubTierLink',{value:Object.freeze({open:openTier,mayOpenArt})});
+ const tapPending=new WeakSet();
+ root.addEventListener('click',event=>{
+  if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  const target=event.target.closest?.(gallery);
+  if(target){
+   const info=details(target,false);
+   if(!info?.isClub||!info.tier)return;
+   event.preventDefault();
+   if(tapPending.has(target))return;
+   const originalRoute=location.hash;tapPending.add(target);target.setAttribute('aria-busy','true');
+   void mayOpenArt(info.id,info.tier).then(open=>{
+    if(!target.isConnected||location.hash!==originalRoute)return;
+    if(open===false)openTier(info.tier);
+    // The existing protected viewer independently verifies account rights.
+    else location.hash='#studio-art-'+info.id;
+   }).finally(()=>{tapPending.delete(target);target.removeAttribute('aria-busy');});
+   return;
+  }
+  const link=event.target.closest?.('#fsap-view .fsap-public-item a[href="#club"]');
+  if(!link||link.hidden)return;
+  const locked=link.closest('.fsap-public-item')?.querySelector('p.fsap-locked');
+  const tier=locked&&details(locked,true)?.tier;
+  if(tier){event.preventDefault();openTier(tier);}
+ });
+ const style=document.createElement('style');style.id='foxie-locked-gallery-style';
+ style.textContent=`
+#app [data-foxie-locked-showcase]{--fls-accent:#f5c282;--fls-dark:#231920;position:relative;overflow:hidden;isolation:isolate;
+ color:#fff5ee;background:radial-gradient(ellipse at 18% 21%,#67434c,transparent 58%),linear-gradient(148deg,#3b2738,var(--fls-dark))}
+#app [data-foxie-lock-tone="basic"]{--fls-accent:#b9d1ff;--fls-dark:#161d31}
+#app [data-foxie-lock-tone="premium"]{--fls-accent:#ecc6ff;--fls-dark:#221931}
+#app [data-foxie-lock-tone="vip"]{--fls-accent:#ffdb91;--fls-dark:#2a2216}
+#app [data-foxie-locked-showcase]>.fls-teaser{position:absolute!important;inset:0;width:100%!important;height:100%!important;
+ max-height:none!important;margin:0!important;object-fit:cover;pointer-events:none;opacity:0;transition:opacity .2s ease;z-index:-2}
+#app [data-foxie-teaser-ready]>.fls-teaser{opacity:.95}
+#app [data-foxie-locked-showcase]::after{content:'';position:absolute;inset:0;z-index:-1;
+ background:linear-gradient(180deg,#0b071515 12%,#100a1c23 46%,#0b0715e8 100%);pointer-events:none}
+#app .ob-gallery a[data-foxie-locked-showcase]{position:absolute;inset:0;width:100%;height:100%;min-height:0;display:grid;place-items:end center;place-content:end stretch;
+ text-decoration:none;padding:clamp(5px,1.3vw,12px);aspect-ratio:auto}
+#app a[data-foxie-locked-showcase]:focus-visible{outline:2px solid var(--fls-accent);outline-offset:-3px}
+#app .ob-gallery [data-g-card]>.fls-peek:not([hidden]){position:absolute;z-index:2;inset:5px 5px auto auto;display:grid;place-items:center;
+ min-height:32px;padding:0 6px;border:1px solid #ffffff4a;border-radius:10px;background:#1a1424d9;color:#fff4fb;font-size:.67rem;text-decoration:none}
+#app .ob-gallery [data-g-card]>.fls-peek[hidden]{display:none!important}
+#app .ob-gallery [data-g-card]>.fls-peek:focus-visible{outline:2px solid #f5aed6;outline-offset:1px}
+
+#app [data-foxie-locked-showcase] .fls-caption{display:grid;gap:6px;justify-items:center;min-width:0;width:100%;text-align:center}
+#app [data-foxie-locked-showcase] .fls-pill{display:inline-flex;align-items:center;justify-content:center;gap:5px;max-width:100%;
+ padding:5px 8px;box-sizing:border-box;border:1px solid var(--fls-accent);border-radius:999px;background:#17121feb;
+ color:var(--fls-accent);font-weight:760;font-size:clamp(.65rem,1.45vw,.83rem);line-height:1.2;overflow-wrap:anywhere}
+#app [data-foxie-locked-showcase] .fls-pill svg{height:1.1em;width:1.1em;flex:none}
+#app [data-foxie-locked-showcase] .fls-title{font-size:.77rem;line-height:1.22;
+ text-shadow:0 1px 5px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#fsap-view .fsap-figure>.fsap-locked[data-foxie-locked-showcase]{display:grid!important;place-items:end center!important;min-height:clamp(230px,55vh,530px)!important;
+ min-height:clamp(230px,55dvh,530px)!important;width:100%;max-width:860px;margin:0 auto;border-radius:20px!important;
+ padding:clamp(12px,4vw,25px)!important;box-sizing:border-box;background:radial-gradient(ellipse at 40% 24%,#684052,transparent 65%),#151019!important}
+#fsap-view .fsap-figure>.fsap-locked[data-foxie-locked-showcase]>.fls-teaser{object-fit:contain}
+#fsap-view [data-foxie-locked-showcase] .fls-pill{font-size:.86rem;padding:8px 12px}
+#fsap-view [data-foxie-locked-showcase] .fls-hint{font-size:.82rem;color:#faecec;text-shadow:0 1px 5px #000}
+@media (max-width:420px){#app .ob-three [data-foxie-locked-showcase] .fls-pill{padding-inline:4px;font-size:.57rem;gap:3px}
+ #app .ob-three [data-foxie-locked-showcase] .fls-title{font-size:.64rem}}
+@media (prefers-reduced-motion:reduce){#app [data-foxie-locked-showcase]>.fls-teaser{transition:none}}
+`;
+ document.head.append(style);
+ let pending=false;
+ function scan(){
+  pending=false;
+  for(const el of root.querySelectorAll(gallery))render(el,false);
+  for(const el of root.querySelectorAll(direct))render(el,true);
+ }
+ function soon(){if(!pending){pending=true;requestAnimationFrame(scan);}}
+ new MutationObserver(soon).observe(root,{childList:true,subtree:true});
+ window.addEventListener('foxie:studio-public-ready',soon);
+ soon();
+})();

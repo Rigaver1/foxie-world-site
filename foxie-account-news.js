@@ -45,7 +45,7 @@ function studioPath(path,method){
  if(path.length>256)return '';
  const endpoint=path.slice('/api/v1/'.length);
  if(!path.startsWith('/api/v1/'))return '';
- if(method==='POST'&&new RegExp('^studio/artworks/'+STUDIO_UUID+'/viewer$').test(endpoint))return endpoint;
+ if(method==='POST'&&new RegExp('^studio/artworks/'+STUDIO_UUID+'/(?:viewer|teaser)$').test(endpoint))return endpoint;
  if(endpoint==='studio/shop/products'&&['GET','POST'].includes(method))return endpoint;
  if(/^(?:GET|POST)$/.test(method)&&/^studio\/news-drafts(?:\?cursor=[A-Za-z0-9_-]{1,160})?$/.test(endpoint)
     &&(method==='GET'||endpoint==='studio/news-drafts'))return endpoint;
@@ -107,6 +107,18 @@ async function studioRequest(path,{method='GET',body,headers,onUploadProgress,si
  return response;
 }
 const clubId=new RegExp('^'+STUDIO_UUID+'$');
+async function clubTier(){
+ const base=studioDestination();
+ if(!base)throw new Error('Unsupported Club request');
+ if(restoring)throw new Error('Account restoring');
+ if(!isSignedIn())return 0;
+ const signed=current,ticket=epoch;
+ const response=await fetch(base+'club/membership',{headers:{Authorization:'Bearer '+signed.token},credentials:base===STUDIO_EDGE?'omit':'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000)});
+ if(!response.ok||ticket!==epoch||signed!==current)throw new Error('Could not confirm Club access');
+ const result=await response.json();
+ if(ticket!==epoch||signed!==current||![0,1,2,3].includes(result?.tier))throw new Error('Could not confirm Club access');
+ return result.tier;
+}
 async function clubPreview(id,hd=false){
  const base=studioDestination();
  if(typeof id!=='string'||!clubId.test(id)||!base)throw new Error('Unsupported art');
@@ -162,7 +174,7 @@ function syncFeedAccount(){
  lastFeedSigned=signed;
  window.dispatchEvent(new Event('foxie:feed-account-change'));
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,studioRequest,clubPreview,feedEngagementRequest,isSignedIn,openLogin:openFrom}),writable:false,configurable:false});
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,openLogin:openFrom}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('close'):current?get('profile'):login.elements.email).focus();}
 function paint(msg=''){
