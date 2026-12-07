@@ -48,7 +48,7 @@ function studioMangaPath(endpoint,method){
  ))return endpoint;
  if(method==='POST'&&(
   match('(?:series|volumes|chapters)')||
-  match('chapters/'+id+'(?:/order|/release|/pages/'+id+'/upload)?')
+  match('chapters/'+id+'(?:/order|/release|/(?:pages|covers)/'+id+'/upload)?')
  ))return endpoint;
  return '';
 }
@@ -590,6 +590,6 @@ if(resumeToken)renew(true);else if(!admin())goHomeIfAdmin();
 /* Optional Manga loader; keep the existing HTML and legacy script order unchanged. */
 (()=>{
  if(location.origin!=='https://miafan.ru'||window.foxieStudioConfig?.enabled!==true)return;
- const load=()=>{const script=document.createElement('script');script.src='/manga-bootstrap.js?v=manga18';document.head.append(script);};
+ const load=()=>{const script=document.createElement('script');script.src='/manga-bootstrap.js?v=manga19';document.head.append(script);};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();
 })();

@@ -73,3 +73,10 @@ dialog#foxie-studio-manga.foxie-manga-editor[open] {
 #foxie-studio-manga .manga-free-page input {appearance:auto;width:20px;min-height:20px;height:20px;margin:0;padding:0;accent-color:#f8a7d6}
 #foxie-studio-manga .manga-free-page:has(input:disabled) {opacity:.62;cursor:default}
 #foxie-studio-manga .manga-first-club-page {border-top:1px dashed #bb8dad}
+
+#foxie-studio-manga .manga-cover-field {margin-top:12px}
+#foxie-studio-manga #manga-cover-hint {margin:6px 0;color:#d4cbdd;font-size:.83rem}
+#foxie-studio-manga [data-cover-preview] {display:flex;align-items:center;gap:12px;margin:8px 0}
+#foxie-studio-manga [data-cover-preview] img {max-height:105px;max-width:95px;object-fit:contain}
+#lf2 .lf-chapter-cover button {width:100%;display:block;padding:0;border:0;background:#141219;cursor:pointer}
+#lf2 .lf-chapter-cover img {width:100%;max-height:min(65vh,680px);display:block;object-fit:contain}

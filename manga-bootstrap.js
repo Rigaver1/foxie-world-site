@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  if(location.origin!=='https://miafan.ru'||window.foxieStudioConfig?.enabled!==true)return;
- const revision='manga18';
+ const revision='manga19';
  const url=name=>new URL('/'+name+'?v='+revision,location.origin).href;
  const loaded=new Map();
  function asset(name,style=false){

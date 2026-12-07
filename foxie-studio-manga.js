@@ -15,6 +15,7 @@ doc.innerHTML=`
  <section class="manga-flow-step" data-wizard-panel="1" aria-labelledby="manga-step-1">
  <h3 id="manga-step-1" tabindex="-1">Добавь страницы главы</h3>
  <label class="manga-files"><b>Добавить файлы</b><input data-files type="file" accept="image/png,image/jpeg,image/webp" multiple aria-describedby="manga-file-hint"></label>
+ <label class="manga-files manga-cover-field"><b>Обложка для Ленты (необязательно)</b><input data-cover-file type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="manga-cover-hint"></label><p id="manga-cover-hint">Отдельное публичное изображение, не страница главы. До 3 МиБ, до 2560 пикселей по каждой стороне.</p><div data-cover-preview hidden><img alt="Предпросмотр обложки"><button type="button" class="btn outline" data-clear-cover>Убрать выбранный файл</button></div>
  <p id="manga-file-hint">PNG, JPEG или WebP до 8 МиБ. До 200 страниц. Загружаются на сервер только при сохранении или публикации.</p>
  <p class="manga-queue" data-queue>Страницы не выбраны</p>
  <p id="manga-free-hint" class="manga-free-hint" hidden>Отметь последнюю страницу бесплатного начала: предыдущие отметятся тоже. Следующие страницы откроются по тарифу, выбранному на шаге 2.</p>
@@ -41,7 +42,7 @@ doc.innerHTML=`
  <section class="manga-flow-step" data-wizard-panel="3" aria-labelledby="manga-step-3" hidden>
  <h3 id="manga-step-3" tabindex="-1">Проверь перед публикацией</h3>
  <dl class="manga-review"><dt>Серия и том</dt><dd data-review-series></dd><dt>Глава</dt><dd data-review-title></dd>
- <dt>Страницы</dt><dd data-review-pages></dd><dt>Доступ</dt><dd data-review-access></dd></dl>
+ <dt>Обложка</dt><dd data-review-cover></dd><dt>Страницы</dt><dd data-review-pages></dd><dt>Доступ</dt><dd data-review-access></dd></dl>
  <p class="manga-review-note">После подтверждения сервер сохранит файлы. Глава появится в «Манге», на Главной и в Ленте.</p>
  </section></div>
  <div class="manga-submit">
@@ -60,6 +61,9 @@ document.body.append(doc);
 const $=q=>doc.querySelector(q), F=$('[data-fields]'), E=F.elements, series=$('[data-series]'), volume=$('[data-volume]'), chapter=$('[data-chapter]'), status=$('[role=status]'), files=$('[data-files]'), pages=$('[data-pages]'), preview=$('[data-preview-panel]'), previewImg=preview.querySelector('img');
 let life=0,busy=false,catalogRun=0,catalogLoading=false,pending,selected=null,rows=[],opener,previewUrl,previewIndex=0,lastSeries='',lastVolume='',lastChapter='',step=1;
 const meter=$('[data-progress]');
+let cover=null;
+const coverField=$('[data-cover-file]'),coverBox=$('[data-cover-preview]'),coverImg=coverBox.querySelector('img');
+function clearCover(){if(cover)URL.revokeObjectURL(cover.url);cover=null;coverField.value='';coverBox.hidden=true;coverImg.removeAttribute('src');}
 function say(message,tone='idle',total=0,uploaded){
  text(status,message);doc.dataset.mangaState=tone;
  meter.hidden=tone!=='busy';
@@ -70,7 +74,7 @@ function say(message,tone='idle',total=0,uploaded){
 const queue=()=>rows.map(r=>r.id);
 const revision=()=>selected?.revision;
 const text=(el,v)=>{el.textContent=String(v??'');};
-const feedback={'DRAFT_CHANGED':'Главу изменили в другом окне. Открой свежую версию перед сохранением.','CHAPTER_NUMBER_TAKEN':'В томе уже есть глава с таким номером.','SERIES_SLUG_TAKEN':'Этот адрес серии уже занят.','VOLUME_NUMBER_TAKEN':'У серии уже есть том с таким номером.','RELEASE_CHANGED':'На сервере уже вышла другая версия. Открой главу заново.','RELEASE_UNCHANGED':'Текущая версия главы уже опубликована.','MANGA_UPLOAD_LIMIT':'Достигнут серверный предел файлов главы.','INVALID_MANGA_UPLOAD':'Сервер отклонил изображение. Проверь формат, размер файла и разрешение.','INVALID_FREE_FRAGMENT':'Для закрытой главы оставь хотя бы одну страницу только для участников.','KEY_REUSED':'Ключ запроса уже связан с другой операцией. Открой главу заново.'};
+const feedback={'INVALID_MANGA_COVER':'Обложка не прошла проверку. Выбери другое изображение до 3 МиБ и до 2560 пикселей.','COVER_CHANGED':'Обложку уже изменили в другом окне. Открой свежую версию главы.','COVER_LIMIT':'Достигнут лимит файлов обложек для этой главы.','DRAFT_CHANGED':'Главу изменили в другом окне. Открой свежую версию перед сохранением.','CHAPTER_NUMBER_TAKEN':'В томе уже есть глава с таким номером.','SERIES_SLUG_TAKEN':'Этот адрес серии уже занят.','VOLUME_NUMBER_TAKEN':'У серии уже есть том с таким номером.','RELEASE_CHANGED':'На сервере уже вышла другая версия. Открой главу заново.','RELEASE_UNCHANGED':'Текущая версия главы уже опубликована.','MANGA_UPLOAD_LIMIT':'Достигнут серверный предел файлов главы.','INVALID_MANGA_UPLOAD':'Сервер отклонил изображение. Проверь формат, размер файла и разрешение.','INVALID_FREE_FRAGMENT':'Для закрытой главы оставь хотя бы одну страницу только для участников.','KEY_REUSED':'Ключ запроса уже связан с другой операцией. Открой главу заново.'};
 const json=(body,key)=>({method:'POST',headers:{'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(body)});
 const req=async(path,opt,binary=false)=>{
  const response=await api().studioRequest('/api/v1/studio/manga'+path,opt);
@@ -109,11 +113,12 @@ function updateFreeControls(hold){
 }
 const snapshot=()=>({title:E.title.value.trim(),minimumTier:+E.tier.value,freePages:+E.tier.value?+E.freePages.value:0});
 const signature=()=>JSON.stringify([snapshot(),queue()]);
-const changed=()=>selected?selected.signature!==signature():!!(E.title.value.trim()||rows.length);
+const changed=()=>!!cover||(selected?selected.signature!==signature():!!(E.title.value.trim()||rows.length));
 const optionLabel=el=>el.selectedOptions[0]?.textContent?.trim()||'';
 function updateReview(){
  text($('[data-review-series]'),optionLabel(series)+' / '+optionLabel(volume));
  text($('[data-review-title]'),'№ '+E.number.value+' · '+E.title.value.trim());
+ text($('[data-review-cover]'),cover?.file.name||(selected?.coverId?'Текущая обложка':'Без обложки'));
  text($('[data-review-pages]'),rows.length+' стр.');
  text($('[data-review-access]'),freeSummary(rows.length,+E.freePages.value,+E.tier.value?optionLabel(E.tier):''));
 }
@@ -133,7 +138,7 @@ function controls(){
  E.freePages.disabled=hold||!+E.tier.value;
  $('[data-fragment]').hidden=!+E.tier.value;
  $('[data-save]').hidden=$('[data-publish]').hidden=step!==3||!!pending&&!busy;
- $('[data-save]').disabled=hold||!volume.value;
+ $('[data-save]').disabled=hold||!volume.value||!!cover;
  $('[data-publish]').disabled=hold||done||!volume.value||!rows.length||!E.title.value.trim();
  text($('[data-publish]'),busy&&pending?'Отправка…':done?'Уже опубликовано':'Опубликовать главу');
  $('[data-advance]').hidden=step===3||!!pending;
@@ -203,7 +208,7 @@ function renderRows(){
 function preserveDraft(job){
  const draft=job?.memo.get('draft')?.value, order=job?.memo.get('order')?.value;
  if(!UUID.test(draft?.id)||!integer(draft.revision,1))return;
- selected={...draft,revision:integer(order?.revision,1)?order.revision:draft.revision,release:selected?.release??0,signature:''};
+ selected={...draft,revision:integer(order?.revision,1)?order.revision:draft.revision,release:selected?.release??0,coverId:selected?.coverId??null,signature:''};
  for(const row of rows)if(job.memo.has('page:'+row.id))row.uploaded=true;
 }
 async function task(run){
@@ -233,7 +238,7 @@ async function browse(t,kind,id){
  throw Error('Catalog pagination limit');
 }
 function adopt(record){
- clearRows();F.reset();selected=null;
+ clearCover();clearRows();F.reset();selected=null;
  if(record){
   if(!UUID.test(record.id)||record.volumeId!==volume.value||!integer(record.number,1,9999)||!integer(record.revision,1)||!integer(record.release,0)||!integer(record.minimumTier,0,3)||!integer(record.freePages,0,199)||typeof record.title!=='string'||!Array.isArray(record.pages)||record.pages.length>200||new Set(record.pages.map(x=>x?.pageId)).size!==record.pages.length||record.pages.some(x=>!UUID.test(x?.pageId)))throw Error('Invalid chapter response');
   selected={...record,signature:''};E.title.value=record.title;E.number.value=record.number;E.tier.value=record.minimumTier;E.freePages.value=record.freePages;
@@ -287,6 +292,15 @@ files.onchange=()=>{
  }
  stopPreview();renderRows();say(rejected?'Не добавлено: '+rejected+' (формат, размер или лимит).':'Файлы выбраны. Проверь порядок перед публикацией.',rejected?'error':'idle');
 };
+coverField.onchange=()=>{
+ const file=coverField.files[0];coverField.value='';if(!file)return;
+ if(!type.test(file.type)||file.size<12||file.size>3145728){say('Обложка: выбери PNG, JPEG или WebP до 3 МиБ.','error');return;}
+ clearCover();const next={id:crypto.randomUUID(),file,url:URL.createObjectURL(file)};cover=next;
+ coverImg.onload=()=>{if(cover===next&&(coverImg.naturalWidth>2560||coverImg.naturalHeight>2560)){clearCover();say('Обложка: не больше 2560 пикселей по любой стороне.','error');controls();}};
+ coverImg.onerror=()=>{if(cover===next){clearCover();say('Не удалось открыть выбранное изображение обложки.','error');controls();}};
+ coverImg.src=next.url;coverBox.hidden=false;say('Обложка выбрана. Она станет публичной вместе с главой.');controls();
+};
+$('[data-clear-cover]').onclick=()=>{clearCover();say('Новый файл обложки снят.');controls();};
 function valid(publish){
  if(!volume.value||!F.reportValidity()||!snapshot().title){say('Выбери том и укажи название и номер главы.','error');return false;}
  if(publish&&(!rows.length||(+E.tier.value&&+E.freePages.value>=rows.length))){say('Добавь страницы. Для закрытой главы оставь хотя бы одну страницу только для участников.','error');return false;}
@@ -313,14 +327,23 @@ async function store(t,memo,record,fields,volumeId,number,items){
 }
 function submit(publish){
  if(!valid(publish))return;
- const initial=selected, fields=snapshot(), volumeId=volume.value, number=+E.number.value, items=rows.slice();
+ const initial=selected, nextCover=publish?cover:null, fields=snapshot(), volumeId=volume.value, number=+E.number.value, items=rows.slice();
  perform(async(t,memo)=>{
   const result=await store(t,memo,initial,fields,volumeId,number,items);
   let live;
   if(publish){
+   if(nextCover&&!memo.has('cover')){
+    say('Загружаю обложку…','busy');
+    const saved=await req('/chapters/'+result.id+'/covers/'+nextCover.id+'/upload',{
+     method:'POST',headers:{'Content-Type':nextCover.file.type,'X-FOXIE-Draft-Revision':String(result.revision)},body:nextCover.file,
+     onUploadProgress:(loaded,total)=>{if(alive(t)&&total>0)text(status,loaded>=total?'Сервер проверяет обложку…':'Загружаю обложку · '+Math.floor(100*loaded/total)+'%');}
+    });check(t);if(saved?.coverId!==nextCover.id)throw Error('Invalid cover receipt');memo.set('cover',true);
+   }
    say('Публикую главу. Жду подтверждения сервера…','busy');
-   live=await write(t,memo,'release','/chapters/'+result.id+'/release',{expectedDraftRevision:result.revision,expectedRelease:initial?.release??0});
-   if(live?.chapterId!==result.id||!UUID.test(live.feedId)||!integer(live.release,(initial?.release??0)+1))throw Error('Invalid release receipt');
+   live=await write(t,memo,'release','/chapters/'+result.id+'/release',{expectedDraftRevision:result.revision,expectedRelease:initial?.release??0,
+    ...nextCover?{coverId:nextCover.id,previousCoverId:initial?.coverId??null}:{}});
+   if(live?.chapterId!==result.id||!UUID.test(live.feedId)||!integer(live.release,(initial?.release??0)+(nextCover&&initial?.release?0:1))||
+     nextCover&&live.coverId!==nextCover.id)throw Error('Invalid release receipt');
    if(!memo.has('notified')){
     memo.set('notified',true);
     window.dispatchEvent(new CustomEvent('foxie:manga-public-change',{detail:{chapterId:live.chapterId,feedId:live.feedId}}));

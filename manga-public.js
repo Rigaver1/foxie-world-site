@@ -19,7 +19,7 @@
   const date=Date.parse(raw.publishedAt);
   if(!Number.isFinite(date)||date>now)return null;
   const chapterId=raw.chapterId.toLowerCase(),tier=tiers[raw.minimumTier];
-  return Object.freeze({chapterId,feedId:raw.feedId.toLowerCase(),release:raw.release,title:raw.title.trim(),
+  return Object.freeze({chapterId,coverId:typeof raw.coverId==='string'&&uuid.test(raw.coverId)?raw.coverId.toLowerCase():null,feedId:raw.feedId.toLowerCase(),release:raw.release,title:raw.title.trim(),
    series:raw.series.trim(),volume:raw.volume,number:raw.number,date,tier,minimumTier:raw.minimumTier,
    pageCount:raw.pageCount,freePages:raw.freePages,label:'Манга · глава '+raw.number,
    action:!tier?'Читать':raw.freePages?'Читать фрагмент':'Открыть главу',href:'#manga-chapter-'+chapterId});
@@ -34,5 +34,9 @@
   return [...byChapter.values()].sort((a,b)=>b.date-a.date||b.feedId.localeCompare(a.feedId))
    .filter(row=>{if(usedFeed.has(row.feedId))return false;usedFeed.add(row.feedId);return true;});
  }
- return Object.freeze({chapter,chapters});
+ function coverUrl(row){
+  if(typeof row?.chapterId!=='string'||!uuid.test(row.chapterId)||typeof row.coverId!=='string'||!uuid.test(row.coverId))return '';
+  return 'https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/manga/chapters/'+row.chapterId.toLowerCase()+'/cover/'+row.coverId.toLowerCase();
+ }
+ return Object.freeze({chapter,chapters,coverUrl});
 });
