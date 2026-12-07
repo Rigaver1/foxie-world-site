@@ -76,6 +76,28 @@
     })().finally(()=>{job=null;if(rerun){rerun=false;refresh(true);}});
     return job;
   }
+  // Preserve the visible Feed order; do not bring locked artworks or off-screen pages into the swipe queue.
+  function mobileFeedQueue(current,api){
+    if(location.hash!=='#feed'||!document.documentElement.hasAttribute('data-fox-mobile2'))return [current.id];
+    const posts=window.foxieLivingFeedServer?.posts?.();
+    if(!Array.isArray(posts))return [current.id];
+    const free=new Map(posts.filter(p=>p?.locked===false&&typeof p.artId==='string'&&uuid.test(p.artId))
+      .map(p=>[p.artId.toLowerCase(),p]));
+    const ids=[...new Set([...document.querySelectorAll('#lf2 [data-studio-art-id]')]
+      .map(card=>card.dataset.studioArtId?.toLowerCase()).filter(id=>id&&free.has(id)))];
+    const at=ids.indexOf(current.studioArtId);
+    if(at<0)return [current.id];
+    const from=Math.max(0,at-9);
+    return ids.slice(from,Math.max(from+20,at+1)).flatMap(id=>{
+      if(id===current.studioArtId)return [current.id];
+      const p=free.get(id), existing=entries.get(prefix+id);
+      if(existing?.serverLocked)return [];
+      const record=normalize({artId:id,title:p.title,body:p.desc,publishedAt:new Date(p.publishedAt).toJSON(),width:p.width,height:p.height},api);
+      if(!record)return [];
+      if(!existing)entries.set(record.id,record);
+      return [record.id];
+    });
+  }
   const enabled=()=>!!source()?.active();
   const controller=Object.freeze({
     refresh, record:id=>enabled()?entries.get(id):undefined,
@@ -86,8 +108,10 @@
       let a;
       try{a=normalize(await api.detail(id),api);}catch{return false;}
       if(!a||a.studioArtId!==id.toLowerCase())return false;
+      if(trigger&&!trigger.isConnected||a.serverLocked)return false;
       entries.set(a.id,a);
-      return !a.serverLocked&&!!window.fm2Gallery?.view(a.id,[a.id],trigger);
+      const queue=mobileFeedQueue(a,api);
+      return !!window.fm2Gallery?.view(a.id,queue,trigger);
     }
   });
   Object.defineProperty(window,'foxieGalleryStudio',{value:controller});
