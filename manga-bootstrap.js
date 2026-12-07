@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  if(location.origin!=='https://miafan.ru'||window.foxieStudioConfig?.enabled!==true)return;
- const revision='manga19';
+ const revision='manga20';
  const url=name=>new URL('/'+name+'?v='+revision,location.origin).href;
  const loaded=new Map();
  function asset(name,style=false){
@@ -23,6 +23,7 @@
    try{
     if(!readerReady){
      await asset('manga-reader.css',true);
+     await asset('manga-catalog.css',true);
      await asset('manga-public.js');
      await asset('manga-reader.js');
      await asset('manga-catalog.js');

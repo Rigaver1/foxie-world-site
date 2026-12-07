@@ -1,0 +1,40 @@
+/* Only the new server editions within Manga's native catalog. */
+#fm4-catalog .fmc-catalog[hidden],#fm4-catalog .fmc-catalog[data-fmc-detail]+#at-results{display:none!important}
+#fm4-catalog .fmc-catalog:not([hidden]){display:grid;gap:14px;margin-bottom:18px;min-width:0}
+#fm4-catalog .fmc-grid.at-list .fmc-edition{grid-template-columns:1fr}
+#fm4-catalog .fmc-open{display:grid;gap:6px;min-width:0;width:100%;padding:0;text-align:left;background:transparent;color:inherit;border:0}
+#fm4-catalog .fmc-cover{position:relative;display:grid;place-items:center;overflow:hidden;aspect-ratio:2/3;width:100%;border-radius:15px;background:#282127;color:#ebd4a0}
+#fm4-catalog .fmc-cover span{font-size:clamp(10px,2.4vw,16px);letter-spacing:.08em;text-align:center;padding:4px}
+#fm4-catalog .fmc-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#282127}
+#fm4-catalog .fmc-title,#fm4-catalog .fmc-meta{display:block;min-width:0;overflow-wrap:anywhere}
+#fm4-catalog .fmc-title{font-size:clamp(14px,2.9vw,17px);font-weight:700}
+#fm4-catalog .fmc-meta,#fm4-catalog .fmc-chapter p{font-size:13px;color:#ded1cb}
+#fm4-catalog .at-list .fmc-open{grid-template-columns:72px minmax(0,1fr);align-content:start;column-gap:12px}
+#fm4-catalog .at-list .fmc-title{align-self:end}
+#fm4-catalog .fmc-btn{width:max-content;max-width:100%;min-height:44px;white-space:normal;text-align:center;padding:8px 14px;border:1px solid #8e765a;border-radius:12px;background:#2c2424;color:#fff4db}
+#fm4-catalog .fmc-btn:disabled{opacity:.7}
+#fm4-catalog .fmc-detail,#fm4-catalog .fmc-volume,#fm4-catalog .fmc-volume ol{display:grid;gap:10px;min-width:0}
+#fm4-catalog .fmc-detail h3,#fm4-catalog .fmc-detail h4,#fm4-catalog .fmc-detail h5{margin:0;overflow-wrap:anywhere}
+#fm4-catalog .fmc-volume{margin-top:5px}
+#fm4-catalog .fmc-volume ol{margin:0;padding:0;list-style:none}
+#fm4-catalog .fmc-chapter{display:grid}
+#fm4-catalog .fmc-chapter p,#fm4-catalog .fmc-status{margin:3px 0;overflow-wrap:anywhere}
+#fm4-catalog .fmc-status{grid-column:1/-1}
+#fm4-catalog .fmc-status:empty{display:none}
+#fm4-catalog .fmc-catalog[data-fmc-results]+#at-results>.at-empty{display:none!important}
+/* Match the native atelier: portrait at left, gilded labels and restrained blue actions. */
+#fm4-catalog .at-list .fmc-cover{grid-row:span 3}
+#fm4-catalog .fmc-cta{display:block;width:max-content;max-width:100%;font-size:13px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;border-radius:12px}
+#fm4-catalog .fmc-card-label,html body #app #fm4-catalog button.fmc-cta{background:#3562a6!important;color:#fff!important;padding:9px 11px;border-radius:12px!important}
+#fm4-catalog .fmc-card-label{min-height:36px;align-content:center}
+html body #app #fm4-catalog button.fmc-cta:hover{background:#426eb1!important}
+#fm4-catalog .fmc-series-intro{background:#151519;border:1px solid #ffffff14;border-radius:17px;padding:12px}
+#fm4-catalog .fmc-series-intro .at-feature-grid{max-width:none;grid-template-columns:minmax(0,128px) minmax(0,1fr);align-items:center}
+#fm4-catalog .fmc-chapter{grid-template-columns:minmax(62px,88px) minmax(0,1fr);align-items:center;gap:12px;padding:10px;border:1px solid #ffffff14;border-radius:15px;background:#151519}
+#fm4-catalog .fmc-chapter-info{display:grid;justify-items:start;gap:4px;min-width:0}
+#fm4-catalog .fmc-chapter-info h5{font-size:16px;line-height:1.25;color:#f4f1ef}
+#fm4-catalog .fmc-chapter-info small{color:#d8b67a}
+#fm4-catalog .fmc-chapter-info .fmc-cta{margin-top:4px}
+#fm4-catalog .fmc-chapter .fmc-cover span{font-size:10px}
+@media(max-width:520px){#fm4-catalog .fmc-series-intro .at-feature-grid{grid-template-columns:minmax(0,43fr) minmax(0,53fr)}
+ #fm4-catalog .fmc-chapter{grid-template-columns:minmax(60px,30%) minmax(0,1fr);align-items:start}}

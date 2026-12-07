@@ -1,4 +1,4 @@
-/* Published server chapters only. Existing original catalog and reader are left intact. */
+/* Server-backed editions inside the existing native Manga catalog. */
 (()=>{
  'use strict';
  const app=document.getElementById('app'), model=window.foxieMangaPublication;
@@ -8,39 +8,100 @@
  const ready=()=>api()?.active?.()===true&&typeof api()?.list==='function'&&typeof api()?.open==='function';
  const marker='data-foxie-manga-server';
  const element=(tag,label,cls)=>{const e=document.createElement(tag);if(label)e.textContent=label;if(cls)e.className=cls;return e;};
- let rows=[],cursor=null,error=false,busy=false,loaded=false,changed=0,painted=-1,raf=0,epoch=0;
+ let raw=[],rows=[],cursor=null,error=false,busy=false,loaded=false,changed=0,painted='',raf=0,epoch=0,selected=null;
+ let pendingFocus=null;
  const visited=new Set();
- function findSlot(){return app.querySelector('#fox-manga-catalog, #fxMangaCatalog')?.parentElement||app.querySelector('.fox-manga, .fxmanga')||app;}
- function label(c){return c.series+' · том '+c.volume+' · глава '+c.number;}
- function clickButton(caption,fn){const b=element('button',caption,'btn outline');b.type='button';b.addEventListener('click',fn);return b;}
+ function findSlot(){return app.querySelector('#fm4-catalog > #at-results');}
+ function button(caption,fn,key,cls='fmc-btn'){
+  const b=element('button',caption,cls);b.type='button';b.dataset.fmcFocus=key;
+  b.addEventListener('click',fn);return b;
+ }
+ function cover(chapter){
+  const frame=element('div',null,'fmc-cover');const src=model.coverUrl(chapter);
+  frame.append(element('span','FOXIE MANGA'));
+  if(src){const img=element('img');img.alt='';img.loading='lazy';img.decoding='async';
+   img.addEventListener('error',()=>img.remove(),{once:true});img.src=src;frame.append(img);}
+  return frame;
+ }
  function chapterRow(c){
-  const row=element('article',null,'fxpanel');row.dataset.mangaChapter=c.chapterId;row.tabIndex=-1;
-  row.append(element('h3',c.title),element('p',label(c)),
-   element('p',c.tier?'FOXIE CLUB · '+c.tier:'Бесплатно'),
-   clickButton(c.action,()=>{
-    const button=row.querySelector('button');const status=row.querySelector('[role=status]');
-    status.textContent='';button.disabled=true;
-    Promise.resolve().then(()=>api().open(c.chapterId,{release:c.release,trigger:button}))
-     .then(opened=>{if(opened===false)status.textContent='Глава сейчас недоступна.';})
-     .catch(()=>{status.textContent='Не удалось открыть главу. Попробуйте ещё раз.';})
-     .finally(()=>{button.disabled=false;});
-   }));
-  const status=element('p');status.setAttribute('role','status');row.append(status);
-  return row;
+  const row=element('li',null,'fmc-chapter');row.dataset.mangaChapter=c.chapterId;
+  const meta=element('div',null,'fmc-chapter-info');
+  meta.append(element('small','Глава '+c.number),element('h5',c.title),
+   element('small',c.tier?'FOXIE CLUB · '+c.tier:'Бесплатно'),
+   element('p',c.pageCount+' стр.'+(c.tier&&c.freePages?' · Есть бесплатный фрагмент':'')));
+  const status=element('p',null,'fmc-status');status.setAttribute('role','status');
+  const read=button(c.action+' →',()=>{
+   status.textContent='';read.disabled=true;read.setAttribute('aria-busy','true');
+   Promise.resolve().then(()=>api().open(c.chapterId,{release:c.release,trigger:read}))
+    .then(opened=>{if(opened===false)status.textContent='Глава сейчас недоступна.';})
+    .catch(()=>{status.textContent='Не удалось открыть главу. Попробуйте ещё раз.';})
+    .finally(()=>{read.disabled=false;read.removeAttribute('aria-busy');});
+  },'chapter:'+c.chapterId,'fmc-btn fmc-cta');
+  meta.append(read,status);row.append(cover(c),meta);return row;
+ }
+ function editionCard(g){
+  const card=element('article',null,'at-edition fmc-edition');card.dataset.mangaSeries=g.id;
+  const open=button(null,()=>{selected=g.id;pendingFocus='back';queue();},'series:'+g.id,'fmc-open');
+  open.append(cover(g.cover),element('span',g.title,'fmc-title'),element('span','Манга · Глав: '+g.count,'fmc-meta'),
+   element('span','Открыть произведение','fmc-cta fmc-card-label'));
+  card.append(open);return card;
+ }
+ function editionDetail(g){
+  const detail=element('div',null,'fmc-detail');detail.dataset.mangaSeriesDetail=g.id;
+  const back=button('← В каталог',()=>{selected=null;pendingFocus='series:'+g.id;queue();},'back','fmc-btn at-text');
+  const heading=element('h3',g.title);
+  const intro=element('div',null,'at-feature fmc-series-intro');
+  const layout=element('div',null,'at-feature-grid');
+  const copy=element('div');
+  copy.append(element('small','FOXIE STUDIO / ORIGINAL EDITIONS'),heading,element('p','Манга · Томов: '+g.volumes.length+' · Глав: '+g.count));
+  layout.append(cover(g.cover),copy);intro.append(layout);detail.append(back,intro);
+  for(const v of g.volumes){
+   const section=element('section',null,'fmc-volume');section.dataset.mangaVolume=v.id;
+   const h=element('h4',v.title);h.id='fmc-volume-'+v.id;section.setAttribute('aria-labelledby',h.id);
+   const list=element('ol');list.append(...v.chapters.map(chapterRow));section.append(h,list);detail.append(section);
+  }
+  return detail;
+ }
+ function viewFilters(){
+  return {query:app.querySelector('#at-query')?.value||'',kind:app.querySelector('[data-r-act="at-kind"][aria-pressed="true"]')?.dataset.id||'Все',
+   access:app.querySelector('[data-r-select="at-tab"]')?.value||'Все тайтлы',sort:app.querySelector('[data-r-select="sort"]')?.value||'По каталогу'};
  }
  function paint(){
   if(!here()||!ready())return;
-  const slot=findSlot();let panel=app.querySelector('['+marker+']');
-  if(!panel){panel=element('section',null,'fxsection');panel.setAttribute(marker,'');panel.setAttribute('aria-label','Новые главы FOXIE');slot.prepend(panel);painted=-1;}
-  if(painted!==changed){
-   const active=document.activeElement,restoreMore=active===panel.querySelector('[data-manga-more]');
-   panel.replaceChildren(element('h2','Новые главы FOXIE'));
-   const list=element('div',null,'cards');list.append(...rows.map(chapterRow));panel.append(list);
-   const status=element('p',error?'Не удалось загрузить главы.':busy?'Загружаем главы…':rows.length?'':'Новых глав пока нет.');status.setAttribute('role','status');panel.append(status);
-   if(error||cursor||busy){const b=clickButton(error?'Повторить':'Показать ещё',()=>void load(!loaded));b.disabled=busy;b.dataset.mangaMore='';panel.append(b);if(restoreMore&&!busy)b.focus({preventScroll:true});}
-   painted=changed;
+  const legacy=findSlot();if(!legacy)return;
+  const filter=viewFilters();
+  let panel=legacy.parentElement.querySelector('['+marker+']');
+  if(!panel){panel=element('div',null,'fmc-catalog');panel.setAttribute(marker,'');legacy.before(panel);painted='';}
+  const fingerprint=JSON.stringify([changed,selected,filter,legacy.classList.contains('at-list')]);
+  if(painted===fingerprint)return;
+  const focused=panel.contains(document.activeElement)?document.activeElement?.dataset.fmcFocus:null;
+  const results=model.editions(rows,filter), edition=results.find(g=>g.id===selected);
+  panel.replaceChildren();
+  panel.toggleAttribute('data-fmc-detail',!!edition);
+  panel.toggleAttribute('data-fmc-results',results.length>0);
+  if(edition)panel.append(editionDetail(edition));
+  else if(results.length){
+   const grid=element('div',null,'at-editions fmc-grid'+(legacy.classList.contains('at-list')?' at-list':''));
+   grid.append(...results.map(editionCard));panel.append(grid);
   }
-
+  const eligible=['Все','Манга','Серии'].includes(filter.kind)&&['Все тайтлы','Бесплатные','Платные'].includes(filter.access);
+  if(eligible){
+   const note=error?'Не удалось загрузить каталог.':busy?'Загружаем издания…':'';
+   if(note){const status=element('p',note,'fmc-status');status.setAttribute('role','status');panel.append(status);}
+   if(error||cursor||busy){
+    const more=button(error?'Повторить загрузку':busy?'Загрузка…':(edition?'Загрузить ещё главы':'Показать ещё издания'),()=>{pendingFocus='more';void load(!loaded);},'more');
+    more.disabled=busy;panel.append(more);
+   }
+  }
+  panel.hidden=!panel.childElementCount;
+  const focusKey=pendingFocus||focused,pendingNavigation=!!pendingFocus&&pendingFocus!=='more';pendingFocus=null;
+  if(focusKey){
+   const next=[...panel.querySelectorAll('[data-fmc-focus]')].find(e=>e.dataset.fmcFocus===focusKey);
+   if(next&&!next.disabled)next.focus({preventScroll:!pendingNavigation});
+   else if(busy&&focusKey==='more')pendingFocus=focusKey;
+   else if(focusKey==='more')panel.querySelector('[data-fmc-focus]')?.focus({preventScroll:true});
+  }
+  painted=fingerprint;
  }
  function queue(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint();});}
  async function load(reset=false){
@@ -50,17 +111,17 @@
    const result=await api().list(key);
    if(ticket!==epoch||!here())return;
    if(!Array.isArray(result?.items))throw Error('Manga catalog');
-   const known=reset?[]:rows.map(c=>({type:'chapter',chapterId:c.chapterId,feedId:c.feedId,title:c.title,series:c.series,
-    release:c.release,volume:c.volume,number:c.number,minimumTier:c.minimumTier,freePages:c.freePages,pageCount:c.pageCount,publishedAt:new Date(c.date).toISOString()}));
-   rows=model.chapters([...known,...result.items]);loaded=true;
+   raw=reset?result.items:[...raw,...result.items];rows=model.chapters(raw);loaded=true;
    if(reset)visited.clear();
    if(key)visited.add(key);
    cursor=typeof result.nextCursor==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(result.nextCursor)&&!visited.has(result.nextCursor)?result.nextCursor:null;
   }catch{if(ticket===epoch)error=true;}
   finally{if(ticket===epoch){busy=false;changed++;queue();}}
  }
- function enter(){if(!here()){epoch++;busy=false;loaded=false;error=false;rows=[];cursor=null;changed++;return;}
-  if(ready()&&!loaded&&!error)void load(true);queue();}
+ function enter(){
+  if(!here()){epoch++;busy=false;loaded=false;error=false;raw=[];rows=[];cursor=null;selected=null;pendingFocus=null;changed++;return;}
+  if(ready()&&!loaded&&!error)void load(true);queue();
+ }
  function jump(id,trigger){
   if(!ready()||typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return false;
   return api().open(id,{trigger});
@@ -69,6 +130,9 @@
  addEventListener('hashchange',enter);
  addEventListener('foxie:manga-public-ready',enter);
  addEventListener('foxie:studio-public-change',()=>{if(here())void load(true);});
+ app.addEventListener('input',e=>{if(e.target.id==='at-query'){selected=null;queue();}});
+ app.addEventListener('change',e=>{if(e.target.matches('[data-r-select]')){selected=null;queue();}});
+ app.addEventListener('click',e=>{if(e.target.closest('[data-r-act="at-reset"], [data-r-act="at-kind"], [data-r-act="layout"]')){selected=null;queue();}});
  new MutationObserver(queue).observe(app,{childList:true});
  enter();
 })();
