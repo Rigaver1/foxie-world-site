@@ -3,7 +3,7 @@
  'use strict';
  if(location.origin!=='https://miafan.ru'||window.foxieStudioConfig?.enabled!==true)return;
  const revision='manga22';
- const url=name=>new URL('/'+name+'?v='+revision,location.origin).href;
+ const url=name=>new URL('/'+name+'?v='+(name==='manga-catalog.js'?'manga23':revision),location.origin).href;
  const loaded=new Map();
  function asset(name,style=false){
   if(loaded.has(name))return loaded.get(name);
