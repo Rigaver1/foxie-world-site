@@ -8,10 +8,10 @@ const UUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const type=/^image\/(?:png|jpeg|webp)$/;
 const integer=(n,min,max=2147483647)=>Number.isInteger(n)&&n>=min&&n<=max;
 const doc=document.createElement('dialog');
-doc.className='foxie-publisher foxie-manga-editor';doc.setAttribute('aria-labelledby','foxie-manga-editor-title');
+doc.id='foxie-studio-manga';doc.className='foxie-publisher foxie-manga-editor';doc.setAttribute('aria-labelledby','foxie-manga-editor-title');
 doc.innerHTML=`
  <div class="foxie-publisher-heading"><h2 id="foxie-manga-editor-title">Манга · публикация главы</h2><button class="btn outline" type="button" data-close aria-label="Закрыть редактор манги">×</button></div>
- <div class="foxie-publisher-body"><p role="status" aria-live="polite"></p>
+ <div class="foxie-publisher-body" tabindex="0" role="region" aria-label="Поля главы"><p role="status" aria-live="polite"></p>
  <div class="foxie-manga-options">
   <label>Серия <select data-series></select></label><label>Том <select data-volume></select></label><label>Глава <select data-chapter></select></label>
  </div>
