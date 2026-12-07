@@ -38,3 +38,6 @@ html body #app #fm4-catalog button.fmc-cta:hover{background:#426eb1!important}
 #fm4-catalog .fmc-chapter .fmc-cover span{font-size:10px}
 @media(max-width:520px){#fm4-catalog .fmc-series-intro .at-feature-grid{grid-template-columns:minmax(0,43fr) minmax(0,53fr)}
  #fm4-catalog .fmc-chapter{grid-template-columns:minmax(60px,30%) minmax(0,1fr);align-items:start}}
+
+/* There is no grid/list setting inside an open publication. */
+#fm4-catalog > header [data-r-act="layout"][hidden]{display:none!important}

@@ -72,16 +72,21 @@
   const filter=viewFilters();
   let panel=legacy.parentElement.querySelector('['+marker+']');
   if(!panel){panel=element('div',null,'fmc-catalog');panel.setAttribute(marker,'');legacy.before(panel);painted='';}
-  const fingerprint=JSON.stringify([changed,selected,filter,legacy.classList.contains('at-list')]);
+  const listMode=legacy.classList.contains('at-list');
+  // The list/grid preference applies to edition cards, not the opened volume.
+  // Ignore the preference in an open edition; the native renderer may create a new panel.
+  const fingerprint=JSON.stringify([changed,selected,filter,selected===null&&listMode]);
   if(painted===fingerprint)return;
   const focused=panel.contains(document.activeElement)?document.activeElement?.dataset.fmcFocus:null;
   const results=model.editions(rows,filter), edition=results.find(g=>g.id===selected);
   panel.replaceChildren();
   panel.toggleAttribute('data-fmc-detail',!!edition);
+  const layoutControl=legacy.parentElement.querySelector('header [data-r-act="layout"]');
+  if(layoutControl)layoutControl.hidden=!!edition;
   panel.toggleAttribute('data-fmc-results',results.length>0);
   if(edition)panel.append(editionDetail(edition));
   else if(results.length){
-   const grid=element('div',null,'at-editions fmc-grid'+(legacy.classList.contains('at-list')?' at-list':''));
+   const grid=element('div',null,'at-editions fmc-grid'+(listMode?' at-list':''));
    grid.append(...results.map(editionCard));panel.append(grid);
   }
   const eligible=['Все','Манга','Серии'].includes(filter.kind)&&['Все тайтлы','Бесплатные','Платные'].includes(filter.access);
@@ -132,7 +137,10 @@
  addEventListener('foxie:studio-public-change',()=>{if(here())void load(true);});
  app.addEventListener('input',e=>{if(e.target.id==='at-query'){selected=null;queue();}});
  app.addEventListener('change',e=>{if(e.target.matches('[data-r-select]')){selected=null;queue();}});
- app.addEventListener('click',e=>{if(e.target.closest('[data-r-act="at-reset"], [data-r-act="at-kind"], [data-r-act="layout"]')){selected=null;queue();}});
+ app.addEventListener('click',e=>{
+  if(e.target.closest('[data-r-act="at-reset"], [data-r-act="at-kind"]')){selected=null;queue();}
+  else if(e.target.closest('[data-r-act="layout"]'))queue();
+ });
  new MutationObserver(queue).observe(app,{childList:true});
  enter();
 })();
