@@ -102,3 +102,6 @@ dialog#foxie-studio-manga.foxie-manga-editor[open] {
   #foxie-studio-manga [data-library-actions] {justify-content:flex-start}
   #foxie-studio-manga [data-library-actions] button {min-height:40px}
 }
+
+#foxie-studio-manga[data-role-recovery] :is(.foxie-publisher-body,.manga-submit,[data-step-counter]){display:none!important}
+#foxie-studio-manga [data-role-recovery]:not([hidden]){padding:1rem 1.4rem;margin:0;color:inherit}

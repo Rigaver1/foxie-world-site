@@ -11,6 +11,7 @@ const doc=document.createElement('dialog');
 doc.id='foxie-studio-manga';doc.className='foxie-publisher foxie-manga-editor';doc.setAttribute('aria-labelledby','foxie-manga-editor-title');
 doc.innerHTML=`
  <div class="foxie-publisher-heading"><div><h2 id="foxie-manga-editor-title" data-heading>Опубликовать главу</h2><p class="manga-step-counter" data-step-counter>Шаг 1 из 3 · Страницы</p></div><button class="btn outline" type="button" data-close aria-label="Закрыть редактор манги">×</button></div>
+ <p data-role-recovery role="alert" hidden>Проверяю права редактора. Правки остались в этой вкладке; отправка пока приостановлена.</p>
  <div class="foxie-publisher-body" tabindex="0" role="region" aria-label="Поля главы">
 
  <section class="manga-flow-step" data-wizard-panel="0" aria-labelledby="manga-step-0" hidden>
@@ -78,7 +79,7 @@ doc.innerHTML=`
  </div></div>`;
 document.body.append(doc);
 const $=q=>doc.querySelector(q), F=$('[data-fields]'), E=F.elements, series=$('[data-series]'), volume=$('[data-volume]'), status=$('[role=status]'), files=$('[data-files]'), pages=$('[data-pages]'), preview=$('[data-preview-panel]'), previewImg=preview.querySelector('img');
-let life=0,busy=false,catalogRun=0,catalogLoading=false,pending,selected=null,rows=[],opener,previewUrl,previewIndex=0,step=1;
+let paused=false,life=0,busy=false,catalogRun=0,catalogLoading=false,pending,selected=null,rows=[],opener,previewUrl,previewIndex=0,step=1;
 const listSeries=$('[data-library-series]'),listVolume=$('[data-library-volume]'),listChapters=$('[data-library-chapters]');
 let listCursor=null;
 const meter=$('[data-progress]'),pageTier=$('[data-page-tier]');
@@ -384,6 +385,7 @@ $('[data-new-chapter]').onclick=()=>{
  if(series.options.length<=1)void task(t=>loadSeries(t,''));
 };
 function perform(work){
+ if(!active()||!doc.open||busy)return;
  if(!pending)pending={work,memo:new Map()};
  void task(async t=>{const job=pending;say('Связываюсь с сервером…','busy');await job.work(t,job.memo);check(t);pending=null;});
 }
@@ -455,6 +457,7 @@ async function store(t,memo,record,fields,volumeId,number,items){
  return {id:saved.id,revision:ordered.revision};
 }
 function submit(publish){
+ if(!active()||!doc.open)return;
  if(!valid(publish))return;
  const initial=selected, nextCover=publish?cover:null, fields=snapshot(), volumeId=volume.value, number=+E.number.value, items=rows.slice();
  perform(async(t,memo)=>{
@@ -541,10 +544,32 @@ F.onsubmit=e=>e.preventDefault();
 function mayClose(){return !busy&&!pending&&allowDiscard();}
 $('[data-close]').onclick=()=>{if(mayClose())doc.close();};
 doc.addEventListener('cancel',e=>{if(!mayClose())e.preventDefault();});
-doc.addEventListener('close',()=>{life++;pending=null;busy=false;catalogLoading=false;adopt(null);clearLibrary();if(opener?.isConnected)opener.focus();});
+doc.addEventListener('close',()=>{life++;displayPause(false);pending=null;busy=false;catalogLoading=false;adopt(null);clearLibrary();if(opener?.isConnected)opener.focus();});
+function displayPause(value){
+ paused=value;
+ if(value)doc.dataset.roleRecovery='1';else delete doc.dataset.roleRecovery;
+ $('[data-role-recovery]').hidden=!value;
+ for(const el of doc.querySelectorAll('.foxie-publisher-body,.manga-submit')){
+  el.toggleAttribute('inert',value);
+ }
+}
 function mount(){
  const old=[...app.querySelectorAll('[data-studio-module="manga"], [data-studio-module="manga-library"]')],nav=app.querySelector('.foxie-studio-entries');
- if(!active()){for(const b of old)b.remove();if(doc.open){life++;doc.close();}return;}
+ if(!active()){
+  for(const b of old)b.remove();
+  if(!doc.open)return;
+  if(location.hash==='#admin'&&window.foxieMangaFeatures?.studio===true&&api()?.isStudioRecovering?.()===true){
+   if(!paused){displayPause(true);life++;busy=false;catalogLoading=false;stopPreview();
+    $('[data-close]').disabled=false;$('[data-close]').focus();
+   }
+   return;
+  }
+  life++;doc.close();return;
+ }
+ if(paused&&doc.open){displayPause(false);
+  say(pending?'Отправка прервана. Нажми «Повторить отправку», чтобы проверить её без дублей.':'Права подтверждены. Можно продолжать.',pending?'error':'idle');
+  controls();
+ }
  if(!nav)return;
  for(const [key,label,subtitle,start] of [
   ['manga','Опубликовать главу','Манга и Главная FOXIE',1],['manga-library','Главы манги','Список и редактирование на сервере',0]
@@ -563,6 +588,6 @@ function mount(){
  }
 }
 new MutationObserver(mount).observe(app,{childList:true,subtree:true});
-for(const event of ['hashchange','foxie:studio-ready','foxie:manga-features','foxie:feed-account-change'])window.addEventListener(event,mount);
+for(const event of ['hashchange','foxie:studio-ready','foxie:studio-session-change','foxie:manga-features','foxie:feed-account-change'])window.addEventListener(event,mount);
 mount();
 })();

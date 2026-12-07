@@ -268,7 +268,8 @@ async function mangaRequest(op,input={},signal){
  return JSON.parse(await (await bounded(65536)).text());
 }
 
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,mangaRequest,openLogin:openFrom}),writable:false,configurable:false});
+const isStudioRecovering=()=>!admin()&&!!resumeToken&&(restoring||rolePending||recoveryPending);
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,mangaRequest,openLogin:openFrom}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function paint(msg=''){
@@ -354,9 +355,9 @@ function renew(initial=false){
    if(INVALID_REFRESH.has(e.authCode)){clear();paint('Сеанс закончился. Войдите снова.');return;}
    if(rolePending&&e.status===401)rolePending=false;
    restoring=!isSignedIn();
+   scheduleRecovery();
    suspendStudio();
    paint(restoring?'Связь прервалась. Восстановлю вход, когда сеть появится.':'Вход сохранён. Не удалось перепроверить права Studio, пробую снова.');
-   scheduleRecovery();
   }
  })().finally(()=>{renewal=null;});
  return renewal;
@@ -602,7 +603,12 @@ function syncEntries(){
  if(kind==='admin')tools.append(accountButton('studio','FOXIE Studio'));
  tools.append(accountButton('logout','Выйти'));if(body)body.after(tools);else root.prepend(tools);
 }
-function sync(){syncEntries();syncStudio();syncFeedAccount();}
+let studioPhase='neither';
+function sync(){
+ syncEntries();syncStudio();syncFeedAccount();
+ const next=admin()?'ready':isStudioRecovering()?'recovering':'neither';
+ if(next!==studioPhase){studioPhase=next;window.dispatchEvent(new Event('foxie:studio-session-change'));}
+}
 window.addEventListener('hashchange',()=>{if(!admin()&&!resumeToken)goHomeIfAdmin();sync();});
 const watcher=new MutationObserver(sync);
 watcher.observe(document.getElementById('app'),{childList:true,subtree:true});
@@ -617,6 +623,6 @@ if(resumeToken)renew(true);else if(!admin())goHomeIfAdmin();
 /* Optional Manga loader; keep the existing HTML and legacy script order unchanged. */
 (()=>{
  if(location.origin!=='https://miafan.ru'||window.foxieStudioConfig?.enabled!==true)return;
- const load=()=>{const script=document.createElement('script');script.src='/manga-bootstrap.js?v=manga22';document.head.append(script);};
+ const load=()=>{const script=document.createElement('script');script.src='/manga-bootstrap.js?v=manga28';document.head.append(script);};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();
 })();
