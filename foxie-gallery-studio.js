@@ -1,35 +1,21 @@
 /* Ephemeral, public-preview-only Gallery records. Never mutates the local repository. */
 (() => {
   'use strict';
-  // Art fits in a dedicated stage; mobile chrome must not cover the image.
-  // Leave video, grids and desktop viewer geometry untouched.
+  // Keep the existing glass overlay. Only fit the image and color its letterbox.
   const nativeFit=document.createElement('style');
-  nativeFit.id='foxie-native-fit';
+  nativeFit.id='foxie-native-overlay-fit';
   nativeFit.textContent=`
 @media (max-width:940px) {
-  html[data-fox-mobile2] dialog.fm3-view-dialog .fm3-viewer:has(> .fm3-stage > img) {
-    display:grid!important;
-    grid-template-rows:auto minmax(0,1fr) auto!important;
-    gap:6px!important;
-    padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important;
-    box-sizing:border-box;
-  }
-  html[data-fox-mobile2] dialog.fm3-view-dialog .fm3-viewer:has(> .fm3-stage > img) > :is(.fm3-view-head,.fm3-view-info) {
-    position:relative!important; inset:auto!important; margin:0!important; width:auto!important; min-width:0;
-  }
-  html[data-fox-mobile2] dialog.fm3-view-dialog .fm3-viewer:has(> .fm3-stage > img) > .fm3-view-info {
-    max-height:34vh!important; max-height:min(34dvh,220px)!important;
-  }
   html[data-fox-mobile2] dialog.fm3-view-dialog .fm3-viewer > .fm3-stage:has(> img) {
-    position:relative!important; inset:auto!important; width:auto!important; height:auto!important; min-height:0!important;
+    background:#000!important;
   }
   html[data-fox-mobile2] dialog.fm3-view-dialog .fm3-viewer > .fm3-stage > img {
-    object-fit:contain!important; object-position:center;
+    object-fit:contain!important;
+    object-position:center;
   }
 }
   `;
   document.head.append(nativeFit);
-
   const uuid=/^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
   const prefix='studio-';
   const heroNames=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна'});
