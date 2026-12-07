@@ -349,6 +349,12 @@ document.addEventListener('load',event=>{
  if(image?.matches?.('#lf2 .lf-studio-art .lf-locked-preview')&&image.naturalWidth>0)image.dataset.ready='true';
 },true);
 function dto(row){
+ if(row?.type==='chapter'){
+  if(!window.foxieMangaCatalog?.active())return null;
+  const item=window.foxieMangaPublication?.chapter(row);
+  return item?Object.freeze({...item,id:item.feedId,publishedAt:item.date,desc:item.series,type:'Новая глава',
+   author:'FOXIE Studio',authorRole:'team',serverFeed:true,serverKind:'chapter'}):null;
+ }
  if(row?.type==='news'){
   const publishedAt=Date.parse(row.publishedAt);
   if(!UUID.test(row.newsId||'')||!UUID.test(row.feedId||'')||typeof row.title!=='string'||!row.title.trim()||
@@ -377,8 +383,16 @@ async function load(reset=false){
   if(ver!==revision||!here())return;
   if(!Array.isArray(result?.items))throw Error('Feed DTO');
   const next=reset?new Map():new Map(entries), seenArt=new Set([...next.values()].map(item=>item.artId).filter(Boolean));
+  const chapters=new Map([...next.values()].filter(item=>item.chapterId).map(item=>[item.chapterId,item]));
   for(const raw of result.items){
-   const item=dto(raw);if(!item||next.has(item.id)||item.artId&&seenArt.has(item.artId))continue;
+   const item=dto(raw);
+   if(item?.chapterId){
+    const previous=chapters.get(item.chapterId);
+    if(previous&&previous.release>=item.release || next.has(item.id)&&next.get(item.id)!==previous)continue;
+    if(previous)next.delete(previous.id);
+    chapters.set(item.chapterId,item);next.set(item.id,item);continue;
+   }
+   if(!item||next.has(item.id)||item.artId&&seenArt.has(item.artId))continue;
    if(item.artId)seenArt.add(item.artId);next.set(item.id,item);
   }
   if(reset)visited=new Set();
@@ -426,6 +440,15 @@ function lockedFeedMedia(post){
 function renderCard(post){
  const p=entries.get(post.id);
  if(!p||p!==post)return '';
+ if(p.serverKind==='chapter'){
+  if(!window.foxieMangaCatalog?.active())return '';
+  const day=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'long',day:'numeric'}).format(p.publishedAt);
+  return `<article class="lf-post lf-type-manga lf-server-chapter" data-lf-post="${p.id}" data-studio-feed-id="${p.id}" data-manga-chapter="${p.chapterId}">
+    <header class="lf-author"><div><b>FOXIE Studio</b><small>${text(day)} · Новая глава</small></div></header>
+    <div class="lf-copy"><p>${text(p.series)} · Том ${p.volume} · Глава ${p.number}</p><h3>${text(p.title)}</h3>
+    <p>${p.tier?'FOXIE CLUB · '+text(p.tier):'Бесплатно'}</p><button class="lf-primary" type="button" data-foxie-open-feed-chapter>${text(p.action)}</button></div>
+  </article>`;
+ }
  if(p.serverKind==='news'){
   const day=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'long',day:'numeric'}).format(p.publishedAt);
   const image=p.coverArtId?api().previewURL(p.coverArtId):'';
@@ -468,6 +491,12 @@ function launchFeedClubArt(post,link,mark){
 }
 document.addEventListener('click',event=>{
  if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ const chapter=event.target.closest('#lf2 [data-foxie-open-feed-chapter]');
+ if(chapter){
+  const card=chapter.closest('[data-manga-chapter]'),entry=entries.get(card?.dataset.studioFeedId);
+  if(entry?.chapterId===card?.dataset.mangaChapter)window.foxieMangaCatalog?.open(entry.chapterId,chapter);
+  return;
+ }
  const link=event.target.closest('#lf2 [data-studio-art-id] a');
  if(!link)return;
  const id=link.closest('[data-studio-art-id]').dataset.studioArtId;
@@ -488,6 +517,7 @@ document.addEventListener('click',event=>{
 api()?.register?.('feed');
 window.addEventListener('hashchange',enter);
 for(const event of ['foxie:studio-ready','foxie:studio-public-ready'])window.addEventListener(event,enter);
+for(const event of ['foxie:manga-public-ready','foxie:manga-features'])window.addEventListener(event,()=>{if(inFeed)void load(true);});
 window.addEventListener('foxie:studio-public-change',()=>{if(inFeed)void load(true);});
 enter();
 })();
