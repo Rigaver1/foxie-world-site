@@ -27,6 +27,32 @@ const admin=()=>!!current&&current.admin&&Date.now()<current.expires;
 const STUDIO_ORIGIN='https://msrbkztfdemgntujpygh.supabase.co';
 const STUDIO_EDGE=STUDIO_ORIGIN+'/functions/v1/foxie-studio-art/';
 const STUDIO_UUID='[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}';
+/*
+Insert this named function inside foxie-account-news.js, after STUDIO_UUID.
+In studioPath(), just after the existing path.startsWith('/api/v1/') guard:
+  const manga=studioMangaPath(endpoint,method);
+  if(manga)return manga;
+Do not relax the destination, allowed headers, or session checks.
+*/
+function studioMangaPath(endpoint,method){
+ const id=STUDIO_UUID;
+ const revision='[1-9][0-9]{0,9}';
+ const root='^studio/manga/';
+ const match=s=>new RegExp(root+s+'$').test(endpoint);
+ if(method==='GET'&&(
+  match('series(?:\\?after='+id+')?')||
+  match('series/'+id+'/volumes(?:\\?after='+id+')?')||
+  match('volumes/'+id+'/chapters(?:\\?after=[1-9][0-9]{0,3})?')||
+  match('chapters/'+id)||
+  match('chapters/'+id+'/pages/'+id+'/preview\\?revision='+revision)
+ ))return endpoint;
+ if(method==='POST'&&(
+  match('(?:series|volumes|chapters)')||
+  match('chapters/'+id+'(?:/order|/release|/pages/'+id+'/upload)?')
+ ))return endpoint;
+ return '';
+}
+
 function studioDestination(){
  if(location.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(location.hostname))return '/api/v1/';
  if(location.origin==='https://miafan.ru'&&window.foxieStudioConfig?.enabled===true&&
@@ -45,6 +71,10 @@ function studioPath(path,method){
  if(path.length>256)return '';
  const endpoint=path.slice('/api/v1/'.length);
  if(!path.startsWith('/api/v1/'))return '';
+ if(window.foxieMangaFeatures?.studio===true){
+  const manga=studioMangaPath(endpoint,method);
+  if(manga)return manga;
+ }
  if(method==='POST'&&new RegExp('^studio/artworks/'+STUDIO_UUID+'/(?:viewer|teaser)$').test(endpoint))return endpoint;
  if(endpoint==='studio/shop/products'&&['GET','POST'].includes(method))return endpoint;
  if(/^(?:GET|POST)$/.test(method)&&/^studio\/news-drafts(?:\?cursor=[A-Za-z0-9_-]{1,160})?$/.test(endpoint)
@@ -174,7 +204,66 @@ function syncFeedAccount(){
  lastFeedSigned=signed;
  window.dispatchEvent(new Event('foxie:feed-account-change'));
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,openLogin:openFrom}),writable:false,configurable:false});
+/* Included inside the existing, private Account closure. Not a generic authenticated fetch. */
+async function mangaRequest(op,input={},signal){
+ const base=studioDestination();
+ if(location.origin!=='https://miafan.ru'||base!==STUDIO_EDGE)throw Error('Manga is not configured');
+ const {chapterId,release,position,cursor}=input;
+ const media=op==='page',isId=x=>typeof x==='string'&&new RegExp('^'+STUDIO_UUID+'$').test(x);
+ const n=(x,max)=>Number.isSafeInteger(x)&&x>=1&&x<=max;
+ let path;
+ if(op==='list'&&(cursor==null||typeof cursor==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(cursor)))
+  path='manga/catalog'+(cursor?'?'+new URLSearchParams({cursor}):'');
+ else if(op==='detail'&&isId(chapterId))path='manga/chapters/'+chapterId;
+ else if(media&&isId(chapterId)&&n(release,2147483647)&&n(position,200))
+  path='manga/chapters/'+chapterId+'/pages/'+position+'?'+new URLSearchParams({release});
+ else throw Error('Unsupported Manga request');
+ if(media&&restoring)throw Object.assign(Error('Вход ещё восстанавливается.'),{code:'SESSION_RESTORING'});
+ const active=media&&isSignedIn()?current:null,ticket=epoch;
+ const stillActive=()=>!media||ticket===epoch&&(active?active===current&&isSignedIn():!isSignedIn()&&!restoring);
+ const sessionChanged=()=>Object.assign(Error('Сменился аккаунт.'),{code:'SESSION_CHANGED'});
+ const headers={Accept:media?'image/png, image/jpeg, image/webp':'application/json'};
+ if(active)headers.Authorization='Bearer '+active.token;
+ const timer=AbortSignal.timeout(media?20000:8000),abortSignal=signal?AbortSignal.any([signal,timer]):timer;
+ const response=await fetch(base+path,{headers,credentials:'omit',cache:'no-store',redirect:'error',signal:abortSignal});
+ if(!stillActive()){await response.body?.cancel().catch(()=>{});throw sessionChanged();}
+ const type=response.headers.get('Content-Type')?.split(';')[0];
+ const bounded=async max=>{
+  const length=response.headers.get('content-length');
+  if(length!==null&&(!/^\d+$/.test(length)||Number(length)>max)){await response.body?.cancel().catch(()=>{});throw Error('Manga response too large');}
+  const reader=response.body?.getReader();
+  if(!reader)throw Error('Empty Manga response');
+  const chunks=[];let total=0;
+  try{
+   for(;;){const {done,value}=await reader.read();if(done)break;
+    total+=value.byteLength;
+    if(total>max||!stillActive()||abortSignal.aborted){await reader.cancel().catch(()=>{});if(!stillActive())throw sessionChanged();throw Error('Manga response interrupted');}
+    chunks.push(value);
+   }
+  }finally{reader.releaseLock();}
+  if(!stillActive())throw sessionChanged();
+  if(abortSignal.aborted||total===0)throw Error('Manga response interrupted');
+  return new Blob(chunks,{type});
+ };
+ if(!response.ok){
+  let code;
+  if(type==='application/json'){
+   try{code=JSON.parse(await (await bounded(4096)).text()).code;}
+   catch(e){if(e?.code==='SESSION_CHANGED')throw e;}
+  }else await response.body?.cancel().catch(()=>{});
+  if(!stillActive())throw sessionChanged();
+  throw Object.assign(Error('Не удалось открыть мангу.'),{status:response.status,
+   code:['MANGA_PAGE_LOCKED','MANGA_RELEASE_CHANGED','PAGE_NOT_FOUND','SESSION_REQUIRED','STORAGE_UNAVAILABLE'].includes(code)?code:'MANGA_REQUEST_FAILED'});
+ }
+ if(media){
+  if(!['image/png','image/jpeg','image/webp'].includes(type)){await response.body?.cancel().catch(()=>{});throw Error('Unexpected Manga image');}
+  return await bounded(8388608);
+ }
+ if(type!=='application/json'){await response.body?.cancel().catch(()=>{});throw Error('Unexpected Manga response');}
+ return JSON.parse(await (await bounded(65536)).text());
+}
+
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,mangaRequest,openLogin:openFrom}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('close'):current?get('profile'):login.elements.email).focus();}
 function paint(msg=''){
@@ -496,4 +585,11 @@ new MutationObserver(observeMobile).observe(document.body,{childList:true});
 observeMobile();
 if(publicStudio&&location.hash==='#admin'&&typeof render==='function')render(false);
 if(resumeToken)renew(true);else if(!admin())goHomeIfAdmin();
+})();
+
+/* Optional Manga loader; keep the existing HTML and legacy script order unchanged. */
+(()=>{
+ if(location.origin!=='https://miafan.ru'||window.foxieStudioConfig?.enabled!==true)return;
+ const load=()=>{const script=document.createElement('script');script.src='/manga-bootstrap.js?v=manga13';document.head.append(script);};
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();
 })();
