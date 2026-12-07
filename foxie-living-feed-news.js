@@ -9,6 +9,253 @@ const here=()=>location.hash==='#feed';
 const api=()=>window.foxieStudioPublic;
 const refresh=()=>window.foxieLivingFeed?.serverRefresh();
 const text=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const engagement=new Map(), engageBusy=new Set(), engageVersion=new Map(), summaryAsked=new Set(), commentRetries=new Map();
+let engageDialog=null,engagePost='',engageTrigger=null,engagePage=null,engageSeen=new Set(),engageReadBusy=false,engagePostBusy=false,engageRead=0,engageAccount=0;
+const account=()=>window.foxieAccount;
+const engageRequest=(op,args)=>account().feedEngagementRequest(op,args);
+const currentVersion=id=>engageVersion.get(id)||0;
+const makeElement=(tag,className,value)=>{const n=document.createElement(tag);if(className)n.className=className;if(value!=null)n.textContent=value;return n;};
+const makeButton=(label,action)=>{const n=makeElement('button','',label);n.type='button';n.dataset.feedEngage=action;return n;};
+function actionMarkup(id){
+ if(!account()?.feedEngagementRequest)return '';
+ return `<div class="lf-actions lf-engage-actions" data-feed-engage-post="${text(id)}">
+  <button type="button" class="lf-engage-like" data-feed-engage="like" aria-label="Нравится" aria-pressed="false"><span aria-hidden="true">♡</span> <span class="lf-engage-count">—</span></button>
+  <button type="button" class="lf-engage-comments" data-feed-engage="comments">Комментарии <span class="lf-engage-count">—</span></button>
+  <small class="lf-engage-post-status" role="status" hidden></small></div>`;
+}
+function validSummary(s,id){
+ return s?.postId===id&&Number.isSafeInteger(s.likes)&&s.likes>=0&&Number.isSafeInteger(s.comments)&&s.comments>=0&&typeof s.liked==='boolean';
+}
+function rememberSummary(s,id){
+ if(!validSummary(s,id))return false;
+ engagement.set(id,{likes:s.likes,comments:s.comments,liked:s.liked});
+ return true;
+}
+function setText(node,value){if(node&&node.textContent!==String(value))node.textContent=value;}
+function paintOneActions(root){
+ const id=root.dataset.feedEngagePost,s=engagement.get(id),like=root.querySelector('.lf-engage-like'),view=root.querySelector('.lf-engage-comments');
+ if(!like||!view)return;
+ const liked=s?.liked||false;
+ like.disabled=engageBusy.has(id);
+ like.setAttribute('aria-pressed',String(liked));
+ like.setAttribute('aria-label',(liked?'Убрать отметку «Нравится»':'Нравится')+(s?' · '+s.likes:''));
+ setText(like.querySelector('[aria-hidden]'),liked?'♥':'♡');
+ setText(like.querySelector('.lf-engage-count'),s?s.likes:'—');
+ setText(view.querySelector('.lf-engage-count'),s?s.comments:'—');
+}
+function actionsInFeed(){return document.querySelectorAll('#lf2 [data-feed-engage-post]');}
+function paintEngagement(){for(const root of actionsInFeed())paintOneActions(root);}
+function postStatus(id,msg){
+ for(const root of actionsInFeed()){
+  if(root.dataset.feedEngagePost!==id)continue;
+  const n=root.querySelector('.lf-engage-post-status');setText(n,msg);n.hidden=!msg;
+ }
+}
+let paintScheduled=false;
+function scheduleEngagement(){
+ if(paintScheduled)return;
+ paintScheduled=true;
+ requestAnimationFrame(()=>{paintScheduled=false;if(!here()||!account()?.feedEngagementRequest)return;void syncEngagement();});
+}
+async function syncEngagement(){
+ paintEngagement();
+ const seen=new Set([...actionsInFeed()].map(n=>n.dataset.feedEngagePost).filter(id=>UUID.test(id)&&entries.has(id)));
+ const pending=[...seen].filter(id=>!summaryAsked.has(id));
+ for(const id of pending)summaryAsked.add(id);
+ const ticket=engageAccount;
+ for(let i=0;i<pending.length;i+=30){
+  const ids=pending.slice(i,i+30), versions=new Map(ids.map(id=>[id,currentVersion(id)]));
+  try{
+   const data=await engageRequest('summary',{ids});
+   if(ticket!==engageAccount||!here())return;
+   if(!Array.isArray(data?.items))throw Error('Missing Feed summary');
+   for(const s of data.items)if(versions.has(s?.postId)&&versions.get(s.postId)===currentVersion(s.postId))rememberSummary(s,s.postId);
+   paintEngagement();
+  }catch{if(ticket!==engageAccount||!here())return;/* Manual action retries, not a MutationObserver loop. */}
+ }
+}
+function loginFor(button){
+ account()?.openLogin?.(button);
+}
+function getDialog(){
+ if(engageDialog)return engageDialog;
+ const dlg=makeElement('dialog','lf-engage-dialog');
+ dlg.setAttribute('aria-labelledby','lf-engage-dialog-title');
+ dlg.innerHTML=`<header><div><h2 id="lf-engage-dialog-title">Комментарии</h2><p data-fe="title"></p></div><button type="button" data-feed-engage="close" aria-label="Закрыть комментарии">×</button></header>
+  <ul data-fe="list" aria-label="Комментарии"></ul><p data-fe="empty" hidden>Комментариев пока нет.</p>
+  <button type="button" data-feed-engage="more" hidden>Показать ещё</button>
+  <p data-fe="status" role="status"></p><button type="button" data-feed-engage="write">Написать</button>
+  <form data-fe="form" hidden><label>Комментарий<textarea name="comment" rows="3" maxlength="1000" required></textarea></label>
+   <div><button type="submit">Отправить</button><button type="button" data-feed-engage="cancel">Отмена</button></div></form>`;
+ dlg.addEventListener('close',()=>{
+  ++engageRead;engageReadBusy=false;engagePostBusy=false;engagePost='';
+  if(engageTrigger?.isConnected)engageTrigger.focus({preventScroll:true});
+  engageTrigger=null;
+ });
+ dlg.querySelector('form').addEventListener('submit',sendComment);
+ document.body.append(dlg);engageDialog=dlg;return dlg;
+}
+const part=name=>engageDialog?.querySelector('[data-fe="'+name+'"]');
+const dialogAction=name=>engageDialog?.querySelector('[data-feed-engage="'+name+'"]');
+function dialogStatus(value){setText(part('status'),value);}
+function commentItem(row){
+ if(!UUID.test(row?.id||'')||typeof row?.body!=='string'||typeof row?.author!=='string'||typeof row?.createdAt!=='string')return null;
+ const date=new Date(row.createdAt);
+ if(!Number.isFinite(date.getTime()))return null;
+ const li=makeElement('li','lf-engage-comment');
+ const header=makeElement('div','lf-engage-comment-meta');
+ const author=makeElement('strong','',row.author.slice(0,120));
+ const time=makeElement('time','',new Intl.DateTimeFormat('ru-RU',{dateStyle:'medium',timeStyle:'short'}).format(date));
+ time.dateTime=date.toISOString();header.append(author,time);
+ li.append(header,makeElement('p','',row.body.slice(0,3000)));return li;
+}
+async function loadComments(first=false){
+ if(!engageDialog?.open||engageReadBusy||!engagePost||(!first&&!engagePage))return;
+ const postId=engagePost,ticket=engageRead,after=first?null:engagePage;
+ engageReadBusy=true;dialogAction('more').disabled=true;dialogStatus('Загружаю комментарии…');
+ try{
+  const data=await engageRequest('comments',{postId,after});
+  if(ticket!==engageRead||!engageDialog.open)return;
+  if(!Array.isArray(data?.items))throw Error('Missing comments');
+  if(first){part('list').replaceChildren();engageSeen=new Set();}
+  for(const row of data.items.slice(0,60)){
+   if(engageSeen.has(row?.id))continue;
+   const node=commentItem(row);if(!node)continue;
+   engageSeen.add(row.id);part('list').append(node);
+  }
+  engagePage=UUID.test(data.nextCursor||'')&&data.nextCursor!==after?data.nextCursor:null;
+  part('empty').hidden=!!engageSeen.size;dialogStatus('');
+  dialogAction('more').hidden=!engagePage;dialogAction('more').textContent='Показать ещё';
+ }catch{
+  if(ticket!==engageRead||!engageDialog.open)return;
+  dialogStatus('Не удалось загрузить комментарии.');
+  dialogAction('more').hidden=false;dialogAction('more').textContent='Повторить';
+ }finally{if(ticket===engageRead&&engageDialog.open){engageReadBusy=false;dialogAction('more').disabled=false;}}
+}
+function openComments(id,button){
+ const post=entries.get(id);if(!post)return;
+ const d=getDialog();
+ if(d.open)return;
+ engageRead++;engageReadBusy=false;engagePostBusy=false;engagePost=id;engageTrigger=button;engagePage=null;engageSeen=new Set();
+ part('title').textContent=post.title;part('list').replaceChildren();part('form').reset();part('form').hidden=true;part('empty').hidden=true;
+ part('form').querySelector('[type=submit]').disabled=false;
+ dialogAction('more').hidden=true;dialogAction('write').hidden=false;
+ d.showModal();dialogAction('close').focus({preventScroll:true});void loadComments(true);
+}
+function startWriting(){
+ const button=dialogAction('write');
+ if(!account()?.isSignedIn?.()){
+  const original=engageTrigger;engageTrigger=null;engageDialog.close();loginFor(original);return;
+ }
+ dialogAction('write').hidden=true;part('form').hidden=false;part('form').elements.comment.focus({preventScroll:true});
+}
+function finishWriting(restoreFocus=true){
+ part('form').hidden=true;dialogAction('write').hidden=false;
+ if(restoreFocus)dialogAction('write').focus({preventScroll:true});
+}
+async function sendComment(event){
+ event.preventDefault();
+ if(engagePostBusy||!engagePost||!engageDialog?.open)return;
+ if(!account()?.isSignedIn?.()){dialogStatus('Вход закончился. Войдите снова.');return;}
+ const form=event.currentTarget,body=form.elements.comment.value.trim(),id=engagePost;
+ if(!body||[...body].length>1000){dialogStatus('Введите комментарий до 1000 символов.');return;}
+ const old=commentRetries.get(id),requestId=old?.body===body?old.requestId:crypto.randomUUID();
+ commentRetries.set(id,{requestId,body});
+ const ticket=engageRead,session=engageAccount,version=currentVersion(id)+1;
+ const submit=form.querySelector('[type=submit]');
+ engageVersion.set(id,version);engagePostBusy=true;submit.disabled=true;
+ dialogStatus('Отправляю…');
+ try{
+  const result=await engageRequest('addComment',{postId:id,body,requestId});
+  if(session!==engageAccount)return;
+  const node=commentItem(result?.item);
+  if(!node||!validSummary(result?.summary,id))throw Error('Unconfirmed comment');
+  if(commentRetries.get(id)?.requestId===requestId)commentRetries.delete(id);
+  if(currentVersion(id)===version)rememberSummary(result.summary,id);paintEngagement();
+  if(ticket!==engageRead||!engageDialog.open)return;
+  // Cancel an older read before inserting the confirmed comment.
+  ++engageRead;engageReadBusy=false;dialogAction('more').disabled=false;
+  if(!engageSeen.has(result.item.id)){engageSeen.add(result.item.id);part('list').prepend(node);}
+  part('empty').hidden=true;
+  form.reset();dialogStatus('Комментарий опубликован.');finishWriting();
+ }catch(e){
+  if(ticket===engageRead&&engageDialog.open)dialogStatus(e?.code==='SESSION_REQUIRED'?'Вход закончился. Войдите снова.':'Не удалось подтвердить отправку. Текст сохранён. Можно повторить.');
+ }finally{if(engagePost===id&&engageDialog.open){engagePostBusy=false;submit.disabled=false;}}
+}
+async function doLike(id,button){
+ if(engageBusy.has(id))return;
+ if(!account()?.isSignedIn?.()){loginFor(button);return;}
+ const epoch=engageAccount,version=currentVersion(id)+1;
+ engageBusy.add(id);engageVersion.set(id,version);paintEngagement();postStatus(id,'');
+ try{
+  let before=engagement.get(id);
+  if(!before){
+   const initial=(await engageRequest('summary',{ids:[id]}))?.items?.find(s=>s?.postId===id);
+   if(epoch!==engageAccount)return;
+   if(!rememberSummary(initial,id))throw Error('Missing Feed summary');
+   before=engagement.get(id);
+  }
+  const next=await engageRequest('like',{postId:id,liked:!before.liked});
+  if(epoch!==engageAccount)return;
+  if(!validSummary(next,id))throw Error('Unconfirmed Feed like');
+  if(currentVersion(id)===version)rememberSummary(next,id);
+  else{engagement.delete(id);summaryAsked.delete(id);scheduleEngagement();}
+ }catch(e){
+  if(epoch===engageAccount){
+   postStatus(id,e?.code==='SESSION_REQUIRED'?'Войдите снова, чтобы поставить лайк.':'Не удалось проверить лайк. Обновляю данные.');
+   // Reconcile an unknown write result before allowing the next toggle.
+   engagement.delete(id);summaryAsked.delete(id);scheduleEngagement();
+  }
+ }finally{if(epoch===engageAccount){engageBusy.delete(id);paintEngagement();}}
+}
+document.addEventListener('click',e=>{
+ const button=e.target.closest?.('[data-feed-engage]');
+ if(!button||button.disabled)return;
+ const act=button.dataset.feedEngage;
+ const id=button.closest('#lf2 [data-feed-engage-post]')?.dataset.feedEngagePost;
+ if(id&&here()&&entries.has(id)){
+  if(act==='like')void doLike(id,button);
+  else if(act==='comments')openComments(id,button);
+ }else if(engageDialog?.open&&engageDialog.contains(button)){
+  if(act==='close')engageDialog.close();
+  else if(act==='write')startWriting();
+  else if(act==='more')void loadComments(!engagePage);
+  else if(act==='cancel'&&!engagePostBusy){part('form').reset();finishWriting();}
+ }
+});
+function resetEngagement(){
+ engageAccount++;engagement.clear();engageBusy.clear();engageVersion.clear();summaryAsked.clear();commentRetries.clear();
+ if(engageDialog?.open)engageDialog.close();
+ scheduleEngagement();
+}
+window.addEventListener('foxie:feed-account-change',resetEngagement);
+window.addEventListener('online',()=>{summaryAsked.clear();scheduleEngagement();});
+const engagementApp=document.getElementById('app');
+if(engagementApp)new MutationObserver(scheduleEngagement).observe(engagementApp,{childList:true,subtree:true});
+
+const engagementStyle=document.createElement('style');engagementStyle.id='foxie-feed-engagement-style';
+engagementStyle.textContent=`/* Server-backed Feed engagement: inactive local fixture actions are deliberately absent. */
+#lf2 .lf-post:not([data-studio-feed-id]) :is([data-lf="like"],[data-lf="comments"],[data-lf="comment"],[data-lf="comment-open"],.lf-comment-entry,.lf-comment-preview){display:none!important}
+#lf2 .lf-engage-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+#lf2 .lf-engage-actions button{min-height:44px}
+#lf2 .lf-engage-actions [aria-pressed=true]{color:#ffb5d7;background:#422638}
+#lf2 .lf-engage-post-status{flex:1 0 100%;color:#e8cadd}
+.lf-engage-dialog{box-sizing:border-box;width:min(560px,calc(100vw - 20px));max-width:100%;max-height:min(86dvh,740px);overflow:auto;border:1px solid #6f516c;border-radius:22px;padding:clamp(12px,4vw,24px);color:#fff3fa;background:#231b29;box-shadow:0 12px 64px #09060dce}
+.lf-engage-dialog::backdrop{background:#08060bc9}
+.lf-engage-dialog [hidden],#lf2 .lf-engage-post-status[hidden]{display:none!important}
+.lf-engage-dialog header,.lf-engage-comment-meta,.lf-engage-dialog form>div{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.lf-engage-dialog h2{margin:0}.lf-engage-dialog p{margin-block:5px 8px;overflow-wrap:anywhere}
+.lf-engage-dialog button{min-height:44px;border:1px solid #775371;border-radius:12px;padding:6px 12px;background:#312539;color:#fff4fb;cursor:pointer}
+.lf-engage-dialog button:disabled{opacity:.55}
+.lf-engage-dialog button:focus-visible,#lf2 .lf-engage-actions button:focus-visible{outline:2px solid #ffb1d5;outline-offset:2px}
+.lf-engage-dialog ul{list-style:none;padding:0;margin:12px 0}
+.lf-engage-comment{padding:9px 10px;margin-bottom:8px;border-radius:12px;background:#34273a}
+.lf-engage-comment p{white-space:pre-wrap}
+.lf-engage-comment time{font-size:.77rem;color:#ddc7db;flex-shrink:0}
+.lf-engage-dialog input,.lf-engage-dialog textarea{display:block;width:100%;box-sizing:border-box;margin:5px 0 8px;padding:10px;border:1px solid #7c647e;border-radius:9px;background:#18131d;color:#fff4fb;font:inherit}
+.lf-engage-dialog [data-fe=status]{min-height:1em;font-size:.88rem;color:#eccce1}
+`;
+document.head.append(engagementStyle);
 function dto(row){
  if(row?.type==='news'){
   const publishedAt=Date.parse(row.publishedAt);
@@ -63,7 +310,7 @@ async function load(reset=false){
  }
 }
 function enter(){
- if(!here()){if(location.hash!=='#studio-art-'+originArt)originArt='';inFeed=false;revision++;pending=null;error='';entries=new Map();cursor=null;visited=new Set();return;}
+ if(!here()){if(inFeed)resetEngagement();if(location.hash!=='#studio-art-'+originArt)originArt='';inFeed=false;revision++;pending=null;error='';entries=new Map();cursor=null;visited=new Set();return;}
  if(!inFeed&&api()?.active()){inFeed=true;void load(true);}
 }
 function renderCard(post){
@@ -75,7 +322,7 @@ function renderCard(post){
   return `<article class="lf-post lf-type-news" data-lf-post="${p.id}" data-studio-feed-id="${p.id}">
    <header class="lf-author"><div><b>${text(p.author)}</b><small>${text(day)} · Новость</small></div></header>
    ${image?`<div class="lf-media"><a class="lf-image" href="#studio-art-${p.coverArtId}" aria-label="Открыть арт обложки"><img src="${text(image)}" alt="" loading="lazy" decoding="async"></a></div>`:''}
-   <div class="lf-copy"><h3>${text(p.title)}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${text(p.desc)}</p></div>
+   <div class="lf-copy"><h3>${text(p.title)}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${text(p.desc)}</p>${actionMarkup(p.id)}</div>
   </article>`;
  }
  const src=p.locked?'':api().previewURL(p.artId);
@@ -87,7 +334,7 @@ function renderCard(post){
    <div class="lf-media"><a class="lf-image" href="${art}" aria-label="Открыть арт: ${text(p.title)}">
      ${p.locked?'<span class="fsap-locked-card">'+(p.clubTier?'🔒 FOXIE CLUB · '+['','Basic','Premium','VIP'][p.clubTier]:'🔒 Платный арт')+'</span>':`<img src="${text(src)}" alt="${text(p.title)}" width="${p.width}" height="${p.height}" loading="lazy" decoding="async">`}
    </a></div>
-   <div class="lf-copy"><h3>${text(p.title)}</h3>${p.desc?`<p>${text(p.desc)}</p>`:''}</div>
+   <div class="lf-copy"><h3>${text(p.title)}</h3>${p.desc?`<p>${text(p.desc)}</p>`: ''}${actionMarkup(p.id)}</div>
  </article>`;
 }
 window.foxieLivingFeedServer=Object.freeze({
