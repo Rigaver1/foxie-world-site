@@ -295,29 +295,95 @@ if(publicStudio&&window.visualViewport){
  viewport.addEventListener('scroll',updateStudioViewport);
  window.addEventListener('hashchange',updateStudioViewport);
 }
+
+const dashboardRows=[["Галерея",[["GAL-01","Предпросмотр файла","На сайте","Проверить без сети и после выбора другого файла на телефоне"],["GAL-02","Одиночный выпуск → Галерея, Лента, Viewer","Проверено на сайте","Повторить на телефоне и проверить обновление без дубля"],["GAL-03","Пакетная загрузка","На сайте","Проверить частичный отказ и повтор только неудачных файлов"],["GAL-04","Автор, героиня и категории","Частично","Сверить выбор, фильтры, отображение и редактирование"],["GAL-05","Уровень доступа к арту","Частично","Проверить Basic/Premium/VIP на аккаунтах и после отзыва"],["GAL-06","Правка, архив, восстановление","Частично","Проверить редакции, две вкладки, архив и ссылки; без удаления купленного"]]],["Публикации и новости",[["PUB-01","Черновик и предпросмотр новости","На сайте","Полный цикл на телефоне и ПК"],["PUB-02","Выпуск новости в Ленту","Проверено на сайте","Тестовая новость появляется один раз"],["PUB-03","Правка, архив, расписание","Частично","Проверить правку/архив на отдельной записи; расписание и повтор задачи разработать"],["PUB-04","Подборки артов и релизы манги в Ленте","Частично","Подборка только по явной команде; одна карточка главы на все редакции"]]],["Медиатека",[["MED-01","Поиск и открытие арта без повторной загрузки","Проверено на ПК","Проверить поиск, навигацию и открытие на телефоне"],["MED-02","Связи файлов, фильтры и состояние обработки","Частично","Связать файл с материалом; показывать статус, ошибку и повтор"],["MED-03","Крупные файлы и восстановление загрузок","Частично","Проверить лимиты, замерить задержку; довести восстановление очереди"]]],["Манга",[["MAN-01","Серия → том → черновик главы","Тестовая сборка","Проверить в Studio на сайте после подключения хранилища"],["MAN-02","Загрузка, порядок, предпросмотр страниц","Ждёт доступа к Яндексу","Проверить одну непубличную главу с телефона и ПК"],["MAN-03","Публикация → Каталог, Лента, читалка","Тестовая сборка","Включить отдельно после приёмки черновика и проверять на разрешённой главе"],["MAN-04","Обложка, бесплатный фрагмент, уровни","Частично","Доработать обложку; проверить фрагмент и закрытые страницы в реальных ролях"],["MAN-05","Прогресс чтения на двух устройствах","Тестовая сборка","Применить отдельное изменение БД и пройти сценарии восстановления"]]],["Каталог магазина",[["SHOP-01","Карточка, цена, предпросмотр, черновик","Тестовая сборка","Включить только внутренний редактор, без публикации и оплаты"],["SHOP-02","Подбор состава наборов из артов и глав","Не готово","Связать товар с материалами; сохранять состав и версии при покупке"],["SHOP-03","Публикация, обновление цены, архив","Частично","Держать публичный каталог выключенным до проверки корзины и состава"]]],["Заказы",[["ORD-01","Серверная корзина, цена и сумма заказа","Не готово","Подтвердить расчёт на сервере, повтор и параллельные вкладки"],["ORD-02","История заказа и доступ в библиотеке","Не готово","Один заказ, одна выдача прав; старые покупки не меняются"],["ORD-03","Отмена, возврат, оплата","Не готово","Проверить в песочнице; не включать реальные списания"]]],["Участники FOXIE CLUB",[["MEM-01","Поиск участника и выдача уровня","На сайте","Проверить выдачу и продление на отдельной тестовой учётке"],["MEM-02","Смена, отзыв уровня, истечение","Частично","Проверить правила на сайте после повторного входа и на другом устройстве"]]],["Клубный контент",[["CLUB-01","Клубный доступ к артам и замки","Частично","Гостевой замок проверен; проверить матрицу Basic/Premium/VIP и отозванный уровень"],["CLUB-02","Редактор тарифов, календаря и материалов клуба","Не готово","Проработать выпуск материалов и отображение по уровню; не смешивать подписку с покупкой"]]],["Героини",[["HER-01","Привязка контента к героине","Частично","Проверить, что фильтры, Лента и профиль героини используют один ID"],["HER-02","Имя, описание, обложка, галерея героини","Не готово","Серверный редактор с предпросмотром; не дублировать выбор героинь в профиле"]]],["Главная и оформление",[["LOOK-01","Реестр слотов изображений для всех страниц","Тестовая сборка","Развести общие и отдельные слоты и проверить текущие версии экранов"],["LOOK-02","Замена баннера, мобильный/ПК предпросмотр","Частично","Подключить серверную загрузку и независимые превью"],["LOOK-03","Публикация одной правки, история и откат","Тестовая сборка","Проверить замену одного слота и возврат предыдущей версии на сайте"]]],["Пользователи и журнал",[["USER-01","Вход, выход, доступ Studio только админу","На сайте","Пройти вход, F5 и выход на ПК/телефоне: гость, читатель, админ"],["USER-02","Профиль, библиотека, синхронизация действий","Частично","Проверить с двух устройств без локальных подмен и без влияния на чужие данные"],["USER-03","Редактор ролей и журнал операций","Не готово","Кто, когда, что изменил, версия, результат; без токенов, паролей и файлов"]]],["Обзор и настройки",[["DASH-01","Дашборд готовности по функциям","Проект","Заменить общий блок «В разработке» группами с действиями и статусами"],["DASH-02","Настройки, состояние сервисов и ошибки","Не готово","Показывать состояние GitHub/Supabase/Яндекс без секретов; отдельно от готовности функций"],["DASH-03","Мобильная шапка, навигация и читаемость","Нужно исправить","На снимке шапка перекрывает заголовок; учесть верхний, нижний отступы и safe area"],["DASH-04","Сквозная приёмка и откат","Не готово","Проверить роли и критические пути на ПК/телефоне, сеть, повтор, восстановление"]]]];
+const studioEsc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function studioStatus(status){
+ return status.startsWith('Проверено')?'verified':status==='На сайте'?'live':
+  status.startsWith('Ждёт')?'blocked':status==='Частично'||status==='Нужно исправить'?'check':'work';
+}
+function studioDashboard(){
+ return `<section class="foxie-studio-panel" data-studio-dashboard aria-labelledby="fox-studio-progress">
+  <div><p class="fsd-kicker">Проверки по функциям · 7 декабря</p><h2 id="fox-studio-progress">Готовность Studio</h2></div>
+  <div class="fsd-next"><strong>Сейчас: Арты</strong><p>Проверяем путь от выбора файла до публикации и доступа в Галерее. Другие разделы пока не меняем.</p><button type="button" data-fsd-arts>К функциям артов</button></div>
+  <div class="fsd-filters"><label>Поиск по функциям<input type="search" data-fsd-search placeholder="Например, предпросмотр"></label><label>Статус<select data-fsd-filter><option value="">Все</option><option value="verified">Проверено на сайте</option><option value="live">На сайте</option><option value="check">Нужно проверить</option><option value="work">В работе</option><option value="blocked">Заблокировано</option></select></label></div>
+  <p role="status" data-fsd-count>40 функций</p>
+  <div class="fsd-groups">${dashboardRows.map(([name,rows],i)=>`<details data-fsd-group ${i===0?'open':''}><summary>${studioEsc(i===0?'Арты · Галерея':name)} <small>${rows.length}</small></summary><div class="fsd-rows">${rows.map(([id,title,status,next])=>`<details data-fsd-row data-fsd-state="${studioStatus(status)}"><summary><span>${studioEsc(title)}</span><small>${studioEsc(status)}</small></summary><div><p>${studioEsc(next)}</p><p class="fsd-id">${studioEsc(id)}</p></div></details>`).join('')}</div></details>`).join('')}</div></section>`;
+}
+const fsdStyle=document.createElement('style');fsdStyle.textContent=`
+#app .foxie-studio-shell [data-fsd-group][hidden],#app .foxie-studio-shell [data-fsd-row][hidden],#app .foxie-studio-shell .fsd-legacy[hidden]{display:none!important}
+#app .foxie-studio-shell:has([data-studio-dashboard]) .fsd-kicker,#app .foxie-studio-shell .fsd-id{color:#ccc4d8;font-size:.81rem;margin:0 0 .25rem}
+#app .foxie-studio-shell [data-studio-dashboard]{background:#1b1922}
+#app .foxie-studio-shell .fsd-next{background:#242433;border:1px solid #625772;border-radius:12px;padding:12px}
+#app .foxie-studio-shell .fsd-next p{margin:6px 0 10px}
+#app .foxie-studio-shell .fsd-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#app .foxie-studio-shell .fsd-filters label{display:grid;min-width:0;gap:4px}
+#app .foxie-studio-shell .fsd-filters :is(input,select){min-height:44px;width:100%;min-width:0;padding:7px 10px;color:#fff;background:#2c2938;border:1px solid #82738f;border-radius:8px;font-size:1rem}
+#app .foxie-studio-shell .fsd-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:10px}
+#app .foxie-studio-shell .fsd-groups>details{min-width:0;border:1px solid #665b70;border-radius:12px;background:#282333;scroll-margin-block-start:84px}
+#app .foxie-studio-shell .fsd-groups summary{min-height:44px;padding:11px 12px;box-sizing:border-box;cursor:pointer;overflow-wrap:anywhere}
+#app .foxie-studio-shell .fsd-groups summary:focus-visible{outline:2px solid #e6ecff;outline-offset:-3px;border-radius:8px}
+#app .foxie-studio-shell .fsd-rows{padding:0 8px 8px}
+#app .foxie-studio-shell [data-fsd-row]{border-top:1px solid #62586b}
+#app .foxie-studio-shell [data-fsd-row] :is(summary>small,.fsd-id){display:block;color:#ddd5e7;font-size:.82rem;margin-top:3px}
+#app .foxie-studio-shell [data-fsd-row]>div{padding:0 12px 9px}
+#app .foxie-studio-shell [data-fsd-row]>div p{margin:0 0 4px}
+@media (max-width:760px){#app .foxie-studio-shell:has([data-studio-dashboard]){padding-block-start:calc(68px + env(safe-area-inset-top,0px));padding-block-end:calc(82px + env(safe-area-inset-bottom,0px))}
+#app .foxie-studio-shell .fsd-groups,#app .foxie-studio-shell .fsd-filters{grid-template-columns:minmax(0,1fr)}}
+`;
+function filterStudioDashboard(event){
+ const target=event.target;
+ if(!target.matches?.('[data-fsd-search],[data-fsd-filter]')||location.hash!=='#admin'||!admin())return;
+ const view=target.closest('[data-studio-dashboard]');if(!view)return;
+ const q=view.querySelector('[data-fsd-search]').value.trim().toLocaleLowerCase('ru');
+ const state=view.querySelector('[data-fsd-filter]').value;let shown=0;
+ for(const group of view.querySelectorAll('[data-fsd-group]')){
+  let count=0;const section=group.firstElementChild.textContent.toLocaleLowerCase('ru');
+  for(const row of group.querySelectorAll('[data-fsd-row]')){
+   row.hidden=!!((state&&row.dataset.fsdState!==state)||(q&&!(section+' '+row.textContent.toLocaleLowerCase('ru')).includes(q)));
+   if(!row.hidden)count++;
+  }
+  group.hidden=!count;if(count&&(q||state))group.open=true;shown+=count;
+ }
+ view.querySelector('[data-fsd-count]').textContent=shown?'Найдено: '+shown:'Функции не найдены';
+}
 if(publicStudio&&typeof adminPage==='function'){
+ document.head.append(fsdStyle);
+ document.addEventListener('input',filterStudioDashboard);
+ document.addEventListener('change',filterStudioDashboard);
+ document.addEventListener('click',event=>{
+  const action=event.target.closest?.('[data-fsd-arts]');
+  if(!action||location.hash!=='#admin'||!admin())return;
+  const group=action.closest('[data-studio-dashboard]')?.querySelector('[data-fsd-group]');
+  if(!group)return;
+  const view=action.closest('[data-studio-dashboard]');
+  view.querySelector('[data-fsd-search]').value='';
+  const filter=view.querySelector('[data-fsd-filter]');filter.value='';
+  filter.dispatchEvent(new Event('change',{bubbles:true}));
+  group.open=true;group.firstElementChild.focus({preventScroll:true});group.scrollIntoView({block:'start'});
+ });
  adminPage=function(){
   if(!admin())return page('FOXIE Studio','Для работы нужен аккаунт администратора.', '');
-  return `<main class="foxie-studio-shell" aria-labelledby="foxie-studio-title">
+  return `<div class="foxie-studio-shell" role="region" aria-labelledby="foxie-studio-title">
     <h1 id="foxie-studio-title">FOXIE Studio</h1>
     <section class="foxie-studio-panel" aria-labelledby="fox-studio-sections">
      <h2 id="fox-studio-sections">Публикации</h2>
      <nav class="foxie-studio-entries" aria-label="Редакторы Studio">
       <button type="button" aria-label="Редактор артов" data-studio-module="arts" aria-haspopup="dialog">
-       <strong>Галерея</strong><small>Загрузить и опубликовать арт</small>
+       <strong>Опубликовать арт</strong><small>Галерея и Лента FOXIE</small>
       </button>
      </nav>
      <div data-foxie-studio-tools></div>
     </section>
-    <section class="foxie-studio-panel" aria-labelledby="fox-studio-progress">
-     <h2 id="fox-studio-progress">В разработке</h2>
+    ${studioDashboard()}
+    <section class="foxie-studio-panel fsd-legacy" hidden aria-label="Служебное состояние модулей">
      <ul class="foxie-studio-pending">
       <li data-news-coming>Новости и публикации</li><li data-manga-coming>Манга</li><li data-shop-coming>Каталог магазина</li><li>Заказы</li>
       <li>Клубный контент</li><li>Героини</li><li>Главная и оформление</li>
       <li data-media-coming>Медиатека</li><li>Пользователи и журнал</li><li>Обзор и настройки</li>
      </ul>
     </section>
-   </main>`;
+   </div>`;
  };
 }
 function syncStudio(){
