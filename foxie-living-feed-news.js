@@ -442,11 +442,11 @@ function renderCard(post){
  if(!p||p!==post)return '';
  if(p.serverKind==='chapter'){
   if(!window.foxieMangaCatalog?.active())return '';
-  const cover=window.foxieMangaPublication?.coverUrl(p)||'';
+  const cover=window.foxieMangaPublication?.coverUrl?.(p)||'';
   const day=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'long',day:'numeric'}).format(p.publishedAt);
   return `<article class="lf-post lf-type-manga lf-server-chapter" data-lf-post="${p.id}" data-studio-feed-id="${p.id}" data-manga-chapter="${p.chapterId}">
     <header class="lf-author"><div><b>FOXIE Studio</b><small>${text(day)} · Новая глава</small></div></header>
-    ${cover?`<div class="lf-media lf-chapter-cover"><button type="button" data-foxie-open-feed-chapter aria-label="Открыть главу"><img src="${text(cover)}" alt="Обложка главы" loading="lazy" decoding="async"></button></div>`: ''}
+    ${cover?`<div class="lf-chapter-cover"><button type="button" data-foxie-open-feed-chapter aria-label="Открыть главу"><img src="${text(cover)}" alt="Обложка главы" loading="lazy" decoding="async"></button></div>`: ''}
     <div class="lf-copy"><p>${text(p.series)} · Том ${p.volume} · Глава ${p.number}</p><h3>${text(p.title)}</h3>
     <p>${p.tier?'FOXIE CLUB · '+text(p.tier):'Бесплатно'}</p><button class="lf-primary" type="button" data-foxie-open-feed-chapter>${text(p.action)}</button></div>
   </article>`;
@@ -566,7 +566,7 @@ enter();
    if(raw.type==='chapter'){
     if(window.foxieMangaCatalog?.active()){
      const manga=window.foxieMangaPublication?.chapter(raw,now);
-     if(manga)ordered.push({...manga,artId:'',manga:true,image:'',lock:false});
+     if(manga)ordered.push({...manga,artId:'',manga:true,image:window.foxieMangaPublication.coverUrl?.(manga)||'',lock:false});
     }
     continue;
    }
@@ -607,6 +607,7 @@ enter();
   if(row.image){
    const image=node('img');
    image.src=row.image;image.alt='';image.loading='lazy';image.decoding='async';
+   if(row.manga)image.addEventListener('error',()=>{image.remove();artMedia({...row,image:''},target);},{once:true});
    target.append(image);
   }else{
    const visual=node('span','foxie-home-feed-placeholder');
@@ -713,6 +714,10 @@ enter();
  .foxie-home-feed-placeholder small{font-size:.72rem;color:#ddd0bd}.foxie-home-feed-placeholder strong{font-size:.95rem;line-height:1.26}
  .foxie-home-feed-status{grid-column:1/-1}.foxie-home-feed-status button{color:inherit;text-decoration:underline}
  #lf2 [data-studio-feed-id]{scroll-margin-top:85px}
+ #lf2 .lf-post.lf-server-chapter .lf-chapter-cover{display:block;width:100%;height:auto;max-height:none;aspect-ratio:auto}
+ #lf2 .lf-post.lf-server-chapter .lf-chapter-cover>button{display:block;width:100%;height:auto;max-height:none;aspect-ratio:auto;padding:0;border:0;background:transparent}
+ #lf2 .lf-post.lf-server-chapter .lf-chapter-cover img{display:block;width:100%;height:auto;max-height:none;aspect-ratio:auto;object-fit:contain}
+ 
  `;
  document.head.append(style);
  const go=()=>{if(location.hash!=='#feed')target='';queueRender();void load();};
