@@ -319,7 +319,7 @@ function goHomeIfAdmin(){
 }
 function clear(){
  ++epoch;current=null;restoring=false;recoveryPending=false;rolePending=false;writeResume('');clearTimeout(refreshTimer);mode='account';
- window.dispatchEvent(new Event('foxie:club-session-cleared'));syncFeedAccount();
+ profileMembership.clear();window.dispatchEvent(new Event('foxie:club-session-cleared'));syncFeedAccount();
  login.reset();draftForm.reset();get('draft-list').replaceChildren();goHomeIfAdmin();syncStudio();syncEntries();
 }
 async function request(path,{method='GET',body,token}={}){
@@ -635,9 +635,88 @@ function syncEntries(){
  if(kind==='admin')tools.append(accountButton('studio','FOXIE Studio'));
  tools.append(accountButton('logout','Выйти'));if(body)body.after(tools);else root.prepend(tools);
 }
+/* Only profile presentation uses this cache. Art and Manga retain their server checks. */
+const profileMembership=(()=>{
+ if(!publicStudio||typeof window.foxPrivateTier!=='function')return {sync(){},clear(){}};
+ const tiers=['free','basic','premium','vip'];
+ const ui=()=>document.querySelector('#app .pw-profile');
+ const onProfile=()=>/^#profile(?:$|-)/.test(location.hash);
+ const blocked=()=>!!document.querySelector('#modal.open, dialog[open]');
+ let state='idle',rank=0,request=0,checkTimer=0,entered=false,painted=new WeakMap();
+ window.foxPrivateTier=()=>tiers[state==='ready'&&isSignedIn()?rank:0];
+ const make=(tag,label)=>{const n=document.createElement(tag);n.textContent=label;return n;};
+ function draws(){
+  const root=ui();
+  if(!onProfile()||!root)return;
+  const tier=window.foxPrivateTier();
+  // Avoid closing a modal or replacing a form while it is being used.
+  if(root.dataset.pwTier!==tier&&!blocked()&&typeof render==='function'){
+   render(false);
+   if(ui()!==root)return draws();
+  }
+  const stamp=state+':'+tier+':'+isSignedIn();
+  if(painted.get(root)===stamp)return;
+  painted.set(root,stamp);
+  const expiry=root.querySelector('.pw-expiry');
+  if(expiry)expiry.textContent=state==='ready'&&rank>0?'Активный доступ FOXIE CLUB':
+   state==='loading'?'Проверяем тариф…':state==='error'?'Тариф не удалось проверить':'Обычный аккаунт';
+  const panel=root.querySelector('.pw-club');
+  if(!panel)return;
+  const active=state==='ready'&&rank>0&&isSignedIn();
+  const badge=make('span','FOXIE CLUB');badge.className='pw-kicker';
+  const heading=make('h2',active?'Ваш тариф: '+tier.toUpperCase():'FOXIE CLUB');
+  const message=make('p',active?'Материалы вашего уровня и всех предыдущих уровней доступны.':
+   state==='loading'?'Проверяем доступ по аккаунту…':
+   state==='error'?'Не удалось проверить тариф. Это не означает, что доступ закончился.':
+   state==='ready'?'Активного клубного тарифа нет.':'Войдите, чтобы проверить клубный доступ.');
+  message.setAttribute('role','status');
+  const link=(text,href)=>{const a=make('a',text);a.href=href;a.className='pw-primary';return a;};
+  panel.replaceChildren(badge,heading,message);
+  if(active){
+   const links=make('div','');links.className='pw-club-links';
+   links.append(link('Клубные арты →','#gallery'),link('Читать мангу →','#manga'));
+   panel.append(links);
+  }else if(state==='error'){
+   const retry=make('button','Проверить снова');retry.type='button';retry.className='pw-primary';
+   retry.addEventListener('click',()=>refresh(true));panel.append(retry);
+  }else if(state!=='loading')panel.append(link('Открыть FOXIE CLUB →','#club'));
+ }
+ function clear(){
+  ++request;clearTimeout(checkTimer);rank=0;state='idle';entered=false;draws();
+ }
+ function refresh(showLoading=false){
+  if(!onProfile()||!isSignedIn()){if(state!=='idle')clear();draws();return;}
+  if(state==='loading')return;
+  clearTimeout(checkTimer);
+  const id=++request;
+  if(showLoading||state==='idle'||state==='error'){state='loading';draws();}
+  void clubTier().then(value=>{
+   if(id!==request||!isSignedIn()||!onProfile())return;
+   rank=value;state='ready';draws();
+  },()=>{
+   if(id!==request||!isSignedIn()||!onProfile())return;
+   state='error';rank=0;draws();
+  }).finally(()=>{
+   if(id===request&&onProfile()&&isSignedIn())checkTimer=setTimeout(()=>refresh(),60000);
+  });
+ }
+ function sync(){
+  const here=onProfile();
+  if(entered&&!here){clear();return;}
+  if(here&&!entered){entered=true;refresh(true);}
+  else if(here&&isSignedIn()&&state==='idle')refresh(true);
+  draws();
+ }
+ window.addEventListener('focus',()=>{if(onProfile()&&document.visibilityState!=='hidden')refresh();});
+ window.addEventListener('online',()=>{if(onProfile())refresh();});
+ document.addEventListener('visibilitychange',()=>{if(onProfile()&&!document.hidden)refresh();});
+ document.addEventListener('close',()=>{if(onProfile())draws();},true);
+ return {sync,clear};
+})();
+
 let studioPhase='neither';
 function sync(){
- syncEntries();syncStudio();syncFeedAccount();
+ profileMembership.sync();syncEntries();syncStudio();syncFeedAccount();
  const next=admin()?'ready':isStudioRecovering()?'recovering':'neither';
  if(next!==studioPhase){studioPhase=next;window.dispatchEvent(new Event('foxie:studio-session-change'));}
 }
