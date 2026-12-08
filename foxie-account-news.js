@@ -369,7 +369,24 @@ async function heroLinks(op,payload){
  if(write&&(active!==current||ticket!==epoch||!admin()))throw Error('Session changed');
  return data;
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,openLogin:openFrom}),writable:false,configurable:false});
+async function profileCard(op,input={}){
+ if(location.origin!=='https://miafan.ru'||(API!==STUDIO_ORIGIN&&API!==STUDIO_ORIGIN+'/')||!isSignedIn())
+  throw Error('Profile requires sign-in');
+ const user=current,ticket=epoch;let path,body;
+ if(op==='read'){path='foxie_profile_card';body={};}
+ else if(op==='save'&&typeof input.name==='string'&&input.name.length>=1&&input.name.length<=60&&
+  (input.avatar===undefined||input.avatar===null||profileAvatarOK(input.avatar))&&Number.isInteger(input.version)&&input.version>=0&&input.version<=2147483647){
+  path='foxie_profile_card_save';
+  body={p_name:input.name,p_avatar:input.avatar??null,p_change_avatar:input.avatar!==undefined,p_version:input.version};
+ }else throw Error('Invalid profile request');
+ const row=await request('/rest/v1/rpc/'+path,{method:'POST',token:user.token,body});
+ if(ticket!==epoch||user!==current||!isSignedIn())throw Error('Profile session changed');
+ if(!row||!Number.isInteger(row.version)||row.version<0||!(row.name===null||typeof row.name==='string'&&row.name.length<=60)
+  ||!(row.avatar===null||profileAvatarOK(row.avatar)))throw Error('Unexpected profile response');
+ return row;
+}
+const profileAvatarOK=v=>typeof v==='string'&&v.length<=131072&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,openLogin:openFrom}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function paint(msg=''){
@@ -805,4 +822,175 @@ if(resumeToken)renew(true);else if(!admin())goHomeIfAdmin();
  if(location.origin!=='https://miafan.ru'||window.foxieStudioConfig?.enabled!==true)return;
  const load=()=>{const script=document.createElement('script');script.src='/manga-bootstrap.js?v=content1';document.head.append(script);};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();
+})();
+
+/* Commercial profile: server identity, real saved Store sets, no test orders. */
+(()=>{
+'use strict';
+if(location.origin!=='https://miafan.ru')return;
+const app=document.getElementById('app'),account=()=>window.foxieAccount;
+const here=()=>/^#profile(?:$|-)/.test(location.hash);
+const make=(tag,label)=>{const x=document.createElement(tag);if(label)x.textContent=label;return x;};
+const button=(label,fn)=>{const b=make('button',label);b.type='button';b.className='btn outline';b.addEventListener('click',fn);return b;};
+const p=(x,label)=>[...x.querySelectorAll('h2')].find(h=>h.textContent.trim()===label)?.parentElement;
+let card=null,phase='idle',ticket=0,edit=null,opener=null,watching=false;
+function setText(node,value){if(node&&node.textContent!==value)node.textContent=value;}
+function request(force=false){
+ if(!here()||!account()?.isSignedIn()||phase==='loading'||!force&&phase!=='idle')return;
+ const t=++ticket;phase='loading';paint();
+ account().profileCard('read').then(row=>{if(t!==ticket)return;card=row;phase='ready';},
+  ()=>{if(t!==ticket)return;phase='error';}).finally(()=>{if(t===ticket){paint();document.dispatchEvent(new Event('foxie:profile-card-state'));}});
+}
+function explain(el,heading,note){
+ if(!el||el.dataset.foxProfileCommercial===heading)return;
+ el.dataset.foxProfileCommercial=heading;
+ el.replaceChildren(make('h2',heading),make('p',note));
+ const a=make('a','Открыть магазин →');a.className='btn outline';a.href='#shop';el.append(a);
+}
+function paint(){
+ const profile=app?.querySelector('.pw-profile');
+ if(!here()||!profile)return;
+ const signed=account()?.isSignedIn()===true;
+ if(profile.dataset.commercialSession!==(signed?'member':'guest'))profile.dataset.commercialSession=signed?'member':'guest';
+ let gate=profile.querySelector(':scope > .foxie-profile-gate');
+ if(!signed){
+  if(!gate){
+   gate=make('section');gate.className='bodybox panel foxie-profile-gate';
+   gate.append(make('h1','Личный кабинет FOXIE'),make('p','Войди, чтобы открыть свой профиль и клубный доступ.'),
+   button('Войти',e=>account().openLogin(e.currentTarget)));
+   profile.append(gate);
+  }
+  return;
+ }
+ gate?.remove();
+ setText(profile.querySelector('.pw-name'),card?.name||'Читатель FOXIE');
+ const pic=profile.querySelector('img.pw-avatar-img'), src=card?.avatar||foxProfileAvatarFallback();
+ if(pic&&src&&pic.getAttribute('src')!==src)pic.setAttribute('src',src);
+ const content=profile.querySelector('#fox-profile-content,#fp-body');
+ const pane=profile.dataset.pwPane||location.hash.slice(9)||'overview';
+ if(!content)return;
+ if(pane==='orders'){
+  explain(p(content,'История заказов')||content,'История заказов','Приём оплат пока не запущен. Тестовые заказы здесь не отображаются.');
+ }
+ if(pane==='overview'||pane==='library'){
+  const title=[...content.querySelectorAll('h2')].find(h=>['Моя библиотека','Библиотека'].includes(h.textContent.trim()));
+  const section=title?.closest('section');
+  if(section){if(pane==='overview')section.hidden=true;else explain(section,'Моя библиотека','Покупки пока недоступны. Клубные материалы можно открывать сразу из Галереи и Манги.');}
+ }
+ if(pane==='settings'){
+  const title=[...content.querySelectorAll('h2')].find(h=>h.textContent.trim()==='Настройки');
+  const copy=title?.parentElement?.querySelector('p')||title?.closest('section')?.querySelector('p');
+  if(copy?.textContent.includes('браузере'))setText(copy,'Имя и аватар сохраняются в аккаунте FOXIE. Язык: русский.');
+ }
+ for(const x of profile.querySelectorAll('button,a')){
+  const name=x.textContent.trim().replace(/\s+/g,' ');
+  if(name==='История тестовых заказов'||name==='Тестовая админ-панель'||name==='История заказов'||name==='Заказы'||name.startsWith('Мои заказы')){if(!x.hidden)x.hidden=true;continue;}
+  if(name==='FOXIE Studio'&&!account().isAdmin()&&!x.hidden)x.hidden=true;
+ }
+ if(pane==='favorites'){
+  const old=[...content.querySelectorAll('h2')].find(h=>h.textContent.trim()==='Список желаний')?.closest('section');
+  if(old&&!old.hidden)old.hidden=true;
+  const legacy=content.querySelector('[onclick="foxProfileWishlist()"]');if(legacy&&!legacy.hidden)legacy.hidden=true;
+  let section=content.querySelector('[data-profile-store-favorites]');
+  if(!section){section=make('section');section.className='bodybox panel';section.dataset.profileStoreFavorites='1';section.append(make('h2','Избранное магазина'),make('div'));content.append(section);}
+  const box=section.lastChild,shop=window.foxieShopNative;
+  if(shop){const markup=shop.results({filters:{access:'Избранное'},quick:'wish',showAll:true});if(box.dataset.profileMarkup!==markup){
+   box.dataset.profileMarkup=markup;box.innerHTML=markup;
+  }}else setText(box,'Загружаем избранное магазина…');
+ }
+}
+async function preview(file){
+ const png=await foxProfilePrepareAvatar(file);
+ const img=new Image();img.src=png;await img.decode();
+ const canvas=document.createElement('canvas'),len=Math.min(256,img.naturalWidth);
+ canvas.width=canvas.height=len;
+ const context=canvas.getContext('2d');context.fillStyle='#211926';context.fillRect(0,0,len,len);
+ context.drawImage(img,0,0,len,len);
+ return canvas.toDataURL('image/jpeg',.84);
+}
+function open(){
+ if(!here())return;
+ if(!account()?.isSignedIn()){account()?.openLogin(document.activeElement);return;}
+ if(edit?.open)return;
+ opener=document.activeElement;
+ if(!edit){
+  edit=make('dialog');edit.className='foxie-profile-editor-box';edit.setAttribute('aria-labelledby','foxie-profile-editor-heading');
+  document.body.append(edit);
+  edit.addEventListener('close',()=>{if(opener?.isConnected)opener.focus();});
+ }
+ const title=make('h2','Имя и аватар');title.id='foxie-profile-editor-heading';
+ const close=button('Отмена',()=>edit.close()), form=make('form'), name=make('input'), pic=make('img'), avatar=make('input'), status=make('p');
+ name.required=true;name.maxLength=60;name.autocomplete='nickname';name.placeholder='Имя в FOXIE';
+ avatar.type='file';avatar.accept='image/png,image/jpeg,image/webp';pic.alt='Предпросмотр аватара';status.setAttribute('role','status');
+ const label=(title,child)=>{const l=make('label',title);l.append(child);return l;};
+ const save=make('button','Сохранить');save.type='submit';save.className='btn';
+ let changed,submitting=false,lifetime=0,hasCard=false,version=0;
+ const live=()=>edit.open&&edit.contains(form);
+ const setPic=()=>{pic.src=(changed===undefined?card?.avatar:changed)||foxProfileAvatarFallback();};
+ const reset=button('Стандартный аватар',()=>{++lifetime;changed=null;setPic();save.disabled=false;setText(status,'Изменение применится после сохранения.');});
+ form.append(label('Имя',name),pic,label('Новый аватар',avatar),reset,status,save,close);
+ edit.replaceChildren(title,form);edit.showModal();close.focus();
+ const syncForm=()=>{
+  if(!live()||hasCard)return;
+  if(phase==='ready'){hasCard=true;version=card.version;name.value=card.name||'';setPic();name.disabled=avatar.disabled=reset.disabled=save.disabled=false;name.focus();}
+  else{name.disabled=avatar.disabled=reset.disabled=save.disabled=true;setPic();}
+ };
+ syncForm();
+ const load=()=>{if(live()&&!hasCard){
+  syncForm();
+  if(phase==='error')setText(status,'Не удалось загрузить профиль. Закрой окно и попробуй снова.');
+  else if(phase==='ready')setText(status,'Имя и фото будут видны в твоём профиле после входа.');
+ }};
+ const profileListener=()=>load();
+ document.addEventListener('foxie:profile-card-state',profileListener);
+ edit.addEventListener('close',()=>document.removeEventListener('foxie:profile-card-state',profileListener),{once:true});
+ if(phase==='error'||phase==='idle')request(true);
+ avatar.onchange=async()=>{
+  const f=avatar.files?.[0];avatar.value='';if(!f||submitting)return;
+  const t=++lifetime;save.disabled=true;setText(status,'Готовлю фото…');
+  try{const img=await preview(f);if(live()&&t===lifetime){changed=img;setPic();setText(status,'Фото готово к сохранению.');}}
+  catch{if(live()&&t===lifetime)setText(status,'Не удалось открыть фото. Выбери PNG, JPEG или WebP до 8 МБ.');}
+  finally{if(live()&&t===lifetime)save.disabled=false;}
+ };
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(!hasCard||submitting||save.disabled)return;
+  const value=name.value.trim();if(!value){setText(status,'Введи имя.');return;}
+  submitting=true;name.disabled=avatar.disabled=reset.disabled=save.disabled=true;
+  const v=version,submitted=changed, t=ticket;setText(status,'Сохраняю в аккаунте…');
+  try{
+   const row=await account().profileCard('save',{name:value,avatar:submitted,version:v});
+   if(t!==ticket||!account()?.isSignedIn())return;
+   card=row;phase='ready';paint();if(live()){edit.close();toast('Профиль сохранён');}
+  }catch(error){
+   if(t===ticket&&live()){
+    if(error?.status===409){hasCard=false;setText(status,'Профиль уже изменился. Закрой окно, чтобы загрузить свежую версию.');phase='idle';}
+    else setText(status,'Сохранение не подтверждено. Попробуй ещё раз.');
+   }
+  }finally{if(live()){submitting=false;name.disabled=avatar.disabled=reset.disabled=save.disabled=!hasCard;}}
+ });
+}
+const direct=window.foxProfileEdit;
+window.foxProfileEdit=function(...args){if(here())return open();return direct?.apply(this,args);};
+const css=make('style',`
+#app .pw-profile[data-commercial-session=guest] > :not(.foxie-profile-gate){display:none!important}
+#app .pw-profile [hidden]{display:none!important}
+#app .foxie-profile-gate{padding:24px;margin:20px auto;max-width:640px}
+.foxie-profile-editor-box{color:#ffeff8;background:#211a29;border:1px solid #79586d;border-radius:20px;width:min(480px,calc(100vw - 28px));max-height:85dvh;overflow:auto;padding:20px}
+.foxie-profile-editor-box::backdrop{background:#09050bd4}
+.foxie-profile-editor-box form,.foxie-profile-editor-box label{display:grid;gap:12px}
+.foxie-profile-editor-box img{width:96px;height:96px;border-radius:50%;object-fit:cover}
+.foxie-profile-editor-box input{width:100%;min-height:42px}
+`);document.head.append(css);
+function update(){
+ paint();
+ if(here()&&account()?.isSignedIn())request();
+ if(edit?.open)document.dispatchEvent(new Event('foxie:profile-card-state'));
+}
+let scheduled=false;
+function queue(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;update();});}
+if(app)new MutationObserver(queue).observe(app,{childList:true,subtree:true});
+addEventListener('hashchange',()=>{if(!here()&&edit?.open)edit.close();queue();});
+addEventListener('foxie:feed-account-change',()=>{++ticket;card=null;phase='idle';if(edit?.open)edit.close();queue();});
+for(const event of ['foxie:shop-native-paint','foxie:shop-account-changed','foxie:studio-public-ready','pageshow'])addEventListener(event,queue);
+queue();
 })();
