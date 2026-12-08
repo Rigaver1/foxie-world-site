@@ -302,3 +302,90 @@
  window.addEventListener('foxie:studio-public-ready',soon);
  soon();
 })();
+/* Native Gallery keeps the swipe queue and loads only the authorized club preview. */
+((w,d)=>{
+ 'use strict';
+ if(w.location.origin!=='https://miafan.ru')return;
+ const query='dialog.fm3-view-dialog[open] .fm3-stage';
+ let current=null,queued=false,timer=0;
+ function release(s=current){
+  if(!s)return;
+  if(s===current){current=null;w.clearTimeout(timer);}
+  if(s.url)w.URL.revokeObjectURL(s.url);
+  s.photo?.remove();
+  if(s.teaser)s.teaser.hidden=s.teaserWasHidden;
+  if(s.lock)s.lock.hidden=false;
+  s.stage?.removeAttribute('data-club-art-ready');
+  if(s.label&&s.oldLabel!==undefined)s.label.textContent=s.oldLabel;
+  s.note?.remove();
+ }
+ function active(s){
+  const button=s.stage.querySelector('[data-g-action="studio-locked"]');
+  return s===current&&s.stage.isConnected&&s.stage.matches(query)&&button===s.button
+    &&w.foxieAccount===s.account&&s.account.isSignedIn();
+ }
+ function retry(s){if(s!==current)return;release(s);schedule();}
+ function load(s){
+  if(!active(s))return;
+  void (async()=>{
+   try{
+    const blob=await s.account.clubPreview(s.id);
+    if(!active(s))return;
+    if(blob?.type!=='image/webp'||!blob.size)return;
+    const url=w.URL.createObjectURL(blob), photo=d.createElement('img');
+    photo.alt=s.dialog.querySelector('#fm3-dialog-title')?.textContent?.trim()||'Клубный арт';
+    photo.src=url;
+    try{await photo.decode();}catch(e){w.URL.revokeObjectURL(url);throw e;}
+    if(!active(s)){w.URL.revokeObjectURL(url);return;}
+    s.url=url;s.photo=photo;
+    s.teaser=s.stage.querySelector(':scope > img, :scope > .fm3-no-art');
+    if(s.teaser){s.teaserWasHidden=s.teaser.hidden;s.teaser.hidden=true;}
+    s.stage.prepend(photo);
+    s.lock.hidden=true;s.stage.setAttribute('data-club-art-ready','');
+    s.label=s.dialog.querySelector('.fm74-kind');
+    if(s.label){s.oldLabel=s.label.textContent;s.label.textContent='Доступ по подписке';}
+    s.note?.remove();s.note=null;
+    timer=w.setTimeout(()=>retry(s),60000);
+   }catch(err){
+    if(!active(s))return;
+    // An insufficient tier keeps the original locked UI. Other failures offer a deliberate retry.
+    if(err?.status===403||err?.status===404){
+     try{if(await s.account.clubTier()<s.tier||!active(s))return;}catch{}
+    }
+    if(!active(s))return;
+    const note=d.createElement('button');note.type='button';note.className='fm3-club-glass';
+    note.textContent='Не удалось открыть арт. Повторить';
+    note.addEventListener('click',e=>{e.stopPropagation();retry(s);},{once:true});
+    s.lock.append(note);s.note=note;
+   }
+  })();
+ }
+ function scan(){
+  queued=false;
+  if(d.hidden){release();return;}
+  const stage=d.querySelector(query);
+  const lock=stage?.querySelector('.fm3-studio-lock-glass');
+  const button=lock?.querySelector('[data-g-action="studio-locked"]');
+  const id=typeof button?.dataset.id==='string'&&/^studio-([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/.exec(button.dataset.id)?.[1];
+  const art=id&&w.foxieGalleryStudio?.records().find(a=>a.studioArtId===id&&a.access==='club');
+  const account=w.foxieAccount;
+  if(!id||![1,2,3].includes(art?.clubTier)||!account?.isSignedIn?.()){release();return;}
+  if(current?.button===button)return;
+  release();
+  current={stage,lock,button,account,tier:art.clubTier,id,dialog:stage.closest('dialog')};
+  load(current);
+ }
+ function schedule(){if(!queued){queued=true;w.queueMicrotask(scan);}}
+ const style=d.createElement('style');style.textContent=
+  '.fm3-stage[data-club-art-ready] > [hidden]{display:none!important}.fm3-stage[data-club-art-ready]>img:not([hidden]){object-fit:contain!important}';
+ d.head.append(style);
+ new w.MutationObserver(schedule).observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
+ w.addEventListener('foxie:club-session-cleared',()=>release());
+ w.addEventListener('foxie:feed-account-change',schedule);
+ w.addEventListener('online',()=>{if(current&&!current.url)retry(current);});
+ w.addEventListener('pagehide',()=>release());
+ w.addEventListener('pageshow',schedule);
+ w.addEventListener('foxie:studio-public-ready',schedule);
+ d.addEventListener('visibilitychange',()=>{if(d.hidden)release();else schedule();});
+ schedule();
+})(window,document);
