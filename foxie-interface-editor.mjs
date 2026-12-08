@@ -1,4 +1,5 @@
 import {slots, getPreset, normalizeView, dragView, zoomView, pixelRect} from './foxie-interface-crop.mjs';
+import {siteImageFrame,centeredCover,projectBox,imageBox,frameCenter} from './foxie-interface-zone.mjs';
 
 const devices = ['desktop','mobile'];
 export const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
@@ -12,6 +13,7 @@ export function makeCropSession(slot, width, height, saved={}) {
   const snapshot = d => {const {x,y,zoom,rect}=get(d);return {x,y,zoom,rect:{...rect}};};
   return Object.freeze({
     size, view:snapshot,
+    position:(d,x,y,zoom=get(d).zoom)=>set(d,normalizeView(size,slot,d,{x,y,zoom})),
     reset:d=>set(d,normalizeView(size,slot,d)),
     drag:(d,dx,dy,w,h)=>set(d,dragView(size,slot,d,get(d),dx,dy,w,h)),
     zoom:(d,scale,ax,ay)=>set(d,zoomView(size,slot,d,get(d),scale,ax,ay)),
@@ -59,24 +61,61 @@ export function mountInterfaceEditor(host, options={}) {
   <label>Новое изображение<input type="file" accept="image/png,image/jpeg,image/webp" data-fui-file></label>
   <div role="group" aria-label="Версия сайта"><button type="button" data-fui-device="desktop" aria-pressed="true">ПК</button>
   <button type="button" data-fui-device="mobile" aria-pressed="false">Телефон</button></div></fieldset>
-  <div><p data-fui-label></p><canvas tabindex="0" data-fui-preview aria-label="Кадр изображения. Стрелки перемещают, плюс и минус приближают." hidden></canvas>
-  <p data-fui-note></p>
-  <label>Приближение <input data-fui-zoom type="range" min="1" max="5" step="0.05" value="1" disabled></label>
-  <button type="button" data-fui-reset disabled>Сбросить кадр</button>
+  <div class="fui-workspace"><p class="fui-title" data-fui-label></p>
+  <div class="fui-zone-panel" data-fui-zone-panel hidden><strong>Зона на исходном изображении</strong>
+    <p>Передвигай рамку, тяни за угол для масштаба или коснись нужной точки. Розовая рамка показывает видимую часть.</p>
+    <canvas tabindex="0" data-fui-zone width="800" height="510" aria-label="Выбор зоны. Стрелки двигают рамку, плюс и минус меняют масштаб."></canvas>
+  </div>
+  <div class="fui-preview-panel"><strong data-fui-preview-title>Предпросмотр кадра</strong>
+    <label data-fui-width-field hidden>Ширина окна ПК <output data-fui-width-value>1348 px</output>
+      <input data-fui-width type="range" min="960" max="1920" step="4" value="1348"></label>
+    <canvas tabindex="0" data-fui-preview aria-label="Кадр изображения. Стрелки перемещают, плюс и минус приближают." hidden></canvas>
+    <p data-fui-note></p>
+  </div>
+  <div class="fui-crop-controls">
+    <label>Приближение <output data-fui-percent>100%</output><input data-fui-zoom type="range" min="1" max="5" step="0.05" value="1" disabled></label>
+    <div class="fui-actions"><button type="button" data-fui-center disabled>По центру</button><button type="button" data-fui-reset disabled>Сбросить кадр</button></div>
+  </div><div class="fui-actions fui-publish-actions">
   <button type="button" data-fui-save hidden>Сохранить черновик</button>
   <button type="button" data-fui-publish hidden>Опубликовать</button>
   <button type="button" data-fui-revert hidden>Вернуть исходное</button>
   <button type="button" data-fui-rollback hidden>Откатить замену</button>
-  <p data-fui-status role="status" aria-live="polite"></p></div></div></section>`;
+  </div><p data-fui-status role="status" aria-live="polite"></p></div></div></section>`;
   const q = key => host.querySelector('[data-fui-'+key+']');
-  const canvas = q('preview'), zoom = q('zoom'), file = q('file'), select = q('slot');
+  const canvas = q('preview'), zone=q('zone'), widthControl=q('width'), zoom = q('zoom'), file = q('file'), select = q('slot');
   let device = 'desktop', slot = initialSlot, loaded = null, pending = false, loading = false;
-  let generation = 0, destroyed = false;
+  let generation = 0, destroyed = false, zoneGesture=null;
+  const previewFrame=()=>siteImageFrame(slot,device,Number(widthControl.value));
   const sessions = new Map(), pointers = new Map(), states = new Map();
   const state = () => states.get(slot) ?? options.snapshot?.(slot) ?? {revision:0,published:false,rollback:false};
   const status = msg => {if(!destroyed)q('status').textContent=msg;};
   const mark = (btn,label) => {btn.hidden=!options[label];};
   for (const [k,v] of [['save','save'],['publish','publish'],['revert','restore'],['rollback','rollback']])mark(q(k),v);
+  function drawZone(saved,visible,circle){
+    const c=zone.getContext('2d',{alpha:true});
+    if(!c||typeof c.fillRect!=='function')return;
+    const source=loaded.crop.size, box=imageBox(source.width,source.height,zone.width,zone.height);
+    const crop=projectBox(saved,box), target=projectBox(visible,box);
+    c.clearRect(0,0,zone.width,zone.height);
+    c.drawImage(loaded.image,box.x,box.y,box.width,box.height);
+    c.fillStyle='rgba(12,9,18,.65)';
+    if(circle&&typeof c.ellipse==='function'){
+      c.beginPath();c.rect(box.x,box.y,box.width,box.height);
+      c.ellipse(target.x+target.width/2,target.y+target.height/2,target.width/2,target.height/2,0,0,Math.PI*2);c.fill('evenodd');
+    }else{
+      c.fillRect(box.x,box.y,box.width,target.y-box.y);
+      c.fillRect(box.x,target.y+target.height,box.width,box.y+box.height-target.y-target.height);
+      c.fillRect(box.x,target.y,target.x-box.x,target.height);
+      c.fillRect(target.x+target.width,target.y,box.x+box.width-target.x-target.width,target.height);
+    }
+    c.strokeStyle='#ffdded';c.lineWidth=1;c.setLineDash([6,4]);c.strokeRect(crop.x,crop.y,crop.width,crop.height);c.setLineDash([]);
+    c.lineWidth=3;c.strokeStyle='#ff77b7';
+    if(circle&&typeof c.ellipse==='function'){
+      c.beginPath();c.ellipse(target.x+target.width/2,target.y+target.height/2,target.width/2,target.height/2,0,0,Math.PI*2);c.stroke();
+    }else c.strokeRect(target.x,target.y,target.width,target.height);
+    c.fillStyle='#ff77b7';
+    for (const x of [target.x,target.x+target.width])for(const y of [target.y,target.y+target.height])c.fillRect(x-5,y-5,10,10);
+  }
   function paint() {
     const p = getPreset(slot,device), isCircle = p.shape==='circle';
     canvas.hidden=!loaded;
@@ -88,15 +127,28 @@ export function mountInterfaceEditor(host, options={}) {
     if(loaded && view) {
       const px=pixelRect(loaded.crop.size,view.rect);
       q('note').textContent = px.width < p.width || px.height < p.height ? 'Этот кадр меньше рекомендуемого разрешения.' : '';
-      const factor = Math.min(1,960/p.width);
-      const width=Math.round(p.width*factor),height=Math.round(p.height*factor);
-      if(canvas.width!==width)canvas.width=width;
-      if(canvas.height!==height)canvas.height=height;
-      draw(canvas,loaded.image,loaded.crop.size,view);
+      const frame=previewFrame(), ratio=frame?.ratio ?? p.width/p.height;
+      const w=Math.min(900,p.width), h=Math.max(1,Math.round(w/ratio));
+      if(canvas.width!==w)canvas.width=w;
+      if(canvas.height!==h)canvas.height=h;
+      const visible=frame?centeredCover(view.rect,loaded.crop.size,ratio):view.rect;
+      draw(canvas,loaded.image,loaded.crop.size,{rect:visible});
+      canvas.classList.toggle('fui-home-pc',frame?.kind==='home-desktop');
+      q('preview-title').textContent=frame?'Как кадр ляжет на сайт':'Предпросмотр выбранного кадра';
+      q('width-field').hidden=frame?.kind!=='home-desktop';
+      q('width-value').textContent=widthControl.value+' px';
+      if(frame)q('note').textContent=(q('note').textContent?q('note').textContent+' ':'')+
+        (frame.kind==='home-desktop'?'Слева на сайте есть фирменное затемнение. ПК и телефон сохраняются отдельно.':'На телефоне баннер занимает рамку 4:3. ПК и телефон сохраняются отдельно.');
+      drawZone(view.rect,visible,isCircle);
+    } else {
+      q('width-field').hidden=true;
+      q('preview-title').textContent='Предпросмотр выбранного кадра';
     }
+    q('zone-panel').hidden=!loaded;
+    q('percent').textContent=Math.round(100*(view?.zoom??1))+'%';
     file.disabled=select.disabled=pending;
     zoom.value=view?.zoom??1;
-    zoom.disabled=q('reset').disabled=q('save').disabled=q('publish').disabled=pending||loading||!loaded;
+    zoom.disabled=q('reset').disabled=q('center').disabled=q('save').disabled=q('publish').disabled=pending||loading||!loaded;
     q('revert').disabled=pending||loading||!state().published;
     q('rollback').disabled=pending||loading||!state().rollback;
     host.querySelectorAll('[data-fui-device]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fuiDevice===device)));
@@ -136,10 +188,55 @@ export function mountInterfaceEditor(host, options={}) {
       }
     } catch { if(!destroyed&&stamp===generation)status('Не удалось получить сохранённый кадр.'); }
   }
-  listen(select,'change',()=>{if(!Object.hasOwn(slots,select.value))return;++generation;loading=false;slot=select.value;pointers.clear();loaded=sessions.get(slot)||null;status('');paint();void fetchSlot();});
-  host.querySelectorAll('[data-fui-device]').forEach(b=>listen(b,'click',()=>{device=b.dataset.fuiDevice;pointers.clear();paint();}));
+  listen(select,'change',()=>{if(!Object.hasOwn(slots,select.value))return;++generation;loading=false;slot=select.value;pointers.clear();zoneGesture=null;loaded=sessions.get(slot)||null;status('');paint();void fetchSlot();});
+  host.querySelectorAll('[data-fui-device]').forEach(b=>listen(b,'click',()=>{device=b.dataset.fuiDevice;pointers.clear();zoneGesture=null;paint();}));
   listen(zoom,'input',()=>{if(loaded&&!pending){loaded.crop.zoom(device,Number(zoom.value));paint();}});
   listen(q('reset'),'click',()=>{loaded?.crop.reset(device);paint();});
+  listen(widthControl,'input',()=>{zoneGesture=null;paint();});
+  listen(q('center'),'click',()=>{if(!loaded||pending)return;loaded.crop.position(device,.5,.5);paint();});
+  const zonePoint=e=>{
+    const rect=zone.getBoundingClientRect();
+    return rect.width>0&&rect.height>0?{x:(e.clientX-rect.left)*zone.width/rect.width,y:(e.clientY-rect.top)*zone.height/rect.height}:null;
+  };
+  listen(zone,'pointerdown',e=>{
+    if(!loaded||pending||e.button!==0||zoneGesture)return;
+    const at=zonePoint(e);if(!at)return;
+    const src=loaded.crop.size, box=imageBox(src.width,src.height,zone.width,zone.height);
+    if(at.x<box.x||at.x>box.x+box.width||at.y<box.y||at.y>box.y+box.height)return;
+    const view=loaded.crop.view(device),frame=previewFrame(),visible=frame?centeredCover(view.rect,src,frame.ratio):view.rect;
+    const v=projectBox(visible,box),center=frameCenter(v);
+    const near=([v.x,v.x+v.width].some(x=>Math.abs(x-at.x)<24)&&[v.y,v.y+v.height].some(y=>Math.abs(y-at.y)<24));
+    const inside=at.x>=v.x&&at.x<=v.x+v.width&&at.y>=v.y&&at.y<=v.y+v.height;
+    if(!near&&!inside)loaded.crop.position(device,(at.x-box.x)/box.width,(at.y-box.y)/box.height);
+    const current=loaded.crop.view(device);
+    zoneGesture={id:e.pointerId,at,box,center,startDist:Math.hypot(at.x-center.x,at.y-center.y),zoom:current.zoom,x:current.x,y:current.y,resize:near};
+    zone.setPointerCapture?.(e.pointerId);e.preventDefault();paint();
+  });
+  listen(zone,'pointermove',e=>{
+    if(e.pointerId!==zoneGesture?.id||!loaded||pending)return;
+    const at=zonePoint(e);if(!at)return;
+    const g=zoneGesture;
+    if(g.resize&&g.startDist>4){
+      const d=Math.hypot(at.x-g.center.x,at.y-g.center.y);
+      loaded.crop.position(device,g.x,g.y,g.zoom*g.startDist/Math.max(4,d));
+    }else{
+      loaded.crop.position(device,g.x+(at.x-g.at.x)/g.box.width,g.y+(at.y-g.at.y)/g.box.height);
+    }
+    paint();
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])listen(zone,name,e=>{
+    if(e.pointerId===zoneGesture?.id)zoneGesture=null;
+  });
+  listen(zone,'keydown',e=>{
+    if(!loaded||pending)return;
+    const step=e.shiftKey?.04:.01, offsets={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]};
+    const v=loaded.crop.view(device);
+    if(offsets[e.key]){
+      e.preventDefault();loaded.crop.position(device,v.x+offsets[e.key][0],v.y+offsets[e.key][1]);paint();
+    }else if(['+','=','-'].includes(e.key)){
+      e.preventDefault();loaded.crop.zoom(device,v.zoom+(e.key==='-'?-.1:.1));paint();
+    }
+  });
   function shift(dx,dy,rect=canvas.getBoundingClientRect()) {
     if(loaded&&!pending&&rect.width>0&&rect.height>0){
       loaded.crop.drag(device,dx,dy,rect.width,rect.height);paint();
@@ -170,7 +267,7 @@ export function mountInterfaceEditor(host, options={}) {
   async function act(key) {
     if(pending||loading||destroyed||!options[key])return;
     if((key==='save'||key==='publish')&&!loaded)return;
-    pending=true; pointers.clear(); paint();status(key==='publish'?'Подготавливаю два кадра к публикации…':'Сохраняю…');
+    pending=true; pointers.clear();zoneGesture=null; paint();status(key==='publish'?'Подготавливаю два кадра к публикации…':'Сохраняю…');
     try {
       const before=state(), request={slot,expectedRevision:before.revision};
       if(key==='save'||key==='publish'){

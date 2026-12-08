@@ -1,4 +1,4 @@
-import {mountInterfaceEditor} from './foxie-interface-editor.mjs';
+import {mountInterfaceEditor} from './foxie-interface-editor.mjs?v=zone1';
 import {interfaceTransport} from './foxie-interface-transport.mjs';
 import {applyGalleryAppearance,validateGalleryManifest,interfaceTargets} from './foxie-interface-gallery.mjs';
 

@@ -11,3 +11,15 @@
 .fui-layout canvas.fui-phone {max-width:393px}
 .fui-layout canvas.fui-circle {width:min(192px,100%);border-radius:50%}
 @media (max-width:680px) {.fui-layout {grid-template-columns:minmax(0,1fr)}}
+.fui-workspace {display:grid;align-content:start;gap:12px}
+.fui-title {margin:0;font:600 1.15rem/1.35 system-ui}
+.fui-zone-panel,.fui-preview-panel,.fui-crop-controls {min-width:0;background:#17121c;border:1px solid #554052;border-radius:12px;padding:12px}
+.fui-zone-panel p,.fui-preview-panel p {margin:6px 0 8px;font-size:.86rem;color:#ddc7da;line-height:1.45}
+.fui-preview-panel canvas {margin-top:8px}
+.fui-preview-panel canvas.fui-home-pc {mask-image:linear-gradient(to right,transparent 0,#000 17%,#000 100%)}
+.fui-preview-panel [data-fui-width-field] {margin-top:8px}
+.fui-workspace [hidden] {display:none!important}
+.fui-actions {display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.fui-publish-actions {margin-top:0}
+.fui-actions button:disabled {opacity:.55}
+@media (max-width:680px) {.fui-zone-panel,.fui-preview-panel,.fui-crop-controls {padding:8px}.fui-actions button {max-width:100%;white-space:normal}}
