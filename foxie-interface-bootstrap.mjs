@@ -1,4 +1,5 @@
 import {mountInterfaceEditor} from './foxie-interface-editor.mjs?v=workspace1';
+import {mountStudioWorkflows} from './foxie-studio-workflows.mjs?v=1';
 import {mountStudioWorkspace} from './foxie-studio-workspace.mjs?v=2';
 import {interfaceTransport} from './foxie-interface-transport.mjs';
 import {applyGalleryAppearance,validateGalleryManifest,interfaceTargets} from './foxie-interface-gallery.mjs';
@@ -47,8 +48,8 @@ function start(){
   refresh();
  }
  function queue(){if(!queued){queued=true;requestAnimationFrame(repaint);}}
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./foxie-studio-workspace.css?v=2',import.meta.url);document.head.append(css);
- function bind(){mountStudioWorkspace();app=document.getElementById('app');if(!app)return;observer=new MutationObserver(queue);observer.observe(app,{childList:true,subtree:true});queue();}
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./foxie-studio-workspace.css?v=3',import.meta.url);document.head.append(css);
+ function bind(){mountStudioWorkspace();mountStudioWorkflows();app=document.getElementById('app');if(!app)return;observer=new MutationObserver(queue);observer.observe(app,{childList:true,subtree:true});queue();}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
  window.addEventListener('hashchange',queue);window.addEventListener('resize',queue);window.addEventListener('foxie:account',queue);
  window.addEventListener('focus',()=>{requestTime=0;priorManifest=null;queue();});
