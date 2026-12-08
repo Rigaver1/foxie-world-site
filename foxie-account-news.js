@@ -112,21 +112,24 @@ function studioPath(path,method){
  if(method==='POST'&&new RegExp('^studio/artworks/'+STUDIO_UUID+'/archive$').test(endpoint))return endpoint;
  return '';
 }
-function uploadRequest(url, method, headers, body, progress, signal){
+function uploadRequest(url, method, headers, body, progress, signal, timeout=25000){
  return new Promise((resolve,reject)=>{
   const xhr=new XMLHttpRequest();
   const abort=()=>xhr.abort();
   if(signal?.aborted){reject(signal.reason);return;}
   xhr.open(method,url);
-  xhr.timeout=25000;
+  xhr.timeout=timeout;
   for(const [name,value] of headers)xhr.setRequestHeader(name,value);
-  xhr.upload.addEventListener('progress',event=>progress(Math.min(event.loaded,body.size),body.size));
+  xhr.upload.addEventListener('progress',event=>{
+   const total=Number.isFinite(body.size)?body.size:event.lengthComputable?event.total:0;
+   progress(total?Math.min(event.loaded,total):event.loaded,total);
+  });
   xhr.addEventListener('loadend',()=>signal?.removeEventListener('abort',abort),{once:true});
   xhr.addEventListener('load',()=>{
    if(xhr.responseURL!==new URL(url,location.href).href){reject(new Error('Unexpected Studio response URL'));return;}
    resolve(new Response(xhr.status===204?null:xhr.responseText,{status:xhr.status}));
   },{once:true});
-  for(const event of ['error','timeout'])xhr.addEventListener(event,()=>reject(new Error('Studio upload interrupted')),{once:true});
+  for(const event of ['error','timeout'])xhr.addEventListener(event,()=>reject(Object.assign(new Error('Studio upload interrupted'),{name:event==='timeout'?'TimeoutError':'NetworkError'})),{once:true});
   xhr.addEventListener('abort',()=>reject(Object.assign(new Error('Upload canceled'),{code:'UPLOAD_CANCELED'})),{once:true});
   signal?.addEventListener('abort',abort,{once:true});
   xhr.send(body);
@@ -144,10 +147,12 @@ async function studioRequest(path,{method='GET',body,headers,onUploadProgress,si
   args.set(key,value);
  }
  args.set('Authorization','Bearer '+active.token);
- if(onUploadProgress&&(!endpoint.endsWith('/upload')||!(body instanceof Blob)))throw new Error('Unsupported Studio upload');
+ const isInterfaceFile=method==='POST'&&/^studio\/interface\/[a-z]+(?:[.][a-z]+){1,2}\/(save|publish)$/.test(endpoint)&&body instanceof FormData;
+ if(onUploadProgress&&!isInterfaceFile&&(!endpoint.endsWith('/upload')||!(body instanceof Blob)))throw new Error('Unsupported Studio upload');
+ const timeout=isInterfaceFile?180000:25000;
  const response=onUploadProgress
-  ?await uploadRequest(base+endpoint,method,args,body,onUploadProgress,signal)
-  :await fetch(base+endpoint,{method,headers:args,body,credentials:base.startsWith('https:')?'omit':'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
+  ?await uploadRequest(base+endpoint,method,args,body,onUploadProgress,signal,timeout)
+  :await fetch(base+endpoint,{method,headers:args,body,credentials:base.startsWith('https:')?'omit':'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(timeout)});
  if(ticket!==epoch||!admin())throw Object.assign(new Error('Studio session changed'),{code:'SESSION_REQUIRED'});
  if(response.status===403&&active===current){
   // Edge or VPN proxy denial is not an authoritative role lookup. Fail closed

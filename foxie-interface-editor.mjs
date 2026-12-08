@@ -176,6 +176,11 @@ export function mountInterfaceEditor(host, options={}) {
       if(key==='save'||key==='publish'){
         request.source=loaded.source;
         request.views=loaded.crop.save();
+        request.onProgress=(sent,total)=>{
+          if(total>0&&sent>=total){status('Файл отправлен. Сервер проверяет запись…');return;}
+          if(total>0)status('Загружаю изображение: '+Math.min(99,Math.floor(100*sent/total))+'%');
+          else status('Загружаю изображение…');
+        };
       }
       if(key==='publish'){
         request.variants={};

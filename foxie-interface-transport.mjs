@@ -4,7 +4,14 @@ const notices={STUDIO_REQUIRED:'Не удалось подтвердить до�
 export function interfaceTransport(account) {
  if(typeof account?.studioRequest!=='function')throw new Error('Войдите в Studio');
  const send=async(path,args,blob=false)=>{
-  const response=await account.studioRequest(path,args);
+  let response;
+  try {response=await account.studioRequest(path,args);}
+  catch(e) {
+    if(args.body instanceof FormData&&(e?.name==='TimeoutError'||/timed out|upload interrupted/i.test(e?.message||''))){
+      throw new Error('Загрузка прервалась, подтверждения от сервера нет. Кадр остался в редакторе. Не закрывайте страницу, чтобы повторить.');
+    }
+    throw e;
+  }
   if(!response.ok){
     let result=null;try {result=await response.json();}catch {}
     throw new Error(notices[result?.code]||'Операция не подтверждена сервером.');
@@ -19,6 +26,7 @@ export function interfaceTransport(account) {
      form.set('source',source,'source');form.set('views',JSON.stringify(views));
      if(verb==='publish')for(const v of ['desktop','mobile'])form.set(v,variants[v],v+'.webp');
      args.body=form;
+     if(typeof request.onProgress==='function')args.onUploadProgress=request.onProgress;
    }
    return send(validSlot(slot)+'/'+verb,args);
  };
