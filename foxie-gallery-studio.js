@@ -510,3 +510,24 @@
  `;
  document.head.append(style);
 })();
+/* Retire only hardcoded art/post seeds from the public Gallery and Feed.
+   Keep the persisted library, bookmarks, orders and direct records untouched. */
+(() => {
+ 'use strict';
+ if(location.origin!=='https://miafan.ru'||typeof recordKind!=='function')return;
+ const nativeKind=recordKind;
+ const retired=(item,kind)=>{
+  if(!item||item.studioPublicArt||item.serverFeed||typeof item.id!=='string')return false;
+  if(kind==='arts')return /^art[0-4]$/.test(item.id)&&item.date==='Демо'||
+   /^design3-(?:[0-9]|1[0-3])$/.test(item.id)&&item.designDemo===true;
+  if(kind==='posts')return /^p[1-4]$/.test(item.id)&&item.date==='Демо'||
+   item.id==='design3-post'&&item.designDemo===true;
+  return false;
+ };
+ recordKind=function(item){
+  const k=nativeKind.call(this,item);
+  return /^(?:#gallery|#feed)$/.test(location.hash)&&retired(item,k)?'retired-site-demo':k;
+ };
+ window.fm2Gallery?.refreshStudio?.();
+ window.foxieLivingFeed?.serverRefresh?.();
+})();
