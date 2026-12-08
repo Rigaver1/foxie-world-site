@@ -52,6 +52,7 @@
         <button class="btn outline" type="submit" form="foxie-set-form" data-save>Сохранить</button>
         <button class="btn outline" type="button" data-review>Предпросмотр</button>
         <button class="btn" type="button" data-publish>Опубликовать набор</button>
+        <button class="btn outline" type="button" data-archive hidden>В архив</button>
         <button class="btn outline" type="button" data-retry hidden>Повторить запрос</button>
       </div>
     </div>`;
@@ -91,6 +92,8 @@
     for(const node of [...fields,...el('source-list').querySelectorAll('input'),...el('selected').querySelectorAll('button')])node.disabled=lock||!!selected?.archived;
     el('pilot').hidden=canPublish();el('publish').hidden=!canPublish();
     el('publish').disabled=!canPublish()||lock||!selected||!!selected.archived||dirty()||selected.revision===selected.publishedRevision;
+    el('archive').hidden=!canPublish()||!selected||selected.archived;
+    el('archive').disabled=lock||dirty();
     el('review').disabled=lock;
     el('retry').hidden=!resumePending;
     el('retry').disabled=busy||!allowed||!resumePending;
@@ -248,13 +251,13 @@
   async function submit(){
     const job=pending;if(!job)return;
     await work(async alive=>{
-      setStatus(job.action==='publish'?'Публикую набор…':'Сохраняю набор…');
+      setStatus(job.action==='publish'?'Публикую набор…':job.action==='archive'?'Переношу набор в архив…':'Сохраняю набор…');
       let saved;
       try{
         const data=await send(job.endpoint,{method:job.method,headers:{'Content-Type':'application/json','Idempotency-Key':job.key},body:job.body});
         if(!alive())return;
         saved=model.record(data?.item||data,kind);
-        if(!saved||selected&&saved.id!==selected.id||job.action==='publish'&&saved.publishedRevision!==saved.revision)throw Error('Expected receipt');
+        if(!saved||selected&&saved.id!==selected.id||(job.action==='publish'&&saved.publishedRevision!==saved.revision||job.action==='archive'&&!saved.archived))throw Error('Expected receipt');
       }catch(e){
         if(!alive())return;
         if(e.status&&e.status>=400&&e.status<500){
@@ -263,18 +266,24 @@
         throw e;
       }
       pending=null;resumePending=false;sets.set(saved.id,saved);adopt(saved);
-      setStatus(job.action==='publish'?'Набор опубликован на витрине.':canPublish()?'Набор сохранён. Чтобы вывести изменения на витрину, опубликуйте набор.':'Черновик сохранён на сервере. На витрине его нет.');
-      if(job.action==='publish'){window.dispatchEvent(new Event('foxie:shop-sets-changed'));window.dispatchEvent(new Event('foxie:studio-public-change'));}
+      setStatus(job.action==='archive'?'Набор снят с витрины и сохранён в архиве.':job.action==='publish'?'Набор опубликован на витрине.':canPublish()?'Набор сохранён. Чтобы вывести изменения на витрину, опубликуйте набор.':'Черновик сохранён на сервере. На витрине его нет.');
+      if(job.action==='publish'||job.action==='archive'){window.dispatchEvent(new Event('foxie:shop-sets-changed'));window.dispatchEvent(new Event('foxie:studio-public-change'));}
     });
   }
-  function open(type,trigger){
+  function open(type,trigger,target=null,preview=false){
     if(!active()||modal.open)return;
     kind=type;opener=trigger;life++;pending=null;resumePending=false;busy=false;
     for(const m of [sets,sources])m.clear();for(const s of Object.values(seen))s.clear();
     complete={sets:false,sources:false};cursor={sets:null,sources:null};filterSeries='';filterVolume='';
     modal.querySelector('h2').textContent=type==='art'?'Наборы артов':'Наборы манги';
     el('source-status').textContent='';el('pause').hidden=true;el('work').hidden=false;el('work').inert=false;
-    adopt(null);modal.showModal();fields.title.focus();void refresh();
+    adopt(null);modal.showModal();fields.title.focus();
+    if(target)void refresh().then(async()=>{
+      if(!active()||!modal.open||kind!==type||opener!==trigger)return;
+      await openSaved(target);
+      if(preview&&selected?.id===target)el('review').click();
+    });else void refresh();
+    return true;
   }
   function close(){
     if(busy&&active())return;
@@ -291,7 +300,10 @@
     if(dirty()&&!window.confirm('Открыть набор без сохранения правок?')){showSets();return;}
     if(!id){adopt(null);setStatus('Новый набор.');return;}
     if(!model.uuid.test(id)){showSets();return;}
-    void work(async alive=>{
+    void openSaved(id);
+  });
+  async function openSaved(id){
+    await work(async alive=>{
       setStatus('Загружаю набор…');
       try{
         const data=await send(route()+'sets/'+id);if(!alive())return;
@@ -299,7 +311,11 @@
         sets.set(id,item);adopt(item);setStatus(item.archived?'Набор в архиве. Доступен для просмотра.':'Набор открыт.');
       }catch(e){if(alive())showSets();throw e;}
     });
-  });
+  }
+  window.foxieStudioShopContent=(trigger,type,id,preview)=>{
+    if(!root.contains(trigger)||!['art','manga'].includes(type)||(id!==null&&!model.uuid.test(id)))return false;
+    return open(type,trigger,id,preview)===true;
+  };
   for(const k of ['sets','sources'])el('more-'+k).addEventListener('click',()=>void work(async alive=>{
     await page(k,alive);if(alive())setStatus(k==='sets'?'Список наборов обновлён.':'Список материалов обновлён.');
   }));
@@ -341,6 +357,13 @@
   });
   form.addEventListener('submit',e=>{e.preventDefault();write('save');});
   el('publish').addEventListener('click',()=>write('publish'));
+  el('archive').addEventListener('click',()=>{
+    if(!canPublish()||!canEdit()||!selected||dirty())return;
+    if(!window.confirm('Снять этот набор с витрины и перенести в архив? Материалы и история покупок сохранятся.'))return;
+    pending={endpoint:route()+'sets/'+selected.id+'/archive',method:'POST',
+      body:JSON.stringify({expectedRevision:selected.revision}),key:crypto.randomUUID(),action:'archive'};
+    void submit();
+  });
   el('review').addEventListener('click',()=>{
     if(!unlocked())return;
     let item;try{item=payload();}catch(e){setStatus(e.message);return;}

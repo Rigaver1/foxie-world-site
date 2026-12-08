@@ -226,7 +226,7 @@
     preview.addEventListener('error',()=>preview.remove(),{once:true});
     document.head.append(preview);
    }
-   const script=document.createElement('script');script.src='/foxie-studio-shop-sets.js?v=pilot-preview2';
+   const script=document.createElement('script');script.src='/foxie-studio-shop-sets.js?v=content1';
    script.addEventListener('load',()=>{mounted=true;},{once:true});
    script.addEventListener('error',()=>{script.remove();mounted=false;checked=0;},{once:true});
    document.head.append(script);mounted=true;

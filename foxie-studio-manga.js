@@ -553,6 +553,18 @@ function displayPause(value){
   el.toggleAttribute('inert',value);
  }
 }
+window.foxieStudioMangaContent=(trigger,target)=>{
+ if(!active()||!app.contains(trigger)||doc.open)return false;
+ if(target&&[target.id,target.series,target.volume].some(id=>!UUID.test(id||'')))return false;
+ opener=trigger;doc.showModal();setStep(target?0:1);say('');
+ void task(async t=>{
+  if(!target){await loadSeries(t,'');return;}
+  await loadLibrary(t,target.series,target.volume);
+  if(listSeries.value!==target.series||listVolume.value!==target.volume)throw Error('Chapter not in selected volume');
+  await editListed(t,target.id,1);
+  if(target.preview&&rows.length)await show(t,0);
+ });return true;
+};
 function mount(){
  const old=[...app.querySelectorAll('[data-studio-module="manga"], [data-studio-module="manga-library"]')],nav=app.querySelector('.foxie-studio-entries');
  if(!active()){

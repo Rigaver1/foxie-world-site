@@ -822,12 +822,16 @@ function syncPublicHd(){
  }
 }
 function artShell(id){return idOK(id)?`<main class="fsap-view" id="fsap-view" data-art="${id}"><p role="status">Загружаю арт…</p></main>`:'<main class="fsap-view"><h1>Материал недоступен</h1><a href="#gallery">В Галерею</a></main>';}
+function openContentArt(trigger,id){
+ if(!enabled||(id!==null&&!idOK(id))||!canOpen(trigger)||dialog.open)return false;
+ open(trigger);if(id)openDraft(id);return true;
+}
 function openLibraryDraft(trigger,id){
  if(!mediaLibraryEnabled||!idOK(id)||!canOpen(trigger)||dialog.open)return;
  open(trigger);
  openDraft(id);
 }
-Object.defineProperty(window,'foxieStudioPublic',{value:Object.freeze({active:()=>enabled,artShell,previewURL:publicPreviewURL,list:publicList,livingFeed,newsActive:()=>newsEnabled,mediaLibraryActive:()=>mediaLibraryEnabled,shopActive:()=>shopEnabled,shopSetsActive:()=>shopSetsEnabled,shopCatalog:()=>publicJSON('shop/catalog'),openLibraryDraft,detail:publicDetail,register:registerAdapter})});
+Object.defineProperty(window,'foxieStudioPublic',{value:Object.freeze({active:()=>enabled,artShell,previewURL:publicPreviewURL,list:publicList,livingFeed,newsActive:()=>newsEnabled,mediaLibraryActive:()=>mediaLibraryEnabled,shopActive:()=>shopEnabled,shopSetsActive:()=>shopSetsEnabled,shopCatalog:()=>publicJSON('shop/catalog'),openLibraryDraft,openContentArt,detail:publicDetail,register:registerAdapter})});
 async function loadView(view){
  const id=view.dataset.art;if(view.dataset.loading)return;view.dataset.loading='1';
  const back=el('a',source==='feed'?'← В Ленту':'← В Галерею','fsap-back');back.href='#'+(source==='feed'?'feed':'gallery');

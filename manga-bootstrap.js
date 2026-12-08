@@ -3,7 +3,7 @@
  'use strict';
  if(location.origin!=='https://miafan.ru'||window.foxieStudioConfig?.enabled!==true)return;
  const revision='manga22';
- const url=name=>new URL('/'+name+'?v='+(name==='manga-health.js'?'manga27':name==='manga-catalog.js'?'manga24':name==='manga-reader.js'?'manga25':name.startsWith('foxie-studio-manga.')?'manga28':revision),location.origin).href;
+ const url=name=>new URL('/'+name+'?v='+(name==='manga-health.js'?'manga27':name==='manga-catalog.js'?'manga24':name==='manga-reader.js'?'manga25':name.startsWith('foxie-studio-manga.')?'content1':revision),location.origin).href;
  const loaded=new Map();
  function asset(name,style=false){
   if(loaded.has(name))return loaded.get(name);
