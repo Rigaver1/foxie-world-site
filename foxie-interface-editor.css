@@ -1,0 +1,13 @@
+.fui-editor {display:grid;gap:12px;color:inherit;min-width:0}
+.fui-layout {display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,3fr);gap:18px}
+.fui-layout > * {min-width:0}
+.fui-layout fieldset {display:grid;gap:12px;align-content:start;margin:0}
+.fui-layout label {display:grid;gap:6px;min-width:0}
+.fui-layout input,.fui-layout select {max-width:100%}
+.fui-layout button,.fui-layout select {min-height:44px}
+.fui-layout [aria-pressed=true] {outline:1px solid currentColor}
+.fui-layout :focus-visible {outline:2px solid #ffabd1;outline-offset:2px}
+.fui-layout canvas:not([hidden]) {display:block;width:100%;height:auto;touch-action:none;cursor:grab;background:#141219}
+.fui-layout canvas.fui-phone {max-width:393px}
+.fui-layout canvas.fui-circle {width:min(192px,100%);border-radius:50%}
+@media (max-width:680px) {.fui-layout {grid-template-columns:minmax(0,1fr)}}

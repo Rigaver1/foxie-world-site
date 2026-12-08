@@ -72,6 +72,12 @@ function studioPath(path,method){
  if(path.length>256)return '';
  const endpoint=path.slice('/api/v1/'.length);
  if(!path.startsWith('/api/v1/'))return '';
+ if(window.foxieInterfaceConfig?.enabled===true){
+  const match=/^studio\/interface\/([a-z]+(?:[.][a-z]+){1,2})(?:\/(source|save|publish|restore|rollback))?$/.exec(endpoint);
+  const allow=new Set(['characters.quiz','home.hero','home.library','home.story','home.manga','home.collections','home.studio','feed.hero','feed.studio','manga.hero','manga.collector','shop.hero','home.heroines.mia','characters.stage.mia','characters.scene.mia','characters.profile.mia','characters.roster.mia','characters.compare.mia','feed.author.mia','gallery.filter.emi','home.heroines.emi','characters.stage.emi','characters.scene.emi','characters.profile.emi','characters.roster.emi','characters.compare.emi','feed.author.emi','gallery.filter.akane','home.heroines.akane','characters.stage.akane','characters.scene.akane','characters.profile.akane','characters.roster.akane','characters.compare.akane','feed.author.akane','gallery.filter.rin','home.heroines.rin','characters.stage.rin','characters.scene.rin','characters.profile.rin','characters.roster.rin','characters.compare.rin','feed.author.rin','gallery.filter.yuna','home.heroines.yuna','characters.stage.yuna','characters.scene.yuna','characters.profile.yuna','characters.roster.yuna','characters.compare.yuna','feed.author.yuna','characters.pick.gallery','characters.pick.manga','characters.pick.akane','characters.pick.feed','gallery.hero','gallery.filter.mia','club.hero','club.experience.arts','club.experience.chapters','club.experience.collections','club.experience.products','club.plan.basic','club.plan.premium','club.plan.vip','club.vault','club.lounge','club.promo']);
+  if(match&&allow.has(match[1])&&(method==='GET'&&(!match[2]||match[2]==='source')
+     ||method==='POST'&&['save','publish','restore','rollback'].includes(match[2])))return endpoint;
+ }
  if(window.foxieMangaFeatures?.studio===true){
   const manga=studioMangaPath(endpoint,method);
   if(manga)return manga;
@@ -127,7 +133,9 @@ function uploadRequest(url, method, headers, body, progress, signal){
  });
 }
 async function studioRequest(path,{method='GET',body,headers,onUploadProgress,signal}={}){
- const base=studioDestination(),endpoint=studioPath(path,method);
+ const endpoint=studioPath(path,method), browserBase=studioDestination();
+ const base=browserBase===STUDIO_EDGE&&endpoint.startsWith('studio/interface/')
+   ? STUDIO_ORIGIN+'/functions/v1/foxie-interface/' : browserBase;
  if(!base||!endpoint)throw new Error('Unsupported Studio request');
  if(!admin())throw Object.assign(new Error('Studio session required'),{code:'SESSION_REQUIRED'});
  const ticket=epoch, active=current, args=new Headers();
@@ -139,7 +147,7 @@ async function studioRequest(path,{method='GET',body,headers,onUploadProgress,si
  if(onUploadProgress&&(!endpoint.endsWith('/upload')||!(body instanceof Blob)))throw new Error('Unsupported Studio upload');
  const response=onUploadProgress
   ?await uploadRequest(base+endpoint,method,args,body,onUploadProgress,signal)
-  :await fetch(base+endpoint,{method,headers:args,body,credentials:base===STUDIO_EDGE?'omit':'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
+  :await fetch(base+endpoint,{method,headers:args,body,credentials:base.startsWith('https:')?'omit':'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(25000)});
  if(ticket!==epoch||!admin())throw Object.assign(new Error('Studio session changed'),{code:'SESSION_REQUIRED'});
  if(response.status===403&&active===current){
   // Edge or VPN proxy denial is not an authoritative role lookup. Fail closed
