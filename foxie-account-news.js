@@ -343,7 +343,33 @@ async function mangaProgress(chapter,release,position,signal){
   return valid(progress.fragment)&&valid(progress.full)?{fragment:progress.fragment,full:progress.full}:null;
  }catch{return null;}
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,openLogin:openFrom}),writable:false,configurable:false});
+// A narrow transport for public editorial associations and admin writes. No auth tokens leave this closure.
+async function heroLinks(op,payload){
+ if(location.origin!=='https://miafan.ru'||(API!==STUDIO_ORIGIN&&API!==STUDIO_ORIGIN+'/'))throw Error('Links are unavailable');
+ const kind=k=>['chapter','news','shop'].includes(k);
+ const target=x=>x&&kind(x.kind)&&typeof x.id==='string'&&clubId.test(x.id);
+ const write=op==='save', active=current, ticket=epoch;
+ let body;
+ if(write){
+  if(!admin()||!target(payload)||!Number.isSafeInteger(payload.version)||payload.version<0||payload.version>2147483647||
+    !Array.isArray(payload.heroIds)||payload.heroIds.length>5||payload.heroIds.some(h=>!['MIA','EMI','AKANE','RIN','YUNA'].includes(h)))throw Error('Invalid association');
+  body={p_kind:payload.kind,p_id:payload.id,p_heroes:payload.heroIds,p_version:payload.version};
+ }else{
+  if(op!=='read'||!Array.isArray(payload)||payload.length>100||payload.some(x=>!target(x)))throw Error('Invalid associations');
+  body={p_targets:payload.map(({kind,id})=>({kind,id}))};
+ }
+ const name=write?'foxie_hero_links_save':'foxie_hero_links_public';
+ const headers={apikey:KEY,'Content-Type':'application/json'};
+ if(write)headers.Authorization='Bearer '+active.token;
+ const r=await fetch(STUDIO_ORIGIN+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(body),
+    credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(9000)});
+ if(write&&(active!==current||ticket!==epoch||!admin()))throw Error('Session changed');
+ if(!r.ok)throw Object.assign(Error('Association unavailable'),{status:r.status});
+ const data=await r.json();
+ if(write&&(active!==current||ticket!==epoch||!admin()))throw Error('Session changed');
+ return data;
+}
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,openLogin:openFrom}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function paint(msg=''){
