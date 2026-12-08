@@ -78,6 +78,13 @@ function studioPath(path,method){
  }
  if(method==='POST'&&new RegExp('^studio/artworks/'+STUDIO_UUID+'/(?:viewer|teaser)$').test(endpoint))return endpoint;
  if(endpoint==='studio/shop/products'&&['GET','POST'].includes(method))return endpoint;
+ {
+  const u=STUDIO_UUID, prefix='^studio/shop/(?:art|manga)/';
+  const matches=s=>new RegExp(prefix+s+'$').test(endpoint);
+  if(method==='GET'&&(matches('(?:sets|sources)(?:\\?after='+u+')?')||matches('sets/'+u+'(?:/covers/'+u+'/preview)?')))return endpoint;
+  if(method==='POST'&&(matches('sets')||matches('sets/'+u+'/(?:publish|archive|covers/'+u+'/upload)')))return endpoint;
+  if(method==='PATCH'&&matches('sets/'+u))return endpoint;
+ }
  if(/^(?:GET|POST)$/.test(method)&&/^studio\/news-drafts(?:\?cursor=[A-Za-z0-9_-]{1,160})?$/.test(endpoint)
     &&(method==='GET'||endpoint==='studio/news-drafts'))return endpoint;
  if(['GET','PATCH'].includes(method)&&new RegExp('^studio/news-drafts/'+STUDIO_UUID+'$').test(endpoint))return endpoint;

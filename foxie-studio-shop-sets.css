@@ -1,0 +1,28 @@
+.fox-set-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.fox-set-actions h3{flex:1 0 100%;margin:0 0 .25rem}
+#foxie-shop-sets[open]{box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;
+ width:min(48rem,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);
+ margin:auto;padding:0;border:1px solid #756684;border-radius:16px;background:#1d1828;color:#fff4fc;color-scheme:dark}
+#foxie-shop-sets::backdrop{background:#100a1acc}
+#foxie-shop-sets [data-work]:not([hidden]){display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#foxie-shop-sets [data-work][hidden]{display:none}
+#foxie-shop-sets [data-pause]{padding:10px 16px}
+#foxie-shop-sets :is(form,.fox-set-selection,.fox-set-filters,.fox-set-series,[data-preview]:not([hidden])){display:grid;min-width:0;gap:8px;margin:12px 0}
+#foxie-shop-sets :is(form input,textarea,select){box-sizing:border-box;width:100%;margin-top:5px}
+#foxie-shop-sets :is(label,legend,li){overflow-wrap:anywhere}
+#foxie-shop-sets :is([data-status],[data-source-status]){min-height:1.3em;margin:8px 0}
+#foxie-shop-sets [data-source-status]:empty{display:none}
+#foxie-shop-sets :is(h3,h4){margin:8px 0}
+#foxie-shop-sets [data-source-list]{max-height:min(20rem,38dvh);overflow-y:auto;overscroll-behavior:contain}
+#foxie-shop-sets .fox-set-checkbox{display:flex;min-height:44px;align-items:center;gap:8px;padding:4px 8px;cursor:pointer}
+#foxie-shop-sets .fox-set-checkbox input{flex:none;width:1.125rem;height:1.125rem;accent-color:#966fe3}
+#foxie-shop-sets .fox-set-checkbox:has(input:disabled){cursor:default}
+#foxie-shop-sets .fox-set-volume{min-width:0;border:1px solid #65566e;border-radius:8px;margin:0;padding:0 8px 4px}
+#foxie-shop-sets .fox-set-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+#foxie-shop-sets [data-selected]{list-style:none;padding-inline-start:0;margin-block:0 .875rem}
+#foxie-shop-sets [data-selected] li{display:flex;align-items:center;justify-content:space-between;gap:8px;border-block-end:1px solid #65566e;padding:4px}
+#foxie-shop-sets .fox-set-help{font-size:.875rem;color:#d9cbe0}
+#foxie-shop-sets [data-preview]:not([hidden]){border:1px solid #65566e;border-radius:12px;padding:12px}
+#foxie-shop-sets [data-preview] img{width:min(100%,14rem);height:auto;max-height:20rem;object-fit:contain}
+#foxie-shop-sets [data-preview] p{overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:550px){#foxie-shop-sets[open]{width:calc(100% - 16px);max-height:calc(100dvh - 16px)}#foxie-shop-sets .foxie-publisher-actions button{flex:1 1 7rem}}

@@ -197,3 +197,36 @@
   window.addEventListener('foxie:studio-public-change',()=>{if(catalogSection?.isConnected)void loadCatalog(catalogSection);});
   sync();
 })();
+
+/* Load the Shop editor only for the existing verified Studio account, while
+   the public storefront and payment route remain unchanged. */
+(() => {
+ 'use strict';
+ if(location.origin!=='https://miafan.ru')return;
+ const root=document.getElementById('app');if(!root)return;
+ const eligible=()=>location.hash==='#admin'&&window.foxieAccount?.isAdmin()===true;
+ let pending=false,mounted=false,checked=0;
+ async function check(){
+  if(!eligible()||pending||mounted||Date.now()-checked<5000)return;
+  pending=true;checked=Date.now();
+  try{
+   const r=await fetch('https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/studio-art-health',
+    {cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(6000)});
+   if(!r.ok||!eligible())return;
+   const data=await r.json();if(!eligible()||data?.shopStudio!==true)return;
+   if(document.getElementById('foxie-shop-sets'))return;
+   if(!window.foxieShopStudioFeatures)Object.defineProperty(window,'foxieShopStudioFeatures',
+    {value:Object.freeze({studio:true,publish:data.shopSets===true,covers:data.shopCovers===true})});
+   if(!document.getElementById('foxie-shop-sets-style')){
+    const css=document.createElement('link');css.id='foxie-shop-sets-style';css.rel='stylesheet';css.href='/foxie-studio-shop-sets.css?v=pilot1';document.head.append(css);
+   }
+   const script=document.createElement('script');script.src='/foxie-studio-shop-sets.js?v=pilot1';
+   script.addEventListener('load',()=>{mounted=true;},{once:true});
+   script.addEventListener('error',()=>{script.remove();mounted=false;checked=0;},{once:true});
+   document.head.append(script);mounted=true;
+  }catch{}finally{pending=false;}
+ }
+ new MutationObserver(check).observe(root,{childList:true});
+ for(const name of ['hashchange','foxie:studio-session-change','foxie:studio-public-ready','online','focus'])window.addEventListener(name,check);
+ void check();
+})();
