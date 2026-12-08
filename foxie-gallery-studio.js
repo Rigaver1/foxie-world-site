@@ -488,3 +488,25 @@
  w.setInterval(schedule,5000);
  schedule();
 })(window,document);
+/* Smooth only deliberately public teaser pixels. Protected previews, native
+   letterboxing, and foreground controls are outside the filter. */
+(() => {
+ 'use strict';
+ if(location.origin!=='https://miafan.ru')return;
+ const publicTeaser='img[src^="https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/artworks/"][src$="/teaser"]';
+ const style=document.createElement('style');style.id='foxie-smooth-teaser';
+ style.textContent=`
+ #app .ob-gallery .fm3-studio-locked-tile > ${publicTeaser},
+ #app .ob-gallery [data-foxie-locked-showcase] > ${publicTeaser}{
+  image-rendering:auto;filter:blur(clamp(5px,1.3vw,10px));transform:scale(1.08)
+ }
+ dialog.fm3-view-dialog.fm3-studio-teaser-view .fm3-stage > ${publicTeaser},
+ #fsap-view .fsap-figure > [data-foxie-locked-showcase] > ${publicTeaser}{
+  image-rendering:auto;filter:blur(clamp(12px,4.2vw,28px))
+ }
+ dialog.fm3-view-dialog .fm3-film > button > ${publicTeaser}{
+  image-rendering:auto;filter:blur(3px)
+ }
+ `;
+ document.head.append(style);
+})();
