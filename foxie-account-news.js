@@ -727,6 +727,7 @@ watcher.observe(document.getElementById('navlinks'),{childList:true});
 function observeMobile(){const target=document.querySelector('#fm2-menu .fm2-menu-items');if(target)watcher.observe(target,{childList:true});syncEntries();}
 new MutationObserver(observeMobile).observe(document.body,{childList:true});
 observeMobile();
+profileMembership.sync();
 if(publicStudio&&location.hash==='#admin'&&typeof render==='function')render(false);
 if(resumeToken)renew(true);else if(!admin())goHomeIfAdmin();
 })();
