@@ -251,7 +251,8 @@ function status(text){
  note.removeAttribute('style');
  note.textContent=text;
 }
-function publicationNotice(){
+function publicationNotice(count=1){
+ window.dispatchEvent(new CustomEvent('foxie:studio-published',{detail:{scope:dialog,kind:'art',count}}));
  const note=part('status');
  const mark=el('span','✓');mark.setAttribute('aria-hidden','true');
  note.replaceChildren(mark,document.createTextNode(' '),el('strong','Опубликовано'),document.createTextNode(' · Арт уже в Галерее и Ленте.'));
@@ -587,7 +588,7 @@ function publishQueue(state){
   const published=batchRows.filter(r=>r.state==='published').length;
   const left=batchRows.length-published;
   batchText('Опубликовано: '+published+' из '+batchRows.length+'.'+(left?' Проверьте остальные файлы в очереди.':' Все арты появились в Галерее и Ленте.'));
-  if(published&&!left)publicationNotice();
+  if(published&&!left)publicationNotice(published);
   void syncList(t);
  });
 }

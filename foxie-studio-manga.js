@@ -478,6 +478,7 @@ function submit(publish){
      nextCover&&live.coverId!==nextCover.id)throw Error('Invalid release receipt');
    if(!memo.has('notified')){
     memo.set('notified',true);
+    window.dispatchEvent(new CustomEvent('foxie:studio-published',{detail:{scope:doc,kind:'manga'}}));
     window.dispatchEvent(new CustomEvent('foxie:manga-public-change',{detail:{chapterId:live.chapterId,feedId:live.feedId}}));
     window.dispatchEvent(new Event('foxie:studio-public-change'));
    }

@@ -292,6 +292,8 @@ export function mountInterfaceEditor(host, options={}) {
       if(!Number.isSafeInteger(result?.revision)||result.revision<=before.revision)throw new Error('Сервер не подтвердил новую версию. Обновите состояние редактора.');
       states.set(slot,{revision:result.revision,published:result.published===true,rollback:result.rollback===true});
       if(key==='restore'||key==='rollback') {closeImage(loaded?.image); sessions.delete(slot);loaded=null;}
+      if(key==='publish'&&result.published!==true)throw new Error('Сервер не подтвердил публикацию.');
+      if(key==='publish'&&!destroyed&&doc.defaultView)doc.defaultView.dispatchEvent(new doc.defaultView.CustomEvent('foxie:studio-published',{detail:{scope:host,kind:'interface'}}));
       status({publish:'Опубликовано.', save:'Черновик сохранён.',restore:'Исходное оформление восстановлено.',rollback:'Восстановлена предыдущая версия.'}[key]);
     } catch(e) {status(e.message||'Не удалось сохранить. Кадры не потеряны.');}
     finally {pending=false;if(!destroyed)paint();}

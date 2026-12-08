@@ -1,0 +1,86 @@
+#app .foxie-studio-shell[data-fox-workspace]{
+ --fx-surface:#211c27;--fx-line:#47374b;--fx-text:#f9eff9;--fx-muted:#d8c6d9;--fx-accent:#ff9bcc;
+ width:min(calc(100% - 24px),74rem);display:grid;grid-template-columns:14rem minmax(0,1fr);
+ gap:14px 22px;align-items:start;color:var(--fx-text);
+}
+.foxie-studio-shell[data-fox-workspace] > *{grid-column:2;min-width:0}
+.foxie-studio-shell[data-fox-workspace] > .fox-workspace-brand{grid-column:1/-1}
+.foxie-studio-shell[data-fox-workspace] > .fox-workspace-nav{grid-column:1;grid-row:2 / span 6}
+.fox-workspace-brand{padding:18px 22px;border:1px solid #553b51;border-radius:20px;background:linear-gradient(110deg,#35263b,#201923 62%);}
+.fox-workspace-brand>span{display:block;color:#ffb1d5;font-size:.73rem;font-weight:800;letter-spacing:.13em;margin-block-end:6px}
+.fox-workspace-nav{display:grid;align-content:start;gap:6px;padding:8px;background:#1a161e;border:1px solid var(--fx-line);border-radius:16px}
+#app .foxie-studio-shell .fox-workspace-nav button{background:transparent;border-color:transparent;text-align:left;display:grid;align-content:center;gap:3px}
+#app .foxie-studio-shell .fox-workspace-nav button[aria-pressed=true]{background:#43263d;color:#ffe1f0;border-color:#be6996}
+.fox-workspace-nav small{color:var(--fx-muted);font-size:.77rem}
+.fox-workspace-section{padding:5px 2px}
+.fox-workspace-section p{color:var(--fx-muted);margin:.35rem 0 0}
+#app [data-fox-workspace] .foxie-studio-panel{background:var(--fx-surface);border-color:var(--fx-line)}
+#app [data-fox-workspace] .foxie-studio-panel :is(button):not(:disabled):hover{border-color:var(--fx-accent)}
+#app [data-fox-workspace] [data-fox-workspace-actions]>h2,
+#app [data-fox-workspace] :is([data-studio-dashboard],[data-foxie-studio-content],[data-shop-set-actions],[data-fui-studio-entry],.foxie-studio-entries,[data-foxie-studio-tools]){display:none}
+#app [data-fox-workspace=art] :is(.foxie-studio-entries,[data-foxie-studio-content]),
+#app [data-fox-workspace=manga] :is(.foxie-studio-entries,[data-foxie-studio-content]),
+#app [data-fox-workspace=shop] :is([data-shop-set-actions],[data-foxie-studio-content]),
+#app [data-fox-workspace=status] [data-studio-dashboard]{display:grid}
+#app [data-fox-workspace] [data-foxie-studio-content]{grid-row:auto}
+#app [data-fox-workspace=interface] [data-fui-studio-entry]{display:block;margin:0!important}
+#app [data-fox-workspace=interface] [data-fui-studio-entry]>summary{display:none}
+#app :is([data-fox-workspace=shop],[data-fox-workspace=status]) [data-fox-workspace-actions]{display:none}
+#app [data-fox-workspace=shop] [data-fox-workspace-actions]:has([data-shop-set-actions]){display:grid}
+#app [data-fox-workspace=shop] [data-fox-workspace-actions]:has([data-shop-set-actions]) [data-foxie-studio-tools]{display:block}
+#app [data-fox-workspace=shop] [data-foxie-studio-tools] #foxie-account-studio-note{display:none}
+#app :is([data-fox-workspace=news],[data-fox-workspace=club],[data-fox-workspace=media]) [data-foxie-studio-tools]{display:block}
+#app [data-fox-workspace=art] .foxie-studio-entries [data-studio-module]:not([data-studio-module=arts]),
+#app [data-fox-workspace=manga] .foxie-studio-entries [data-studio-module=arts],
+#app [data-fox-workspace] [data-fox-content-tab],
+#app [data-fox-workspace] [data-fox-content-add],
+#app [data-fox-workspace] #foxie-account-studio-note > button,
+#app [data-fox-workspace] #foxie-account-studio-note > [data-fsap-availability]{display:none}
+#app [data-fox-workspace=news] #foxie-account-studio-note > :is([data-studio-news-entry],[data-studio-text-notes]:not([hidden])),
+#app [data-fox-workspace=media] #foxie-account-studio-note > [data-studio-media-entry],
+#app [data-fox-workspace=club] #foxie-account-studio-note > [data-club-members]{display:block}
+#app [data-fox-workspace] .fox-content-list li{background:#28212f;border-color:var(--fx-line)}
+#app [data-fox-workspace] .fox-content-actions :is(select,input){min-height:44px}
+#app [data-fox-workspace] [data-foxie-studio-tools]:empty::before,
+#app [data-fox-workspace=club] [data-foxie-studio-tools]:not(:has([data-club-members]))::before,
+#app [data-fox-workspace=media] [data-foxie-studio-tools]:not(:has([data-studio-media-entry]))::before,
+#app [data-fox-workspace=news] [data-foxie-studio-tools]:not(:has([data-studio-news-entry],[data-studio-text-notes]:not([hidden])))::before{
+ content:"Инструмент пока недоступен. Проверьте соединение и права аккаунта.";color:#d8c6d9;font-size:.92rem;
+}
+.fox-workspace-receipt{
+ z-index:2147483647;position:fixed;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);
+ box-sizing:border-box;width:min(22rem,calc(100vw - 32px));pointer-events:none;
+ padding:20px;display:grid;justify-items:center;gap:6px;text-align:center;border-radius:18px;
+ background:#102a20;color:#e3ffec;border:1px solid #73dca0;box-shadow:0 12px 55px #000b;font:inherit;
+ animation:fox-workspace-receipt .24s ease-out;
+}
+.fox-workspace-receipt>span{border-radius:50%;display:grid;place-items:center;width:34px;height:34px;background:#9aefba;color:#103023;font-weight:900}
+.fox-workspace-receipt>strong{font-size:1.22rem}
+.fox-workspace-receipt>small{font-size:.9rem}
+@keyframes fox-workspace-receipt{from{opacity:0;transform:translate(-50%,-46%)}}
+@media (prefers-reduced-motion:reduce){.fox-workspace-receipt{animation:none}}
+@media(max-width:760px){
+ #app .foxie-studio-shell[data-fox-workspace]{grid-template-columns:minmax(0,1fr);gap:10px;width:calc(100% - 20px)}
+ .foxie-studio-shell[data-fox-workspace] > *, .foxie-studio-shell[data-fox-workspace] > .fox-workspace-nav{grid-column:1;grid-row:auto}
+ .fox-workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app .foxie-studio-shell .fox-workspace-nav button{padding:7px 8px;min-height:44px}
+ .fox-workspace-nav small{display:none}
+}
+#app .foxie-studio-shell .fox-workspace-brand::before{
+ content:"ПАНЕЛЬ УПРАВЛЕНИЯ";display:block;color:#ffb1d5;font-size:.73rem;font-weight:800;letter-spacing:.13em;margin-block-end:6px
+}
+.foxie-studio-shell[data-fox-workspace]>[data-fox-workspace-actions],
+.foxie-studio-shell[data-fox-workspace]>[data-shop-set-actions]{order:1}
+.foxie-studio-shell[data-fox-workspace]>[data-foxie-studio-content]{order:2}
+body:has(#app [data-fox-workspace]) dialog.foxie-publisher[open]{border-color:#70576e;background-color:#211b28}
+body:has(#app [data-fox-workspace]) dialog.foxie-publisher .foxie-publisher-heading{border-color:#49384d}
+body:has(#app [data-fox-workspace]) dialog.foxie-publisher .foxie-publisher-actions{background:#2a2030;border-color:#554158}
+body:has(#app [data-fox-workspace]) dialog.foxie-publisher :is([data-status],[data-part=status]):not(:empty){
+ padding:9px 11px;background:#302437;border-inline-start:3px solid #d086b4;border-radius:8px;overflow-wrap:anywhere
+}
+#app [data-fox-workspace=interface] [data-fui-studio-entry]:not([open])>summary{display:list-item}
+#app [data-fox-workspace=shop] [data-fox-workspace-actions]:has([data-studio-shop-entry]),
+#app [data-fox-workspace=shop] [data-fox-workspace-actions]:has([data-studio-shop-entry]) [data-foxie-studio-tools],
+#app [data-fox-workspace=shop] [data-foxie-studio-tools] #foxie-account-studio-note:has([data-studio-shop-entry]),
+#app [data-fox-workspace=shop] #foxie-account-studio-note > [data-studio-shop-entry]{display:block}
+#app [data-fox-workspace] [data-foxie-studio-content] > .fox-content-actions:has([data-fox-content-tab]){display:none}

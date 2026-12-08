@@ -148,6 +148,7 @@ function write(kind){
   const fresh=selection?.revision===result.revision&&selection?.state===result.state;
   const message=fresh?(pubAction?'✓ Опубликовано в Ленте.':'Снято с публикации.'):'Запрос выполнен. Показана более новая редакция.';
   text(status,message);
+  if(fresh&&pubAction)window.dispatchEvent(new CustomEvent('foxie:studio-published',{detail:{scope:dialog,kind:'news'}}));
   try{await browse(t,true);}catch{if(alive(t))text(status,message+' Не удалось обновить список.');}
  });
 }

@@ -267,6 +267,7 @@
       }
       pending=null;resumePending=false;sets.set(saved.id,saved);adopt(saved);
       setStatus(job.action==='archive'?'Набор снят с витрины и сохранён в архиве.':job.action==='publish'?'Набор опубликован на витрине.':canPublish()?'Набор сохранён. Чтобы вывести изменения на витрину, опубликуйте набор.':'Черновик сохранён на сервере. На витрине его нет.');
+      if(job.action==='publish')window.dispatchEvent(new CustomEvent('foxie:studio-published',{detail:{scope:modal,kind:'shop'}}));
       if(job.action==='publish'||job.action==='archive'){window.dispatchEvent(new Event('foxie:shop-sets-changed'));window.dispatchEvent(new Event('foxie:studio-public-change'));}
     });
   }

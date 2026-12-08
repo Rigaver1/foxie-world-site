@@ -141,9 +141,9 @@
   section.dataset.foxieStudioContent='1';section.setAttribute('aria-label','Управление контентом');
   const title=node('h2','Управление контентом');
   const tabs=node('div');tabs.className='fox-content-actions';
-  const choices={};for(const [k,l] of Object.entries(labels)){choices[k]=button(l,()=>switchTab(k));tabs.append(choices[k]);}
+  const choices={};for(const [k,l] of Object.entries(labels)){choices[k]=button(l,()=>switchTab(k));choices[k].dataset.foxContentTab=k;tabs.append(choices[k]);}
   const actions=node('div');actions.className='fox-content-actions';
-  const add=button('Добавить арт',e=>editor(e.currentTarget,null));
+  const add=button('Добавить арт',e=>editor(e.currentTarget,null));add.dataset.foxContentAdd='';
   const refresh=button('Обновить',()=>{if(category==='manga'&&!volume)void pickManga('series');else void load();});
   const search=node('input');search.type='search';search.placeholder='Поиск по загруженному списку';search.setAttribute('aria-label','Искать по названию');search.addEventListener('input',display);
   const filter=node('select');filter.setAttribute('aria-label','Статус');
