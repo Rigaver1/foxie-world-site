@@ -70,8 +70,13 @@
   view.status.hidden=!text;view.status.textContent=text;
   view.actions.replaceChildren(...actions);
  }
+ function progressAllowed(){return account()?.mangaProgressAvailable?.()===true&&typeof account()?.mangaProgress==='function';}
+ function within(n,limit){return Number.isSafeInteger(n)&&n>=1&&n<=limit?n:0;}
  function pageError(error,current){
   const retry=button('Повторить',()=>void page());
+  if(error?.code==='MANGA_PAGE_LOCKED'&&current.resumeFallback&&current.position>current.chapter.freePages){
+   const fallback=current.resumeFallback;current.resumeFallback=0;current.position=fallback;void page();return;
+  }
   if(error?.code==='MANGA_PAGE_LOCKED'){
    const {chapter,position}=current;
    const firstLocked=chapter.tier&&chapter.freePages<chapter.pageCount
@@ -112,22 +117,33 @@
    await view.img.decode();
    if(token.signal.aborted||state!==current||document.hidden||blobUrl!==url||!active())return;
    if(current.lockedAt&&requested>=current.lockedAt){current.lockedAt=0;controls();}
-   view.img.hidden=false;message('');
+   view.img.hidden=false;message('');current.resumeFallback=0;
+   if(current.progressAllowed&&progressAllowed())void account().mangaProgress(current.id,current.chapter.release,requested,token.signal).catch(()=>{});
   }catch(error){if(!token.signal.aborted&&state===current&&active()){clearImage();pageError(error,current);}}
   finally{if(flight===token)flight=null;}
  }
  async function loadChapter(){
   const current=state;if(!current||!active())return;
-  stop();current.chapter=null;current.lockedAt=0;controls();view.title.textContent='Манга FOXIE';message('Открываем главу…');
+  stop();current.chapter=null;current.lockedAt=0;current.progressAllowed=false;controls();view.title.textContent='Манга FOXIE';message('Открываем главу…');
   const token=new AbortController();flight=token;
   try{
    const raw=await call('detail',{chapterId:current.id},token.signal);
    if(token.signal.aborted||state!==current||!active())return;
    const ch=model.chapter(raw);
    if(!ch||ch.chapterId!==current.id||ch.pageCount>200)throw Error('Invalid chapter');
+   const resume=current.resume;current.resume=null;current.resumeFallback=0;
+   let position=resume?.release===ch.release?within(resume.position,ch.pageCount):0;
+   if(!position&&!resume&&progressAllowed()){
+    const progress=await account().mangaProgress(current.id,ch.release,null,token.signal).catch(()=>null);
+    if(token.signal.aborted||state!==current||!active())return;
+    current.progressAllowed=progress!==null;
+    const fragment=within(progress?.fragment,ch.freePages);
+    const full=within(progress?.full,ch.pageCount);
+    position=Math.max(fragment,full);
+    if(ch.tier&&ch.freePages>0&&position>ch.freePages)current.resumeFallback=fragment||1;
+   }
    current.chapter=ch;
-   const resume=current.resume;current.resume=null;
-   current.position=resume?.release===ch.release&&resume.position<=ch.pageCount?resume.position:1;
+   current.position=position||1;
    view.title.textContent=ch.series+' · Глава '+ch.number+': '+ch.title;
    controls();await page();
   }catch(error){if(!token.signal.aborted&&state===current&&active()){
@@ -139,7 +155,7 @@
   if(!state?.chapter||!active())return;
   const target=state.position+delta;
   if(target<1||target>Math.min(state.chapter.pageCount,state.lockedAt||state.chapter.pageCount))return;
-  state.position=target;void page();
+  state.resumeFallback=0;state.position=target;void page();
  }
  function open(id,options={}){
   return openReader(id,options,null);

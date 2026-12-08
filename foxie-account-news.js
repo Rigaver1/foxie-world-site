@@ -273,7 +273,35 @@ async function mangaRequest(op,input={},signal){
 }
 
 const isStudioRecovering=()=>!admin()&&!!resumeToken&&(restoring||rolePending||recoveryPending);
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,mangaRequest,openLogin:openFrom}),writable:false,configurable:false});
+// This URL switch requests the pilot; only the backend can authorize a test account.
+const mangaProgressAvailable=()=>!embeddedAccount&&location.origin==='https://miafan.ru'&&
+ new URLSearchParams(location.search).get('qa-manga-progress')==='1'&&isSignedIn();
+async function mangaProgress(chapter,release,position,signal){
+ if(!mangaProgressAvailable()||
+  (API!==STUDIO_ORIGIN&&API!==STUDIO_ORIGIN+'/')||typeof chapter!=='string'||!clubId.test(chapter)||
+  !Number.isSafeInteger(release)||release<1||release>2147483647||
+  (position!==null&&(!Number.isSafeInteger(position)||position<1||position>200)))return null;
+ const active=current,ticket=epoch;
+ const limit=AbortSignal.timeout(position===null?1500:7000);
+ const cancel=signal?AbortSignal.any([signal,limit]):limit;
+ const stillActive=()=>!cancel.aborted&&ticket===epoch&&active===current&&isSignedIn();
+ if(!stillActive())return null;
+ try{
+  const path=position===null?'foxie_manga_progress':'foxie_manga_progress_save';
+  const body={p_chapter:chapter,p_release:release};
+  if(position!==null)body.p_page=position;
+  const response=await fetch(STUDIO_ORIGIN+'/rest/v1/rpc/'+path,{
+   method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+active.token,'Content-Type':'application/json'},
+   body:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error',signal:cancel
+  });
+  if(!stillActive()||!response.ok||response.headers.get('Content-Type')?.split(';')[0]!=='application/json')return null;
+  const progress=await response.json();
+  if(!stillActive()||progress?.chapterId!==chapter||progress.release!==release)return null;
+  const valid=n=>n===null||Number.isSafeInteger(n)&&n>=1&&n<=200;
+  return valid(progress.fragment)&&valid(progress.full)?{fragment:progress.fragment,full:progress.full}:null;
+ }catch{return null;}
+}
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,mangaRequest,mangaProgressAvailable,mangaProgress,openLogin:openFrom}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function paint(msg=''){
