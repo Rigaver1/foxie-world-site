@@ -7084,6 +7084,9 @@ const foxHeroTraits=[
 ];
 const foxCharacterAxes = ['Доброта','Решительность','Забота','Независимость','Харизма','Энергия'];
 const foxHeroTabs=['Арты','Манга','Публикации','Эксклюзивы'];
+const foxLiveHeroSlot=(key,h)=>window.foxieHeroContent?.slot(key,h)||'<p role="status">Загружаем публикации…</p>';
+const foxLiveHeroCount=(key,h)=>window.foxieHeroContent?.count(key,h)||'…';
+const foxLiveHeroTraits=hs=>hs.length?'<div class="fox-character-traits" style="display:grid;gap:12px">'+hs.map(h=>'<div><strong>'+esc(h[0])+'</strong><p>'+esc(foxHeroTraits[heroes.indexOf(h)][2].join(' · '))+'</p></div>').join('')+'</div>':'<p>Выберите хотя бы одну героиню.</p>';
 let foxHeroFavoritesOnly=false, foxHeroNextProfile=null, foxHeroCompare=new Set([0,1,2,3,4]), foxHeroRecommendationOffset=0;
 function foxHeroLinked(record,h,legacy=record.hero) {
   const identities=h.slice(0,3).map(value=>value.toLowerCase());
@@ -7102,7 +7105,7 @@ function foxHeroCard(h) {
   return `<article class="fxheroCard fox-character-card" style="--hc:${heroColors[index]}"><button class="fxportrait" aria-label="Профиль: ${h[0]}" onclick="foxHeroNavigate(${index},'Арты')">${img(V3['char'+index],h[0])}</button>
     ${index===0?'<span class="tag">★ Главная героиня</span>':''}<button class="fox-shop-wish" aria-pressed="${favor}" aria-label="Фаворит: ${h[0]}" data-hero-favorite="${index}" onclick="foxHeroFavorite(${index})">${I('heart')}</button>
     <div class="fxcharcopy"><h2><button class="fox-hero-name" onclick="foxHeroNavigate(${index},'Арты')">${h[0].toUpperCase()}</button></h2><h3>${intro}</h3><p>${desc}</p><div class="fox-character-traits">${traits.map(label=>`<span>${label}</span>`).join('')}</div>
-    <div class="fox-character-count"><span>${I('book')} ${foxHeroChapters(h).length} глав</span><span>${I('image')} ${foxHeroArt(h).length} работ</span><span aria-label="Общее число поклонников недоступно">♡ —</span></div>
+    <div class="fox-character-count"><span>${I('book')} ${foxLiveHeroCount('chapters',h)} глав</span><span>${I('image')} ${foxLiveHeroCount('arts',h)} работ</span></div>
     <button class="btn small" onclick="foxHeroNavigate(${index},'Эксклюзивы')">Премиум-контент ✦</button><div class="fox-character-links">
     <button class="filter" onclick="openHeroGallery('${h[0]}')">Галерея</button><button class="filter" onclick="foxHeroNavigate(${index},'Манга')">Манга</button><button class="filter" onclick="foxHeroNavigate(${index},'Публикации')">Истории</button></div></div></article>`;
 }
@@ -7160,27 +7163,12 @@ function foxHeroCurrentTab(hero) {
   const saved=history.state?.foxHeroProfile;
   return saved?.id===id&&foxHeroTabs.includes(saved.tab)?saved.tab:foxHeroTabs[0];
 }
-function foxHeroRadar() {
-  const point = (index, radius)=> {
-    const angle=Math.PI*index/3-Math.PI/2;
-    return [115+Math.cos(angle)*radius, 73+Math.sin(angle)*radius];
-  };
-  const ring = radius=>foxCharacterAxes.map((_,i)=>point(i,radius).join(',')).join(' ');
-  return `<svg viewBox="0 0 230 146" role="img" aria-label="Условное сравнение героинь"><g fill="none" stroke="#ad82ab" stroke-width=".7">
-    ${[20,34,48,61].map(radius=>`<polygon points="${ring(radius)}"/>`).join('')}
-    ${foxCharacterAxes.map((_,i)=>{const [x,y]=point(i,61);return `<line x1="115" y1="73" x2="${x}" y2="${y}"/>`;}).join('')}</g>
-    ${[...foxHeroCompare].map(i=>`<polygon data-hero-series="${i}" points="${foxHeroTraits[i][3].map((value,index)=>point(index,value*12).join(',')).join(' ')}" fill="${heroColors[i]}28" stroke="${heroColors[i]}" stroke-width="1.5"/>`).join('')}
-    <g fill="#ffe5f4" font-size="8" text-anchor="middle">${foxCharacterAxes.map((label,i)=>{const [x,y]=point(i,70);return `<text x="${x+(i%3===0?0:Math.sign(x-115)*22)}" y="${y+2}">${label}</text>`;}).join('')}</g></svg>`;
-}
+function foxHeroRadar(){return foxLiveHeroTraits([...foxHeroCompare].map(i=>heroes[i]));}
 function foxHeroCompareSet(index, on) {
   if(on) foxHeroCompare.add(index); else foxHeroCompare.delete(index);
   document.getElementById('fox-hero-radar').innerHTML=foxHeroRadar();
 }
-function foxHeroCompareTable() {
-  const selected=[...foxHeroCompare];
-  modal(`<h2>Сравнение героинь</h2><p>Демонстрационная шкала от 1 до 5. Это условный пример, а не утверждённые характеристики персонажей.</p>
-    ${selected.length?`<table class="fox-hero-table"><thead><tr><th>Героиня</th>${foxCharacterAxes.map(label=>`<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${selected.map(i=>`<tr><th scope="row">${heroes[i][0]}</th>${foxHeroTraits[i][3].map(value=>`<td>${value}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p>Выберите хотя бы одну героиню на диаграмме.</p>'}`,true);
-}
+function foxHeroCompareTable(){modal('<h2>Сравнение героинь</h2>'+foxLiveHeroTraits([...foxHeroCompare].map(i=>heroes[i])),true);}
 const foxHeroQuiz = [
   ['Что ты ценишь в друзьях?',['Заботу','Надёжность','Оптимизм','Свободу','Искренность']],
   ['Какой вечер тебе ближе?',['Встреча за чаем','Прогулка по городу','Концерт друзей','Наушники и ночной город','Уютная книга']],
@@ -7271,11 +7259,8 @@ function foxHeroPostCard(post) {
   return `<article class="card"><button class="cover" aria-label="Открыть: ${name}" data-post-id="${id}" onclick="foxHeroOpenNews(this.dataset.postId)">${img(post.image,post.title)}</button><div class="card-body"><h3>${name}</h3><small>${esc(post.type||'Публикация')}</small><button class="link" data-post-id="${id}" onclick="showPost(this.dataset.postId)">Обсуждение</button></div></article>`;
 }
 function foxCharactersPage() {
-  const updates=heroes.flatMap(foxHeroPosts);
-  const distinct=[...new Map(updates.map(p=>[p.id,p])).values()].sort((a,b)=>fx43Date(b)-fx43Date(a));
   const carousel=(items,index,step)=>items.length?Array.from({length:Math.min(step,items.length)},(_,i)=>items[((index+i)%items.length+items.length)%items.length]):[];
   const favorites=(S.favoriteHeroes||[]);
-  const products=foxShopEntries().filter(item=>recordKind(item)==='products'&&foxShopType(item)==='Коллекции'&&heroes.some(hero=>foxHeroLinked(item,hero))).slice(0,5);
   const recs=[[A.group,'Галерея героинь','gallery'],[V3.chapter,'Манга FOXIE','manga'],[V3.char2,'Истории Акане','hero-AKANE'],[V3.char0,'Публикации FOXIE','feed']];
   return fxShell(foxGroupHero('V5-02','FOXIE WORLD / ГЕРОИНИ','НАШИ','ГЕРОИНИ','Пять уникальных лисичек. Пять характеров. Одна история.',
     `<button class="btn" onclick="foxHeroChooseFavorite()">Выбрать любимую героиню</button><button class="btn outline" onclick="foxClubJump('fox-hero-compare')">Сравнить героинь</button>`,
@@ -7284,19 +7269,17 @@ function foxCharactersPage() {
     <button class="filter" aria-pressed="${foxHeroFavoritesOnly}" data-hero-favorites-filter onclick="foxHeroToggleFavorites(this)">♡ Мои фавориты</button></div>
     <div class="fxheroCards" data-ref="V5-04">${heroes.filter(h=>!foxHeroFavoritesOnly||favorites.includes(h[1])).map(foxHeroCard).join('')||'<p class="empty">Вы пока не добавили героинь в фавориты.</p>'}</div></section>
     <div class="fox-char-pair"><section class="fxpanel" tabindex="-1" id="fox-hero-compare" data-ref="V5-05">
-      ${fxHead('Сравнение героинь','Условная шкала · демо')}<div class="fox-compare-layout"><div id="fox-hero-radar">${foxHeroRadar()}</div><div>${heroes.map((h,i)=>`<label class="fox-hero-toggle" style="--hero-accent:${heroColors[i]}"><input type="checkbox" aria-label="${h[0]}" ${foxHeroCompare.has(i)?'checked':''} onchange="foxHeroCompareSet(${i},this.checked)">${h[0]}${img(A[h[3]])}</label>`).join('')}</div></div>
+      ${fxHead('Сравнение героинь','Характеры героинь')}<div class="fox-compare-layout"><div id="fox-hero-radar">${foxHeroRadar()}</div><div>${heroes.map((h,i)=>`<label class="fox-hero-toggle" style="--hero-accent:${heroColors[i]}"><input type="checkbox" aria-label="${h[0]}" ${foxHeroCompare.has(i)?'checked':''} onchange="foxHeroCompareSet(${i},this.checked)">${h[0]}${img(A[h[3]])}</label>`).join('')}</div></div>
       <button class="btn small" onclick="foxHeroCompareTable()">Подробное сравнение →</button></section>
     <section class="fxpanel fox-hero-quiz" style="--quiz-cover:url(${V3.gallery8})" data-ref="V5-06"><h2>Какая героиня<br>тебе ближе?</h2><p>8 вопросов · ≈3 мин. Развлекательный тест, не психологическая диагностика.</p><button class="btn" onclick="foxHeroQuizStart()">Пройти тест →</button></section></div>
     <section data-ref="V5-07"><div class="fxhead"><h2>Новое о героинях</h2><button class="fox-hero-light-action" onclick="go('feed')">Все обновления →</button></div>
-      ${distinct.length?`<div class="fox-char-news fox-char-cards" tabindex="0" role="region" aria-label="Новости героинь, горизонтальная прокрутка">${distinct.map(p=>`<article class="card"><button class="cover" aria-label="Открыть: ${esc(p.title)}" data-post-id="${esc(p.id)}" onclick="foxHeroOpenNews(this.dataset.postId)">${img(p.image,p.title)}</button><div class="card-body"><h3 title="${esc(p.title)}">${esc(p.title)}</h3><small>${fx43Date(p)>1?new Date(fx43Date(p)).toLocaleDateString('ru-RU'):'Демо'}</small></div></article>`).join('')}</div>`:'<p>Свежих публикаций пока нет.</p>'}</section>
-    <section data-ref="V5-08"><div class="fxhead"><h2>Рекомендуемые наборы</h2><p>Персональные наборы героинь</p><button class="fox-hero-light-action" onclick="foxHeroOpenBundles()">Все наборы →</button></div>
-      ${products.length?`<div class="fox-char-cards">${products.map(foxShopCard).join('')}</div>`:'<p class="empty">Персональные наборы появятся после публикации в FOXIE Studio.</p>'}</section>
+      ${foxLiveHeroSlot('updates')}</section>
+    <section data-ref="V5-08"><div class="fxhead"><h2>Рекомендуемые наборы</h2><p>Персональные наборы героинь</p><a class="fox-hero-light-action" href="#shop">Все наборы →</a></div>
+      ${foxLiveHeroSlot('bundles')}</section>
     <div class="fox-char-pair"><section data-ref="V5-09">${fxHead('Тебе может понравиться')}<div class="fox-char-recs">
     ${carousel(recs,foxHeroRecommendationOffset,3).map(([image,label,target])=>`<button class="card" onclick="${target==='hero-AKANE'?"foxHeroNavigate(2,'Публикации')":target==='gallery'?"openHeroGallery('Все')":"go('"+target+"')"}">${img(image)}<b>${label}</b></button>`).join('')}</div>
     <div class="fox-hero-carousel" aria-label="Карусель рекомендаций"><button class="link" aria-label="Назад: рекомендации" data-hero-carousel-control="recs-back" onclick="foxHeroRotate(this,'recs',-1)">‹</button><button class="link" aria-label="Вперёд: рекомендации" data-hero-carousel-control="recs-forward" onclick="foxHeroRotate(this,'recs',1)">›</button></div></section>
-    <section class="fxpanel fox-hero-follow" data-ref="V5-10">${fxHead('Следи за любимыми героинями')}<p>Выбери публикации, которые хочешь видеть в локальных уведомлениях.</p>
-      <button class="btn" onclick="foxHeroWatch()">♡ Подписаться на героинь</button>
-      <div>${['Новости и релизы','Арты и истории','Эксклюзивы','Акции и наборы'].map((label,i)=>`<label><input type="checkbox" aria-label="${label}" ${(S.heroNoticeCategories||[true,true,true,true])[i]?'checked':''} onchange="foxHeroNotice(${i},this)">${label}</label>`).join('')}</div></section></div>
+    </div>
     ${foxClubPremiumCard('characters')}</div>`);
 }
 // These small prompts are editorial proposals, never presented as confirmed canon.
@@ -7402,14 +7385,11 @@ function foxHeroPickPortrait(source,index) {
     button.setAttribute('aria-pressed',String(button===source));
 }
 function foxHeroPage(hero) {
-  const tab=foxHeroCurrentTab(hero),index=heroes.indexOf(hero), arts=foxHeroArt(hero), posts=foxHeroPosts(hero), chapters=foxHeroChapters(hero);
-  const exclusives=[...arts.filter(a=>a.access!=='free'),...foxShopEntries().filter(item=>recordKind(item)==='products'&&foxHeroLinked(item,hero))];
-  const choices=foxHeroPortraitChoices(hero,index,arts);
+  const tab=foxHeroCurrentTab(hero),index=heroes.indexOf(hero);
+  const choices=foxHeroPortraitChoices(hero,index,[]);
   const active=choices.find(a=>a.id===foxHeroChosenArtwork.get(hero[1]))||choices[0];
-  const [manner,sweets,habit]=foxHeroDraftFacts[index];
   const summary=index===0?'Добрая, решительная и заботливая. Поддерживает друзей и верит в лучшее.':foxHeroTraits[index][2].join(' · ');
-  const content = tab==='Арты'?arts.map(a=>`<button class="card fox-hero-art" data-art-id="${esc(a.id)}" onclick="ivOpen(this.dataset.artId,'fox-hero:${hero[1]}')">${img(access(a)?a.image:a.preview||A.shop5,a.title)}<strong>${esc(a.title)}</strong></button>`).join(''):
-    tab==='Публикации'?posts.map(foxHeroPostCard).join(''):tab==='Манга'?chapters.map(foxMangaRow).join(''):exclusives.map(foxShopCard).join('');
+  const content=foxLiveHeroSlot(({Арты:'arts',Манга:'chapters',Публикации:'posts',Эксклюзивы:'exclusive'})[tab]||'arts',hero);
   return fxShell('',`<section class="fox-hero-profile" style="--hero-accent:${heroColors[index]}"><button class="fox-hero-light-action fox-hero-profile-back" onclick="go('characters')">← Назад</button>
     <div class="fxpanel fox-hero-profile-main">
       <div class="fox-hero-profile-art">
@@ -7417,18 +7397,17 @@ function foxHeroPage(hero) {
         ${choices.length>1?`<div class="fox-hero-art-choices" role="group" aria-label="Выбрать иллюстрацию">${choices.map((item,i)=>`<button aria-label="${i+1}. ${esc(item.title)}" aria-pressed="${item.id===active.id}" data-portrait-id="${esc(item.id)}" onclick="foxHeroPickPortrait(this,${index})">${img(item.src,'')}</button>`).join('')}</div>`:''}
       </div>
       <div class="fox-hero-profile-copy"><span class="kicker">FOXIE WORLD / ГЕРОИНИ</span><h1>${hero[0]}</h1><p class="fox-hero-summary">${summary}</p>
-        <p class="fox-hero-profile-counts" aria-label="Опубликованные материалы героини"><span>Арты: ${arts.length}</span><span>Главы: ${chapters.length}</span><span>Публикации: ${posts.length}</span></p>
+        <p class="fox-hero-profile-counts" aria-label="Опубликованные материалы героини"><span>Арты: ${foxLiveHeroCount('arts',hero)}</span><span>Главы: ${foxLiveHeroCount('chapters',hero)}</span><span>Истории: ${foxLiveHeroCount('posts',hero)}</span></p>
         <div class="fox-hero-profile-actions">
           <button class="btn ${followed(hero[0])?'outline':''}" data-hero-profile-follow aria-pressed="${followed(hero[0])}" onclick="foxHeroFollowProfile(this,${index})">${followed(hero[0])?'✓ Вы подписаны':'+ Следить'}</button>
           <button class="filter" aria-pressed="${(S.favoriteHeroes||[]).includes(hero[1])}" data-hero-favorite="${index}" onclick="foxHeroFavorite(${index})">♡ Фаворит</button><button class="btn outline" onclick="openHeroGallery('${hero[0]}')">Галерея героини</button>
         </div>
-        <div class="fox-hero-facts"><h2>Детали о героине <small>Редакционный черновик</small></h2>
-          <dl><div><dt>Манера</dt><dd>${manner}</dd></div><div><dt>Любимые сладости</dt><dd>${sweets}</dd></div><div><dt>Привычки</dt><dd>${habit}</dd></div></dl>
+        <div class="fox-hero-facts"><h2>Характер</h2><div class="fox-character-traits">${foxHeroTraits[index][2].map(label=>`<span>${esc(label)}</span>`).join('')}</div>
         </div>
       </div>
     </div>
     <div class="fxbar" role="group" aria-label="Материалы героини">${foxHeroTabs.map(value=>`<button class="filter ${tab===value?'active':''}" aria-pressed="${tab===value}" data-hero-tab onclick="foxHeroSelectTab('${hero[1]}','${value}')">${value}</button>`).join('')}</div>
-    <div class="${tab==='Манга'?'':'fox-char-cards'}">${content||'<p>Здесь пока нет опубликованных материалов.</p>'}</div></section>`);
+    <div>${content}</div></section>`);
 }
 
 const foxSearchKinds = ['Все','Героини','Иллюстрации','Манга','Публикации','Товары','Коллекции'];
@@ -12438,7 +12417,7 @@ mrClose=function(back=true){
     if(show('filter',button))el.querySelector('[data-g-action=dismiss]')?.focus();
   }
   function view(id,ids,button){
-    if((!active()&&!(route()==='feed'&&window.foxieGalleryStudio?.record(id)?.studioPublicArt))||!record(id)||overlay?.open)return false;
+    if((!active()&&!((route()==='feed'||route()==='characters'||/^hero-(?:MIA|EMI|AKANE|RIN|YUNA)$/.test(route()))&&window.foxieGalleryStudio?.record(id)?.studioPublicArt))||!record(id)||overlay?.open)return false;
     const queue=[...new Set((ids?.length?ids:artList().map(a=>a.id)).filter(x=>record(x)))];
     if(!queue.includes(id))queue.unshift(id);
     const source=(button?.closest?.('[data-g-card]')||button)?.getBoundingClientRect?.();
@@ -13706,38 +13685,31 @@ const grid=rows=>rows.length?`<div class="fh-grid">${rows.map(itemCard).join('')
 const horizontal=rows=>rows.length?`<div class="fh-scroll" role="region" aria-label="Обновления героинь" tabindex="0">${rows.map(itemCard).join('')}</div>`:'<p>Свежих публикаций пока нет.</p>';
 const packs=h=>foxShopEntries().filter(x=>recordKind(x)==='products'&&foxShopType(x)==='Коллекции'&&(h?foxHeroLinked(x,h):heroes.some(i=>foxHeroLinked(x,i))));
 function roster(){
-  const posts=[...new Map(heroes.flatMap(foxHeroPosts).map(p=>[p.id,p])).values()].sort((a,b)=>fx43Date(b)-fx43Date(a));
   const picks=[[A.group,'Галерея героинь','gallery'],[V3.chapter,'Манга FOXIE','manga'],[face(2),'Истории Акане','hero-AKANE'],[A.feed3,'Публикации FOXIE','feed']];
   return shell(mast('Наши <em>героини</em>','FOXIE WORLD / ГЕРОИНИ','Пять характеров. Одна история.',homeCover(),
       `<div class="fh-actions">${button('Выбрать героиню','scroll','fh-catalog')}${link('Сравнить','hero-compare')}</div>`)
     +section('Героини FOXIE',allCards(),'fh-catalog',button('Мои фавориты','only','',pressed(onlyFav)))
-    +section('Новое о героинях',horizontal(posts),'',link('Все обновления','feed'))
-    +section('Рекомендуемые наборы',grid(packs().slice(0,6)),'',button('Все наборы','bundles'))
+    +section('Новое о героинях',foxLiveHeroSlot('updates'),'',link('Все обновления','feed'))
+    +section('Рекомендуемые наборы',foxLiveHeroSlot('bundles'),'',link('Все наборы','shop'))
     +section('Тебе может понравиться',`<div class="fh-grid fh-picks">${picks.map(([src,title,where])=>`<a class="fh-mini" href="#${where}">${img(src)}<strong>${title}</strong></a>`).join('')}</div>`)
-    +section('Следи за любимыми героинями',`<div class="fh-actions">${heroes.map(h=>button((subscribed(h)?'✓ ':'+ ')+label(h),'follow',h[1],pressed(subscribed(h)))).join('')}</div>
-    <div class="fh-notices">${['Новости и релизы','Арты и истории','Эксклюзивы','Акции и наборы'].map((v,i)=>`<label><input type="checkbox" data-fh-note="${i}" ${(S.heroNoticeCategories||[true,true,true,true])[i]?'checked':''}> ${v}</label>`).join('')}</div>`)
     +foxClubPremiumCard('characters'));
 }
 function profile(h){
   const i=index(h),id=h[1], name=label(h);
-  const content={arts:foxHeroArt(h),chapters:foxHeroChapters(h),posts:foxHeroPosts(h)};
-  content.exclusive=[...content.arts.filter(a=>foxEntitlement(a).basis!=='free'),...content.chapters.filter(a=>foxEntitlement(a).basis!=='free'),...packs(h)];
   const chosen=prefs.get(id)||'overview';
-  const options=foxHeroPortraitChoices(h,i,content.arts);
+  const options=foxHeroPortraitChoices(h,i,[]);
   const selected=options.find(p=>p.id===portrait.get(id))||options[0];
   const sample=options.length>1?`<div class="fh-portraits" role="group" aria-label="Портреты героини">${options.map((option,n)=>
     `<button type="button" data-fh="portrait" data-id="${esc(option.id)}" ${pressed(option.id===selected.id)} aria-label="${n+1}. ${esc(option.title)}">${img(option.src)}</button>`).join('')}</div>`:'';
-  const draft=foxHeroDraftFacts[i];
   const description=foxHeroTraits[i].slice(0,2).join(' ');
-  const contents=chosen==='overview'?section('Иллюстрации',grid(content.arts.slice(0,4)),'',button('Все работы','tab','arts'))+
-    section('Манга',grid(content.chapters.slice(0,3)),'',button('Все главы','tab','chapters'))+
-    section('Истории',grid(content.posts.slice(0,3)),'',button('Все истории','tab','posts')):
-    section(sections.find(([id])=>id===chosen)?.[1]||'',grid(content[chosen]||[]));
+  const contents=chosen==='overview'?section('Иллюстрации',foxLiveHeroSlot('arts',h),'',button('Все работы','tab','arts'))+
+    section('Манга',foxLiveHeroSlot('chapters',h),'',button('Все главы','tab','chapters'))+
+    section('Истории',foxLiveHeroSlot('posts',h),'',button('Все истории','tab','posts')):
+    section(sections.find(([id])=>id===chosen)?.[1]||'',foxLiveHeroSlot(chosen,h));
   return shell(`<article class="fh-profile" style="--fh-hero:${accent(i)}">${mast(esc(name),'ГЕРОИНИ FOXIE / '+name,description,selected.src,`
     <div class="fh-actions">${button(subscribed(h)?'✓ Вы подписаны':'Подписаться','follow',id,pressed(subscribed(h)))}${button(fav(h)?'♥ В избранном':'♡ В избранное','favorite',id,pressed(fav(h)))}</div>`)}
     <div class="fh-actions fh-profile-links">${link('← Все героини','characters')}${button('Галерея героини','gallery',id)}${button('Обновления в ленте','feed',id)}</div>${sample}
-    <details class="fh-facts"><summary>Характер и привычки</summary><p>${esc(foxHeroTraits[i][2].join(' · '))}</p><small>Редакционный черновик</small>
-    <dl>${['Манера','Любимые сладости','Привычки'].map((v,n)=>`<div><dt>${v}</dt><dd>${esc(draft[n])}</dd></div>`).join('')}</dl></details>
+    <details class="fh-facts"><summary>Характер</summary><p>${esc(foxHeroTraits[i][2].join(' · '))}</p></details>
     <nav class="fh-scroll fh-tabs" aria-label="Материалы героини">${sections.map(([key,name])=>button(name,'tab',key,`${pressed(key===chosen)}`)).join('')}</nav>
     <div data-fh-results>${contents}</div></article>`);
 }
@@ -13749,11 +13721,7 @@ function radar(current){
     ${foxCharacterAxes.map((x,i)=>`<line x1="130" y1="80" x2="${r(i,65)[0]}" y2="${r(i,65)[1]}"/>`).join('')}</g>
     ${current.map(h=>{const i=index(h);return `<polygon data-fh-axis="${h[1]}" points="${poly(foxHeroTraits[i][3])}" fill="${accent(i)}33" stroke="${accent(i)}" stroke-width="1.5"/>`;}).join('')}</svg>`;
 }
-function chart(){
-  const current=heroes.filter(h=>compare.has(h[1]));
-  return `<p>Редакционная шкала FOXIE от 1 до 5. Оценки взяты из исходного каталога.</p>${current.length?radar(current)+
-    `<details><summary>Числа по чертам</summary><table><thead><tr><th scope="col">Черта</th>${current.map(h=>`<th scope="col" style="color:${accent(index(h))}">${esc(label(h))}</th>`).join('')}</tr></thead><tbody>${foxCharacterAxes.map((axis,i)=>`<tr><th scope="row">${axis}</th>${current.map(h=>`<td>${foxHeroTraits[index(h)][3][i]}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`:'<p>Выберите хотя бы одну героиню.</p>'}`;
-}
+function chart(){return foxLiveHeroTraits(heroes.filter(h=>compare.has(h[1])));}
 function quiz(){
   if(step<0)return `<p>Восемь вопросов о том, что тебе ближе. Развлекательный тест, не психологическая диагностика.</p>${button('Пройти тест','quiz-start')}`;
   if(step>=foxHeroQuiz.length){
@@ -14254,7 +14222,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fg-menu]')
  const roster=(i,links=false)=>`<nav class="cu-roster" aria-label="Выбор героини">${heroes.map((h,n)=>links?`<a href="#hero-${h[1]}" aria-current="${i===n}" style="--cu-tint:${accents[n]}"><img src="${esc(V3['char'+n])}" alt=""><span>${h[0]}</span></a>`:`<button type="button" data-cu-select="${n}" aria-pressed="${i===n}" style="--cu-tint:${accents[n]}"><img src="${esc(V3['char'+n])}" alt=""><span>${h[0]}</span></button>`).join('')}</nav>`;
  function stage(i, animate=false){const h=heroes[i],t=foxHeroTraits[i],fav=foxUserRepository.has('heroFavorite',h[1]),follow=foxUserRepository.has('heroFollow',h[0]);return `<section class="cu-stage" data-cu-stage style="--cu-accent:${accents[i]};--cu-scene:url('${showcase[i]}')" aria-label="Героини FOXIE">
  ${roster(i)}<div class="cu-art ${animate?'cu-enter':''}"><img src="${esc(showcase[i]||safePortrait(i))}" alt="${esc(h[0])} — фирменный образ в полный рост" width="1024" height="1536" decoding="async"><span class="cu-index">FOXIE ORIGINALS · 0${i+1} / 05</span><span class="cu-symbol" aria-hidden="true">✧</span><span class="cu-art-hint">‹ &nbsp; Сменить героиню &nbsp; ›</span></div>
- <div class="cu-detail ${animate?'cu-enter':''}"><span class="cu-kicker">FOXIE / CHARACTER UNIVERSE</span><h1>${h[0]}</h1><p class="cu-sub">${esc(h[4])}</p><p>${esc(t[0]+' '+t[1])}</p><div class="cu-traits">${t[2].map(x=>`<span>${esc(x)}</span>`).join('')}</div><div class="cu-counts"><div><b>${foxHeroArt(h).length}</b><small>Арты</small></div><div><b>${foxHeroChapters(h).length}</b><small>Главы</small></div><div><b>${foxHeroPosts(h).length}</b><small>Истории</small></div></div><div class="cu-actions"><a class="cu-primary" href="#hero-${h[1]}">О героине →</a><button type="button" data-cu-action="gallery">Галерея</button><button type="button" data-cu-action="follow" aria-pressed="${follow}">${follow?'✓ Вы подписаны':'+ Следить'}</button><button type="button" data-cu-action="favorite" aria-pressed="${fav}">${fav?'♥ В фаворитах':'♡ Фаворит'}</button></div><div class="cu-extra">${foxDesktop()?'<button type="button" data-cu-action="compare">Сравнить героинь →</button>':'<a href="#hero-compare">Сравнить героинь →</a>'}</div><p class="cu-status" aria-live="polite"></p></div></section>`;}
+ <div class="cu-detail ${animate?'cu-enter':''}"><span class="cu-kicker">FOXIE / CHARACTER UNIVERSE</span><h1>${h[0]}</h1><p class="cu-sub">${esc(h[4])}</p><p>${esc(t[0]+' '+t[1])}</p><div class="cu-traits">${t[2].map(x=>`<span>${esc(x)}</span>`).join('')}</div><div class="cu-counts"><div><b>${foxLiveHeroCount('arts',h)}</b><small>Арты</small></div><div><b>${foxLiveHeroCount('chapters',h)}</b><small>Главы</small></div><div><b>${foxLiveHeroCount('posts',h)}</b><small>Истории</small></div></div><div class="cu-actions"><a class="cu-primary" href="#hero-${h[1]}">О героине →</a><button type="button" data-cu-action="gallery">Галерея</button><button type="button" data-cu-action="follow" title="Сохраняется на этом устройстве" aria-pressed="${follow}">${follow?'✓ Вы подписаны':'+ Следить'}</button><button type="button" data-cu-action="favorite" title="Сохраняется на этом устройстве" aria-pressed="${fav}">${fav?'♥ В фаворитах':'♡ Фаворит'}</button></div><div class="cu-extra">${foxDesktop()?'<button type="button" data-cu-action="compare">Сравнить героинь →</button>':'<a href="#hero-compare">Сравнить героинь →</a>'}</div><p class="cu-status" aria-live="polite"></p></div></section>`;}
  function transform(html,mode,h){const t=document.createElement('template');t.innerHTML=html;const root=t.content.firstElementChild;if(!root)return html;root.classList.add('cu-shell');if(mode==='roster'){const old=root.querySelector('.fh-hero,.fxhero,.fox-group-hero,.fox-group');const n=document.createElement('div');n.innerHTML=stage(selected,true);const s=n.firstElementChild;if(old)old.replaceWith(s);else root.prepend(s);if(root.classList.contains('fh'))root.querySelector('#fh-catalog .fh-scroll')?.remove();}else{root.classList.add('cu-profile');const nav=document.createElement('div');nav.className='cu-profile-nav';nav.innerHTML='<small>FOXIE · ВСЕ ГЕРОИНИ</small>'+roster(current(h),true);const body=root.querySelector('.fox-hero-profile,.fh-profile')||root;body.prepend(nav);}return root.outerHTML;}
  const desktopRoster=window.charactersPageV2,desktopProfile=window.heroPageV2;
  window.charactersPageV2=function(...args){return transform(desktopRoster.apply(this,args),'roster');};
@@ -15771,4 +15739,4 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
 #app .roy-kicker .foxie-brand-mark{width:30px;height:32px}
 @media(max-width:360px){body>header nav #logo.foxie-brand-wide{width:95px!important}}
 </style>
-<script>window.foxieStudioConfig=Object.freeze({enabled:true})</script><script src="./foxie-account-news.js?v=content1"></script><script src="./foxie-studio-art-news.js?v=content1"></script><link rel="stylesheet" href="./foxie-club-members.css?v=1"><script src="./foxie-club-members.js?v=1"></script><script src="./foxie-gallery-studio.js?v=paw-feed-gold8"></script><script src="./foxie-living-feed-news.js?v=rank1"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=2"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=content1"></script><script src="./foxie-studio-content.js?v=content1"></script><script src="./foxie-shop-load.js?v=gated2"></script></body></html>
+<script>window.foxieStudioConfig=Object.freeze({enabled:true})</script><script src="./foxie-account-news.js?v=content1"></script><script src="./foxie-studio-art-news.js?v=content1"></script><link rel="stylesheet" href="./foxie-club-members.css?v=1"><script src="./foxie-club-members.js?v=1"></script><script src="./foxie-gallery-studio.js?v=paw-feed-gold8"></script><script src="./foxie-living-feed-news.js?v=rank1"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=2"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=content1"></script><script src="./foxie-studio-content.js?v=content1"></script><script src="./foxie-shop-load.js?v=gated2"></script><script src="./foxie-hero-content.js?v=1"></script></body></html>
