@@ -218,9 +218,15 @@
    if(!window.foxieShopStudioFeatures)Object.defineProperty(window,'foxieShopStudioFeatures',
     {value:Object.freeze({studio:true,publish:data.shopSets===true,covers:data.shopCovers===true})});
    if(!document.getElementById('foxie-shop-sets-style')){
-    const css=document.createElement('link');css.id='foxie-shop-sets-style';css.rel='stylesheet';css.href='/foxie-studio-shop-sets.css?v=pilot1';document.head.append(css);
+    const css=document.createElement('link');css.id='foxie-shop-sets-style';css.rel='stylesheet';css.href='/foxie-studio-shop-sets.css?v=pilot-preview2';document.head.append(css);
    }
-   const script=document.createElement('script');script.src='/foxie-studio-shop-sets.js?v=pilot1';
+   if(!document.getElementById('foxie-shop-draft-preview-script')){
+    const preview=document.createElement('script');preview.id='foxie-shop-draft-preview-script';
+    preview.src='/foxie-studio-shop-draft-preview.js?v=1';
+    preview.addEventListener('error',()=>preview.remove(),{once:true});
+    document.head.append(preview);
+   }
+   const script=document.createElement('script');script.src='/foxie-studio-shop-sets.js?v=pilot-preview2';
    script.addEventListener('load',()=>{mounted=true;},{once:true});
    script.addEventListener('error',()=>{script.remove();mounted=false;checked=0;},{once:true});
    document.head.append(script);mounted=true;

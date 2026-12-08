@@ -348,7 +348,15 @@
     const list=create('ul');for(const entry of item.entries)list.append(create('li',humanLabel(entry)));
     const chosen=item.cover||item.entries[0], found=sources.get(model.key(chosen));
     const preview=chosen.kind==='custom'?(localCover?.id===chosen.id?localCover.url:''):model.previewURL(found?.previewUrl);
-    const contents=[heading,create('p','Обложка: '+humanLabel(chosen),{className:'fox-set-help'}),create('h4',item.title)];
+    const coverNote=create('p','Обложка: '+humanLabel(chosen),{className:'fox-set-help'});
+    const nativeMarkup=window.foxieShopStudioDraftPreview?.({...item,kind,coverUrl:preview,
+      items:item.entries.map(humanLabel),hasVolume:item.entries.some(entry=>entry.kind==='volume')});
+    if(nativeMarkup){
+      const host=create('div');
+      host.innerHTML=nativeMarkup;
+      p.replaceChildren(heading,coverNote,host);p.hidden=false;heading.focus();return;
+    }
+    const contents=[heading,coverNote,create('h4',item.title)];
     if(item.edition==='premium')contents.push(create('span','Премиум'));
     if(preview){const image=create('img',null,{src:preview,alt:'Предпросмотр выбранной обложки',loading:'lazy',referrerPolicy:'no-referrer'});image.addEventListener('error',()=>image.remove());contents.push(image);}
     contents.push(create('p',item.description),create('strong',new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB'}).format(item.priceMinor/100)),list);
@@ -363,14 +371,18 @@
     const host=root.querySelector('[data-foxie-studio-tools]');
     const existing=root.querySelector('[data-shop-set-actions]');
     if(!active()||!host){existing?.remove();return;}
-    if(existing?.parentElement===host)return;
-    const wrap=create('section',null,{className:'fox-set-actions'});wrap.dataset.shopSetActions='1';
-    wrap.setAttribute('aria-label','Наборы магазина');
-    wrap.append(create('h3','Наборы магазина'));
-    for(const [type,label] of [['art','Арты'],['manga','Манга']]){
+    const shell=host.closest('.foxie-studio-shell');
+    const publishing=host.closest('.foxie-studio-panel');
+    if(existing&&(existing.parentElement===host||existing.parentElement===shell))return;
+    const wrap=create('section',null,{className:'foxie-studio-panel fox-set-actions'});wrap.dataset.shopSetActions='1';
+    wrap.setAttribute('aria-label','Магазин · Наборы магазина');
+    wrap.append(create('h2','Магазин'),create('p','Соберите товар из опубликованных артов или глав манги.',{className:'fox-set-help'}));
+    for(const [type,label] of [['art','Добавить набор артов'],['manga','Добавить набор манги']]){
       const b=button(label,()=>open(type,b));b.setAttribute('aria-haspopup','dialog');wrap.append(b);
     }
-    host.append(wrap);
+    if(!canPublish())wrap.append(create('p','Наборы сохраняются как черновики. Публичная витрина пока не меняется.',{className:'fox-set-help fox-set-pilot'}));
+    if(publishing&&shell&&publishing.parentElement===shell)publishing.before(wrap);
+    else host.append(wrap);
   }
   ['hashchange','foxie:studio-ready','foxie:studio-session-change','foxie:studio-shop-sets-ready'].forEach(event=>window.addEventListener(event,mount));
   new MutationObserver(mount).observe(root,{childList:true,subtree:true});mount();

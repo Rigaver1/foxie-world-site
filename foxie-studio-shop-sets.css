@@ -1,5 +1,5 @@
 .fox-set-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-.fox-set-actions h3{flex:1 0 100%;margin:0 0 .25rem}
+.fox-set-actions :is(h2,.fox-set-help){flex:1 0 100%;margin:0 0 .25rem}
 #foxie-shop-sets[open]{box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;
  width:min(48rem,calc(100% - 24px));max-width:none;max-height:calc(100dvh - 24px);
  margin:auto;padding:0;border:1px solid #756684;border-radius:16px;background:#1d1828;color:#fff4fc;color-scheme:dark}
@@ -23,6 +23,10 @@
 #foxie-shop-sets [data-selected] li{display:flex;align-items:center;justify-content:space-between;gap:8px;border-block-end:1px solid #65566e;padding:4px}
 #foxie-shop-sets .fox-set-help{font-size:.875rem;color:#d9cbe0}
 #foxie-shop-sets [data-preview]:not([hidden]){border:1px solid #65566e;border-radius:12px;padding:12px}
-#foxie-shop-sets [data-preview] img{width:min(100%,14rem);height:auto;max-height:20rem;object-fit:contain}
+#foxie-shop-sets [data-preview]>img{width:min(100%,14rem);height:auto;max-height:20rem;object-fit:contain}
 #foxie-shop-sets [data-preview] p{overflow-wrap:anywhere;white-space:pre-wrap}
 @media(max-width:550px){#foxie-shop-sets[open]{width:calc(100% - 16px);max-height:calc(100dvh - 16px)}#foxie-shop-sets .foxie-publisher-actions button{flex:1 1 7rem}}
+
+#foxie-shop-sets .fox-set-native-preview{min-width:0;margin:0;padding:0}
+
+.fox-set-actions .fox-set-pilot{font-size:.875rem;opacity:.85}
