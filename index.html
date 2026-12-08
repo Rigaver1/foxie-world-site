@@ -13699,8 +13699,6 @@ function profile(h){
   const chosen=prefs.get(id)||'overview';
   const options=foxHeroPortraitChoices(h,i,[]);
   const selected=options.find(p=>p.id===portrait.get(id))||options[0];
-  const sample=options.length>1?`<div class="fh-portraits" role="group" aria-label="Портреты героини">${options.map((option,n)=>
-    `<button type="button" data-fh="portrait" data-id="${esc(option.id)}" ${pressed(option.id===selected.id)} aria-label="${n+1}. ${esc(option.title)}">${img(option.src)}</button>`).join('')}</div>`:'';
   const description=foxHeroTraits[i].slice(0,2).join(' ');
   const contents=chosen==='overview'?section('Иллюстрации',foxLiveHeroSlot('arts',h),'',button('Все работы','tab','arts'))+
     section('Манга',foxLiveHeroSlot('chapters',h),'',button('Все главы','tab','chapters'))+
@@ -13708,7 +13706,7 @@ function profile(h){
     section(sections.find(([id])=>id===chosen)?.[1]||'',foxLiveHeroSlot(chosen,h));
   return shell(`<article class="fh-profile" style="--fh-hero:${accent(i)}">${mast(esc(name),'ГЕРОИНИ FOXIE / '+name,description,selected.src,`
     <div class="fh-actions">${button(subscribed(h)?'✓ Вы подписаны':'Подписаться','follow',id,pressed(subscribed(h)))}${button(fav(h)?'♥ В избранном':'♡ В избранное','favorite',id,pressed(fav(h)))}</div>`)}
-    <div class="fh-actions fh-profile-links">${link('← Все героини','characters')}${button('Галерея героини','gallery',id)}${button('Обновления в ленте','feed',id)}</div>${sample}
+    <div class="fh-actions fh-profile-links">${link('← Все героини','characters')}${button('Галерея героини','gallery',id)}${button('Обновления в ленте','feed',id)}</div>
     <details class="fh-facts"><summary>Характер</summary><p>${esc(foxHeroTraits[i][2].join(' · '))}</p></details>
     <nav class="fh-scroll fh-tabs" aria-label="Материалы героини">${sections.map(([key,name])=>button(name,'tab',key,`${pressed(key===chosen)}`)).join('')}</nav>
     <div data-fh-results>${contents}</div></article>`);
