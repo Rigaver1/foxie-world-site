@@ -386,7 +386,23 @@ async function profileCard(op,input={}){
  return row;
 }
 const profileAvatarOK=v=>typeof v==='string'&&v.length<=131072&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,openLogin:openFrom}),writable:false,configurable:false});
+const HERO_IDS=['MIA','EMI','AKANE','RIN','YUNA'];
+async function heroPreference(op,input={}){
+ if(location.origin!=='https://miafan.ru'||(API!==STUDIO_ORIGIN&&API!==STUDIO_ORIGIN+'/')||!isSignedIn())
+  throw Error('Account required');
+ const user=current,ticket=epoch;let path,body;
+ if(op==='read'){path='foxie_reader_hero_preferences';body={};}
+ else if(op==='set'&&HERO_IDS.includes(input.id)&&['follow','favorite'].includes(input.kind)&&typeof input.selected==='boolean'){
+  path='foxie_reader_hero_preference_set';body={p_hero:input.id,p_kind:input.kind,p_selected:input.selected};
+ }else throw Error('Invalid preference');
+ const row=await request('/rest/v1/rpc/'+path,{method:'POST',token:user.token,body});
+ if(ticket!==epoch||user!==current||!isSignedIn())throw Error('Preference session changed');
+ if(op==='read'){
+  if(!['follow','favorite'].every(k=>Array.isArray(row?.[k])&&row[k].length<=5&&row[k].every(id=>HERO_IDS.includes(id))))throw Error('Unexpected preferences');
+ }else if(row?.hero!==input.id||row.kind!==input.kind||row.selected!==input.selected)throw Error('Unexpected preference');
+ return row;
+}
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,openLogin:openFrom}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function paint(msg=''){
@@ -993,4 +1009,79 @@ addEventListener('hashchange',()=>{if(!here()&&edit?.open)edit.close();queue();}
 addEventListener('foxie:feed-account-change',()=>{++ticket;card=null;phase='idle';if(edit?.open)edit.close();queue();});
 for(const event of ['foxie:shop-native-paint','foxie:shop-account-changed','foxie:studio-public-ready','pageshow'])addEventListener(event,queue);
 queue();
+})();
+
+/* "My heroines": signed-in readers use a server list, not the device's guest state. */
+(()=>{
+'use strict';
+if(location.origin!=='https://miafan.ru')return;
+const names={Мия:'MIA',Эми:'EMI',Акане:'AKANE',Рин:'RIN',Юна:'YUNA'};
+const ids=new Set(Object.values(names)), account=()=>window.foxieAccount;
+const relevant=()=>/^#(?:characters$|hero-(?:MIA|EMI|AKANE|RIN|YUNA|compare)$|profile(?:$|-)|feed$|gallery$)/.test(location.hash);
+const redrawable=()=>/^#(?:characters$|hero-(?:MIA|EMI|AKANE|RIN|YUNA)$|profile(?:$|-))/.test(location.hash);
+const focusKeys=['data-cu-action','data-hero-profile-follow','data-hero-favorite','data-fh'];
+const state=()=>({follow:new Set(),favorite:new Set()});
+let lists=state(),generation=0,loaded=false,inflight=null,checked=0;
+const pending=new Map();
+function read(force=false){
+ if(!account()?.isSignedIn())return Promise.resolve(false);
+ if(inflight)return inflight;
+ if(loaded&&(!force||pending.size))return Promise.resolve(true);
+ const t=generation;let call;
+ call=account().heroPreference('read').then(row=>{
+  if(t!==generation||!account()?.isSignedIn())return false;
+  lists={follow:new Set(row.follow),favorite:new Set(row.favorite)};loaded=true;checked=Date.now();
+  return true;
+ }).catch(()=>false).finally(()=>{if(inflight===call)inflight=null;});
+ inflight=call;return call;
+}
+function where(action,who){
+ if(action==='heroFollow'&&Object.hasOwn(names,who))return ['follow',names[who]];
+ if(action==='heroFavorite'&&ids.has(who))return ['favorite',who];
+ return null;
+}
+window.foxieHeroAccount=Object.freeze({
+ has(action,who){
+  const pair=where(action,who);if(!pair||!account()?.isSignedIn())return null;
+  return lists[pair[0]].has(pair[1]);
+ },
+ async toggle(action,who){
+  const pair=where(action,who);if(!pair||!account()?.isSignedIn())return null;
+  const [kind,id]=pair,t=generation,key=kind+':'+id;
+  if(pending.has(key))return false;
+  if(!await read()||t!==generation||pending.has(key)){
+   if(generation===t)toast('Не удалось загрузить список героинь. Попробуй ещё раз.');
+   return false;
+  }
+  const selected=!lists[kind].has(id),job={};pending.set(key,job);
+  try{
+   await account().heroPreference('set',{kind,id,selected});
+   if(t!==generation||!account().isSignedIn())return false;
+   if(selected)lists[kind].add(id);else lists[kind].delete(id);
+   checked=Date.now();
+   return true;
+  }catch{if(generation===t){loaded=false;toast('Сохранение не подтверждено. Попробуй ещё раз.');}return false;}
+  finally{if(pending.get(key)===job)pending.delete(key);}
+ }
+});
+function update(){
+ if(!redrawable()||document.querySelector('dialog[open],#modal:not([hidden])'))return;
+ const y=scrollY,old=document.activeElement;
+ const key=focusKeys.find(k=>old?.hasAttribute(k));
+ const attr=key&&old.getAttribute(key), id=old?.getAttribute('data-id');
+ render(false);if(Math.abs(scrollY-y)>3)scrollTo(0,y);
+ if(key)[...document.querySelectorAll('['+key+']')].find(x=>x.getAttribute(key)===attr&&x.getAttribute('data-id')===id)?.focus({preventScroll:true});
+}
+function enter(force=false){
+ if(!relevant()||!account()?.isSignedIn()||inflight||pending.size||loaded&&(!force||Date.now()-checked<20000))return;
+ void read(force).then(ok=>{if(ok)update();});
+}
+addEventListener('hashchange',()=>enter(true));
+addEventListener('focus',()=>enter(true));
+addEventListener('online',()=>enter(true));
+addEventListener('foxie:feed-account-change',()=>{
+ ++generation;lists=state();loaded=false;checked=0;inflight=null;pending.clear();
+ if(!account()?.isSignedIn())update();else enter();
+});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>enter(),{once:true});else enter();
 })();
