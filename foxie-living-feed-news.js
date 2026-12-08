@@ -753,3 +753,48 @@ enter();
  window.addEventListener('hashchange',check);
  check();
 })();
+
+/* Mobile editorial cleanup. Loads from the existing live public feed asset. */
+(() => {
+ 'use strict';
+ if(location.origin!=='https://miafan.ru')return;
+ const style=document.createElement('style');style.id='foxie-mobile-editorial-cleanup';
+ style.textContent=`
+@media (max-width: 940px) {
+  /* Native mobile Home: retain Gallery, a Manga entry, live Feed and Shop. */
+  #app .bd-home > [data-bd-section="journal"],
+  #app .bd-home > [data-bd-section="studio"],
+  #app .bd-home > [data-bd-section="manga"],
+  #app .bd-home > [data-bd-section="collections"]:not(:has([data-foxie-shop-home])),
+  #app .bd-home:has([data-foxie-shop-home]) > .bd-experience .bd-pair > a[href="#shop"],
+  #app :is(.home711-quick, #home-gallery .gallery-cta) {
+    display: none !important;
+  }
+  #app .bd-home:has([data-foxie-shop-home]) > .bd-experience .bd-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The standalone Club route and full Home promo stay intact. */
+  #app [data-club-promo]:is([data-club-promo="manga"],[data-club-promo="shop"],[data-club-promo="characters"],[data-club-promo="gallery"]) {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    min-height: 0 !important;
+    height: auto !important;
+    padding: .65rem !important;
+  }
+  #app :is([data-club-promo="manga"],[data-club-promo="shop"],[data-club-promo="characters"],[data-club-promo="gallery"]) :is(.bd-club-art,.fox-club-premium__top,.fox-club-premium__copy,ul,h2,small,p) {
+    display: none !important;
+  }
+  #app :is([data-club-promo="manga"],[data-club-promo="shop"],[data-club-promo="characters"],[data-club-promo="gallery"]) :is(.bd-club-copy,.fox-club-premium__layout,.fox-club-premium__offer) {
+    display: contents !important;
+  }
+  #app :is([data-club-promo="manga"],[data-club-promo="shop"],[data-club-promo="characters"],[data-club-promo="gallery"]) a[href="#club"] {
+    position: relative; z-index: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 44px; margin: 0;
+  }
+}
+
+ `;
+ document.head.append(style);
+})();
