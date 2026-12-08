@@ -516,11 +516,15 @@
  'use strict';
  if(location.origin!=='https://miafan.ru'||typeof recordKind!=='function')return;
  const nativeKind=recordKind;
+ const postTitles=Object.freeze({
+  p1:'Манга: новая история уже на сайте!',p2:'Новая иллюстрация: Акане — «Ночной эфир»',
+  p3:'Обновление галереи',p4:'Специальная коллекция: «Вечер с Эми»'
+ });
  const retired=(item,kind)=>{
   if(!item||item.studioPublicArt||item.serverFeed||typeof item.id!=='string')return false;
   if(kind==='arts')return /^art[0-4]$/.test(item.id)&&item.date==='Демо'||
    /^design3-(?:[0-9]|1[0-3])$/.test(item.id)&&item.designDemo===true;
-  if(kind==='posts')return /^p[1-4]$/.test(item.id)&&item.date==='Демо'||
+  if(kind==='posts')return Object.hasOwn(postTitles,item.id)&&(item.title===postTitles[item.id]||item.date==='Демо')||
    item.id==='design3-post'&&item.designDemo===true;
   return false;
  };
