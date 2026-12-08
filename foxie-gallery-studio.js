@@ -552,8 +552,15 @@
   gap:.35rem;border-radius:inherit;background:linear-gradient(145deg,#322a3a,#232833);pointer-events:none;color:#f8ccdf;
  }
  #app :is(.ob-gallery,.fm4-manga) .foxie-paw-curtain svg{
-  width:clamp(28px,10vw,50px);height:auto;color:#ff9bd1;opacity:.5;
+  width:clamp(28px,10vw,50px);height:auto;color:var(--foxie-paw-tone,#ff83c4);opacity:.5;
  }
+ #app .ob-gallery:has(.ob-heroes button[data-id="Мия"][aria-pressed="true"]){--foxie-paw-tone:#ff83c4}
+ #app .ob-gallery:has(.ob-heroes button[data-id="Эми"][aria-pressed="true"]){--foxie-paw-tone:#ff5269}
+ #app .ob-gallery:has(.ob-heroes button[data-id="Акане"][aria-pressed="true"]){--foxie-paw-tone:#6fc6ff}
+ #app .ob-gallery:has(.ob-heroes button[data-id="Рин"][aria-pressed="true"]){--foxie-paw-tone:#ba8aff}
+ #app .ob-gallery:has(.ob-heroes button[data-id="Юна"][aria-pressed="true"]){--foxie-paw-tone:#ffd0e8}
+ #app .ob-gallery:has(.ob-heroes button[aria-pressed="true"] ~ button[aria-pressed="true"]){--foxie-paw-tone:#fff}
+ html[data-fox-mobile2] #fm2-menu .fm2-menu-items a:not([href="#club"]){color:#ffb4db!important;background-color:#3a2337!important}
  #app :is(.ob-gallery,.fm4-manga) .foxie-paw-curtain[data-waiting] svg{animation:foxie-paw-pulse 1.15s ease-in-out infinite}
  #app .foxie-paw-curtain small{font-size:.64rem;line-height:1;text-align:center;padding:0 3px}
  #app .foxie-paw-curtain small[hidden]{display:none}
@@ -563,8 +570,20 @@
  document.head.append(style);
  const paw='<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true" focusable="false"><ellipse cx="9.5" cy="21" rx="4.65" ry="6.6" transform="rotate(-28 9.5 21)"/><ellipse cx="19" cy="12.6" rx="4.55" ry="7.1" transform="rotate(-12 19 12.6)"/><ellipse cx="29.5" cy="12.5" rx="4.55" ry="7.1" transform="rotate(12 29.5 12.5)"/><ellipse cx="39" cy="20.7" rx="4.65" ry="6.6" transform="rotate(28 39 20.7)"/><path d="M24 22c5.4 0 7.4 5.2 11.6 8.6 3.5 2.8 3.2 8.2-.5 10.1-3.8 2-7.5-1.6-11.1-1.6-3.5 0-7.5 3.6-11.1 1.6-3.7-2-4-7.3-.5-10.1C16.6 27.2 18.6 22 24 22Z"/></svg>';
  const tracked=new Map(), ready=new WeakMap();
- const backoff=[800,2200,6000,15000,30000];
- const attemptLimit=9000;
+ const backoff=[0,800,2200,6000,15000,30000];
+ const attemptWindows=[9000,15000,25000,45000];
+ const uuid='[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
+ const retryPublic=new RegExp('^/functions/v1/foxie-studio-art/artworks/'+uuid+'/preview$');
+ let serial=0;
+ function retryURL(canonical){
+  try{
+   const u=new URL(canonical,location.href);
+   if(u.origin==='https://msrbkztfdemgntujpygh.supabase.co'&&!u.username&&!u.password&&!u.search&&!u.hash&&retryPublic.test(u.pathname)){
+    u.searchParams.set('fox_retry',Date.now().toString(36)+'-'+(++serial).toString(36));return u.href;
+   }
+  }catch{}
+  return canonical;
+ }
  let scanQueued=false,lastRoute='';
  const quiet=()=>reduced.matches||document.documentElement.dataset.mgMotion==='economy';
  const valid=s=>tracked.get(s.card)===s&&s.card.isConnected&&s.curtain.isConnected&&s.card.contains(s.img);
@@ -586,7 +605,7 @@
  function check(s){
   if(!valid(s))return;
   const src=url(s);
-  if(src!==s.src){timers(s);s.ticket++;s.src=src;s.phase='new';s.decoding='';s.decodeFailed=false;s.attempts=0;s.next=0;}
+  if(src!==s.requested){timers(s);s.ticket++;s.src=s.requested=src;s.phase='new';s.decoding='';s.decodeFailed=false;s.attempts=0;s.next=0;}
   if(src&&!s.decodeFailed&&s.img.complete&&s.img.naturalWidth){
    if(s.decoding===src)return;
    const ticket=++s.ticket;s.decoding=src;
@@ -610,11 +629,13 @@
   if(s.phase==='waiting'){
    pulse(s,false);label(s,'Повторяем загрузку');
    if(!s.wait&&s.src)s.wait=setTimeout(()=>{
-    s.wait=0;if(!eligible(s)||url(s)!==s.src)return;
+    s.wait=0;if(!eligible(s)||url(s)!==s.requested)return;
     if(!s.decodeFailed&&s.img.complete&&s.img.naturalWidth){check(s);return;}
     s.attempts++;s.phase='loading';s.ticket++;s.decoding='';s.decodeFailed=false;
-    // Retry only the existing thumbnail URL, not an original, and do not alter signed URLs.
-    s.img.removeAttribute('src');s.img.setAttribute('src',s.src);
+    // Request the same approved derivative again without replaying a cached broken response.
+    // Unknown or signed URLs are retained byte-for-byte; never substitute an original.
+    s.requested=retryURL(s.src);
+    s.img.removeAttribute('src');s.img.setAttribute('src',s.requested);
     sync(s);check(s);
    },Math.max(0,s.next-performance.now()));
    return;
@@ -626,7 +647,7 @@
    if(!eligible(s))return;
    if(!s.src){s.phase='missing';sync(s);return;}
    failed(s);
-  },attemptLimit);
+  },attemptWindows[Math.min(s.attempts,attemptWindows.length-1)]);
  }
  function failed(s){
   if(!valid(s)||s.phase==='waiting')return;
@@ -658,7 +679,7 @@
    const curtain=document.createElement('span');curtain.className='foxie-paw-curtain';curtain.setAttribute('aria-hidden','true');curtain.innerHTML=paw;
    const status=document.createElement('small');status.hidden=true;curtain.append(status);
    img.setAttribute('data-foxie-paw-managed','');control.append(curtain);
-   const s={card,img,curtain,status,manga,visible:false,src:url({img}),ticket:0,attempts:0,phase:'new',next:0};
+   const s={card,img,curtain,status,manga,visible:false,src:url({img}),requested:url({img}),ticket:0,attempts:0,phase:'new',next:0};
    tracked.set(card,s);observer.observe(card);check(s);
   }
  }
