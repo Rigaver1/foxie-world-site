@@ -548,195 +548,146 @@
  style.textContent=`
  #app .ob-gallery [data-g-stream]{overflow-anchor:none}
  #app :is(.ob-gallery [data-g-stream],.fm4-manga .fmc-cover) .foxie-paw-curtain{
-  position:absolute;inset:0;z-index:8;display:grid;place-items:center;
-  border-radius:inherit;background:#0a090c;pointer-events:none;
+  position:absolute;inset:0;z-index:8;display:grid;place-content:center;justify-items:center;
+  gap:.35rem;border-radius:inherit;background:linear-gradient(145deg,#322a3a,#232833);pointer-events:none;color:#f8ccdf;
  }
  #app :is(.ob-gallery,.fm4-manga) .foxie-paw-curtain svg{
-  width:clamp(38px,12%,62px);height:auto;color:#ff9bd1;opacity:0;
-  filter:drop-shadow(0 0 10px #f36fb881);
+  width:clamp(28px,10vw,50px);height:auto;color:#ff9bd1;opacity:.5;
  }
- #app :is(.ob-gallery,.fm4-manga) .foxie-paw-curtain.is-tapping{animation:foxie-paw-reveal 1s linear both}
- #app :is(.ob-gallery,.fm4-manga) .foxie-paw-curtain.is-tapping svg{
-  animation:foxie-paw-tap 1s cubic-bezier(.27,.65,.36,1) both;
- }
- #app .ob-gallery .foxie-paw-retry{position:absolute;inset:auto 10% 12%;z-index:9;margin:auto;max-width:85%;padding:.55rem .75rem;border-radius:20px;background:#28212f;color:#fff;border:1px solid #67546d;font:inherit;font-size:.75rem;line-height:1.15;cursor:pointer}
- #app .fm4-manga .foxie-paw-curtain[data-waiting]:not(.is-tapping) svg{
-  animation:foxie-paw-wait 1.15s ease-in-out infinite;
- }
- @keyframes foxie-paw-wait{0%,100%{opacity:.42;transform:scale(.88)}50%{opacity:.95;transform:scale(1.05)}}
- @keyframes foxie-paw-tap{
-  0%{opacity:0;transform:scale(.70)}
-  22%{opacity:1;transform:scale(1.05)}
-  41%{opacity:.83;transform:scale(.94)}
-  58%{opacity:1;transform:scale(1.15)}
-  72%{opacity:1;transform:scale(.79)}
-  85%{opacity:.8;transform:scale(1.05)}
-  100%{opacity:0;transform:scale(1.14)}
- }
- @keyframes foxie-paw-reveal{0%,74%{opacity:1}100%{opacity:0}}
-`;
+ #app :is(.ob-gallery,.fm4-manga) .foxie-paw-curtain[data-waiting] svg{animation:foxie-paw-pulse 1.15s ease-in-out infinite}
+ #app .foxie-paw-curtain small{font-size:.64rem;line-height:1;text-align:center;padding:0 3px}
+ #app .foxie-paw-curtain small[hidden]{display:none}
+ @keyframes foxie-paw-pulse{0%,100%{opacity:.42;transform:scale(.88)}50%{opacity:.95;transform:scale(1.05)}}
+ @media(prefers-reduced-motion:reduce){#app .foxie-paw-curtain svg{animation:none!important}}
+ `;
  document.head.append(style);
  const paw='<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true" focusable="false"><ellipse cx="9.5" cy="21" rx="4.65" ry="6.6" transform="rotate(-28 9.5 21)"/><ellipse cx="19" cy="12.6" rx="4.55" ry="7.1" transform="rotate(-12 19 12.6)"/><ellipse cx="29.5" cy="12.5" rx="4.55" ry="7.1" transform="rotate(12 29.5 12.5)"/><ellipse cx="39" cy="20.7" rx="4.65" ry="6.6" transform="rotate(28 39 20.7)"/><path d="M24 22c5.4 0 7.4 5.2 11.6 8.6 3.5 2.8 3.2 8.2-.5 10.1-3.8 2-7.5-1.6-11.1-1.6-3.5 0-7.5 3.6-11.1 1.6-3.7-2-4-7.3-.5-10.1C16.6 27.2 18.6 22 24 22Z"/></svg>';
- const tracked=new Map(), seen=new Map();
- let nextAt=0,timer=0,scanQueued=false,lastRoute='';
- const active=()=>!!route()&&!document.hidden;
- const instant=()=>reduced.matches||document.documentElement.dataset.mgMotion==='economy';
- const source=s=>s.img.currentSrc||s.img.getAttribute('src')||'';
- const byOrder=(a,b)=>a.card.compareDocumentPosition(b.card)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1;
+ const tracked=new Map(), ready=new WeakMap();
+ const backoff=[800,2200,6000,15000,30000];
+ const attemptLimit=9000;
+ let scanQueued=false,lastRoute='';
+ const quiet=()=>reduced.matches||document.documentElement.dataset.mgMotion==='economy';
  const valid=s=>tracked.get(s.card)===s&&s.card.isConnected&&s.curtain.isConnected&&s.card.contains(s.img);
- function interrupt(s){
-  if(!s.started)return;
-  s.started=false;clearTimeout(s.cleanup);s.curtain.classList.remove('is-tapping');
+ const eligible=s=>valid(s)&&s.visible&&!document.hidden&&navigator.onLine!==false;
+ const url=s=>s.img.getAttribute('src')||'';
+ function label(s,text){
+  s.status.textContent=text;s.status.hidden=!text;
  }
- function finish(s,remember=false){
+ function pulse(s,on){
+  s.curtain.toggleAttribute('data-waiting',!!(on&&eligible(s)&&!quiet()));
+ }
+ function timers(s){clearTimeout(s.wait);clearTimeout(s.deadline);s.wait=s.deadline=0;}
+ function finish(s,shown=false){
   if(tracked.get(s.card)!==s)return;
-  if(remember)seen.set(s.key,s.decoded);
-  interrupt(s);clearTimeout(s.retryTimer);observer.unobserve(s.card);
-  s.retry?.remove();s.curtain.remove();s.img.removeAttribute('data-foxie-paw-managed');tracked.delete(s.card);
+  timers(s);observer.unobserve(s.card);tracked.delete(s.card);
+  if(shown)ready.set(s.img,url(s));
+  s.img.removeAttribute('data-foxie-paw-managed');s.curtain.remove();
  }
- function giveUp(s){
-  if(s.retry||!valid(s))return;
-  s.failed=true;
-  if(s.manga){const img=s.img;finish(s);img.remove();return;}
-  const b=document.createElement('button');b.type='button';b.className='foxie-paw-retry';
-  b.textContent='Повторить загрузку';b.setAttribute('aria-label','Не удалось загрузить миниатюру. Повторить загрузку');
-  b.addEventListener('click',event=>{
-   event.stopPropagation();s.attempts=0;s.failed=false; s.retry=null;b.remove();
-   tryAgain(s,source(s));
-  });
-  s.retry=b;s.card.append(b);
+ function check(s){
+  if(!valid(s))return;
+  const src=url(s);
+  if(src!==s.src){timers(s);s.ticket++;s.src=src;s.phase='new';s.decoding='';s.decodeFailed=false;s.attempts=0;s.next=0;}
+  if(src&&!s.decodeFailed&&s.img.complete&&s.img.naturalWidth){
+   if(s.decoding===src)return;
+   const ticket=++s.ticket;s.decoding=src;
+   const promise=typeof s.img.decode==='function'?s.img.decode():Promise.resolve();
+   promise.then(()=>{
+    if(!valid(s)||s.ticket!==ticket||url(s)!==src)return;
+    if(s.img.matches('img.fm3-studio-teaser')&&!s.img.closest('[data-foxie-club-clear],[data-foxie-club-pending]'))s.img.hidden=false;
+    // The complete decoded thumbnail is already in place. No reveal queue and no extra delay.
+    finish(s,true);
+   },()=>{if(valid(s)&&s.ticket===ticket&&url(s)===src){s.phase='loading';failed(s);}});
+  }
+  sync(s);
  }
- function tryAgain(s,old){
-  if(!old||!active()||!valid(s)||s.img.getAttribute('src')!==old)return;
-  s.retryTimer=0;s.failed=false;s.decoding='';s.decoded='';s.ticket++;
-  // Re-request exactly the canonical thumbnail; never alter signed URLs or use originals.
-  s.img.removeAttribute('src');s.img.setAttribute('src',old);
- }
- function fail(s){
-  if(!valid(s)||s.failed)return;
-  interrupt(s);s.ticket++;s.decoding='';s.decoded='';s.failed=true;
-  const original=s.img.getAttribute('src');
-  if(s.attempts>=2||!original){giveUp(s);schedule();return;}
-  if(s.visible&&active())s.retryTimer=setTimeout(()=>{s.retryTimer=0;if(!s.visible||!active()||!valid(s))return;s.attempts++;tryAgain(s,original);},s.attempts?1500:650);
-  schedule();
- }
- function complete(s){
-  if(!s.started||!s.visible||!active()||!valid(s)||source(s)!==s.decoded){interrupt(s);schedule();return;}
-  finish(s,true);schedule();
- }
- function schedule(eager=false){
-  if(eager&&timer){clearTimeout(timer);timer=0;}
-  if(!timer)timer=setTimeout(flush,0);
- }
- function flush(){
-  clearTimeout(timer);timer=0;
-  if(!active())return;
-  const visible=[...tracked.values()].filter(s=>s.visible&&valid(s)).sort(byOrder);
-  let hold=0;
-  for(const s of visible){
-   if(s.started||s.failed)continue;
-   if(!s.decoded||s.decoded!==source(s)||!s.img.complete||!s.img.naturalWidth){
-    // Give the earlier card a short head start, but never block the row on a slow image.
-    hold=Math.max(hold,s.entered+(s.manga?340:850)-performance.now());continue;
-   }
-   if(instant()||seen.get(s.key)===s.decoded){finish(s,true);continue;}
-   const wait=Math.max(hold,nextAt-performance.now());
-   if(wait>0){timer=setTimeout(flush,Math.ceil(wait));return;}
-   s.started=true;s.curtain.removeAttribute('data-waiting');s.curtain.classList.add('is-tapping');
-   s.cleanup=setTimeout(()=>complete(s),1100);
-   nextAt=performance.now()+500;
-   timer=setTimeout(flush,500);
+ function sync(s){
+  if(!valid(s))return;
+  if(!eligible(s)){
+   timers(s);pulse(s,false);
+   if(s.visible&&navigator.onLine===false)label(s,'Ждём сеть');
    return;
   }
+  if(s.phase==='waiting'){
+   pulse(s,false);label(s,'Повторяем загрузку');
+   if(!s.wait&&s.src)s.wait=setTimeout(()=>{
+    s.wait=0;if(!eligible(s)||url(s)!==s.src)return;
+    if(!s.decodeFailed&&s.img.complete&&s.img.naturalWidth){check(s);return;}
+    s.attempts++;s.phase='loading';s.ticket++;s.decoding='';s.decodeFailed=false;
+    // Retry only the existing thumbnail URL, not an original, and do not alter signed URLs.
+    s.img.removeAttribute('src');s.img.setAttribute('src',s.src);
+    sync(s);check(s);
+   },Math.max(0,s.next-performance.now()));
+   return;
+  }
+  if(s.phase==='missing'){pulse(s,false);label(s,'Изображение недоступно');return;}
+  s.phase='loading';label(s,'');pulse(s,true);
+  if(!s.deadline)s.deadline=setTimeout(()=>{
+   s.deadline=0;
+   if(!eligible(s))return;
+   if(!s.src){s.phase='missing';sync(s);return;}
+   failed(s);
+  },attemptLimit);
  }
- function update(s){
-  if(!valid(s)||!s.visible||!active()||!s.img.complete)return;
-  const src=source(s);
-  if(!src)return;
-  if(!s.img.naturalWidth){if(!s.failed)fail(s);return;}
-  if(s.started||s.decoding===src)return;
-  if(s.decoded===src){schedule();return;}
-  s.failed=false;clearTimeout(s.retryTimer);s.retryTimer=0;s.retry?.remove();s.retry=null;
-  const ticket=++s.ticket;s.decoding=src;
-  const decode=typeof s.img.decode==='function'?s.img.decode():Promise.resolve();
-  decode.then(()=>{
-   if(!valid(s)||s.ticket!==ticket)return;
-   s.decoding='';
-   if(source(s)!==src){update(s);return;}
-   s.decoded=src;s.curtain.removeAttribute('data-waiting');schedule(true);
-  },()=>{
-   if(!valid(s)||s.ticket!==ticket)return;
-   s.decoding='';
-   if(source(s)!==src)update(s);else fail(s);
-  });
- }
- function setWaiting(s){s.curtain.toggleAttribute('data-waiting',!!(s.manga&&s.visible&&active()&&!instant()&&!s.started&&!s.decoded));}
- function activate(s){
-  setWaiting(s);
-  if(s.failed&&!s.retryTimer&&!s.retry){s.failed=false;fail(s);}
-  else update(s);
+ function failed(s){
+  if(!valid(s)||s.phase==='waiting')return;
+  timers(s);s.ticket++;s.decodeFailed=!!s.decoding||s.decodeFailed;s.decoding='';s.phase='waiting';
+  s.next=performance.now()+backoff[Math.min(s.attempts,backoff.length-1)];
+  sync(s);
  }
  const observer=new IntersectionObserver(entries=>{
   for(const entry of entries){
    const s=tracked.get(entry.target);if(!s)continue;
-   const now=entry.isIntersecting&&entry.intersectionRatio>=.10;
-   if(now&&!s.visible)s.entered=performance.now();
-   s.visible=now;
-   if(now)activate(s);
-   else{interrupt(s);setWaiting(s);clearTimeout(s.retryTimer);s.retryTimer=0;}
+   s.visible=entry.isIntersecting&&entry.intersectionRatio>=.08;
+   check(s);
   }
-  schedule();
- },{threshold:.10});
+ },{threshold:.08});
  function scan(){
   scanQueued=false;
   const now=route();
   if(lastRoute!==now){
    for(const s of tracked.values())finish(s);
-   clearTimeout(timer);timer=0;nextAt=0;seen.clear();lastRoute=now;
+   lastRoute=now;
   }
   if(!now)return;
   for(const s of tracked.values())if(!valid(s))finish(s);
   for(const card of app.querySelectorAll(now==='manga'?mangaQuery:galleryQuery)){
    if(tracked.has(card))continue;
-   const manga=now==='manga';
-   const control=manga?card:card.querySelector('.fm3-open');
+   const manga=now==='manga',control=manga?card:card.querySelector('.fm3-open');
    const img=control?.querySelector(manga?'img':'img[data-g-poster],img.fm3-studio-teaser,img.fls-teaser,img.foxie-club-image');
-   const owner=manga?card.closest('[data-manga-chapter],[data-manga-series],[data-manga-series-detail],.fmc-latest'):null;
-   const key=manga?(owner?.dataset.mangaChapter||owner?.dataset.mangaSeries||owner?.dataset.mangaSeriesDetail||'latest')+'|'+(img?.getAttribute('src')||''):card.dataset.gCard;
-   if(!img||img.hidden||img.dataset.gBundle)continue;
-   const curtain=document.createElement('span');
-   curtain.className='foxie-paw-curtain';curtain.setAttribute('aria-hidden','true');curtain.innerHTML=paw;
+   if(!img||img.dataset.gBundle||ready.get(img)===img.getAttribute('src'))continue;
+   const curtain=document.createElement('span');curtain.className='foxie-paw-curtain';curtain.setAttribute('aria-hidden','true');curtain.innerHTML=paw;
+   const status=document.createElement('small');status.hidden=true;curtain.append(status);
    img.setAttribute('data-foxie-paw-managed','');control.append(curtain);
-   const s={card,img,curtain,manga,key,visible:false,started:false,entered:0,ticket:0,attempts:0};
-   curtain.addEventListener('animationend',e=>{if(e.target===curtain)complete(s);});
-   tracked.set(card,s);observer.observe(card);
+   const s={card,img,curtain,status,manga,visible:false,src:url({img}),ticket:0,attempts:0,phase:'new',next:0};
+   tracked.set(card,s);observer.observe(card);check(s);
   }
  }
  function queue(){if(!scanQueued){scanQueued=true;queueMicrotask(scan);}}
- function syncMotion(){
-  for(const s of tracked.values()){if(instant())interrupt(s);setWaiting(s);}
-  schedule();
- }
  for(const type of ['load','error'])app.addEventListener(type,event=>{
   const img=event.target;
   if(img.tagName!=='IMG')return;
   const s=tracked.get(img.closest('[data-g-card],.fmc-cover'));
   if(!s||s.img!==img)return;
-  if(type==='error'){if(s.manga)event.stopPropagation();fail(s);}else update(s);
+  if(type==='error'){if(s.manga)event.stopPropagation();failed(s);}
+  else check(s);
  },true);
  new MutationObserver(changes=>{
   if(!route()&&!tracked.size)return;
   if(changes.some(change=>[...change.addedNodes,...change.removedNodes].some(n=>
-    n.nodeType===1&&!n.matches('.foxie-paw-curtain,.foxie-paw-retry')&&
+    n.nodeType===1&&!n.matches('.foxie-paw-curtain')&&
     (n.matches('.ob-gallery,[data-g-stream],[data-g-card],.fm3-open,.fmc-cover,img')||n.querySelector('[data-g-stream],[data-g-card],.fmc-cover')))))queue();
- }).observe(app,{childList:true,subtree:true});
- new MutationObserver(syncMotion).observe(document.documentElement,{attributes:true,attributeFilter:['data-mg-motion']});
- reduced.addEventListener?.('change',syncMotion);
+  for(const {type,target} of changes)if(type==='attributes'&&target.hasAttribute('data-foxie-paw-managed')){
+   const s=tracked.get(target.closest('[data-g-card],.fmc-cover'));if(s?.img===target)check(s);
+  }
+ }).observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
+ const syncAll=()=>{for(const s of tracked.values())check(s);};
+ reduced.addEventListener?.('change',syncAll);
  addEventListener('hashchange',queue);
- document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){for(const s of tracked.values()){interrupt(s);setWaiting(s);clearTimeout(s.retryTimer);s.retryTimer=0;}return;}
-  for(const s of tracked.values())if(s.visible)activate(s);
-  schedule();
+ document.addEventListener('visibilitychange',syncAll);
+ addEventListener('offline',syncAll);
+ addEventListener('online',()=>{
+  for(const s of tracked.values())if(s.phase==='waiting'){timers(s);s.next=performance.now();}
+  syncAll();
  });
  scan();
 })();
