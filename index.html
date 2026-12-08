@@ -4270,7 +4270,7 @@ window.addEventListener('DOMContentLoaded',async()=>{await initDB();v3Seed();fxU
       ${section(heading('Лента FOXIE','Новости, обновления, релизы и закулисье создания вселенной.','Все новости','feed')+`<div class="cards feed-grid">${fresh.map(fx44HomePostCard).join('')||'<p class="empty">Новые публикации появятся здесь.</p>'}</div>`)}
       <div class="manga-feature fx44-manga-feature">${(foxDesktop()?img(featured&&foxDesktop()?foxMangaChapterCover(featured):featured?.image||A.manga,'Панели манги').replace('<img ','<img data-fox-featured-cover="'+esc(featured?.id||'')+'" '):img(featured&&foxDesktop()?foxMangaChapterCover(featured):featured?.image||A.manga,'Панели манги'))}<div class="manga-copy"><span class="kicker">РЕКОМЕНДУЕМАЯ МАНГА</span><h2>${esc(featured?.title||'Мир лисичек')}</h2><p>${foxDesktop()?foxHomeFeaturedDescription(featured):esc(featured?.desc||'Маленькие истории и приключения любимых героинь.')}</p><button class="btn" onclick="${featured?foxDesktop()?`foxHomeReadAction('${esc(featured.id)}')`:`openChapter('${featured.id}',${S.progress[featured.id]??0})`:`go('manga')`}">${I('book')} ${!featured?'Открыть каталог':access(featured)?'Читать главу':mrLimit(featured)>0?'Читать фрагмент':'Открыть главу'} →</button></div></div>
       <section class="section home-gallery" id="home-gallery">${heading('Галерея','Подборка лучших иллюстраций из мира FOXIE. Высокое качество, авторский стиль, эксклюзивные работы.','В галерею','gallery')}${homeFilterbar()}${mosaic()}</section>
-      ${section(heading('Цифровой магазин','Премиальные цифровые материалы: иллюстрации, артбуки, обои и манга.','В магазин','shop')+`<div class="cards shop-grid fx44-home-shop">${products.map(productCard).join('')}</div>`)}
+      ${section(heading('Цифровой магазин','Премиальные цифровые материалы: иллюстрации, артбуки, обои и манга.','В магазин','shop')+`<div class="cards shop-grid fx44-home-shop">${(window.foxieStudioPublic?.shopSetsActive?.()===true)?'<div data-foxie-shop-home><p role="status">Загружаем наборы…</p></div>':products.map(productCard).join('')}</div>`)}
       ${section(heading('Наши героини','Пять уникальных лисичек. Пять характеров. Одна история.','Все героини','characters')+`<div class="cards characters-grid">${foxHome711Heroes()}</div>`)}
       </div>${foxClubPremiumCard('home')}</div>`;
   }
@@ -11905,7 +11905,7 @@ mrClose=function(back=true){
     return `<div class="fm2-editorial fm2-home bd-home bd-reference">
       <section class="bd-hero">${imgs(design('home.hero',A.hero),'FOXIE WORLD',true)}<div class="bd-copy"><small>FOXIE WORLD — THE ORIGINAL UNIVERSE</small><h1>Искусство быть особенными.</h1><p>Пять неповторимых характеров. Авторские истории, удивительные образы и целый мир прекрасного.</p><a class="bd-gold" href="#characters">Открыть вселенную →</a></div></section>
       <section class="bd-experience"><small class="bd-kicker">THE FOXIE EXPERIENCE</small><h2>Ваше вдохновение</h2><a class="bd-story" href="#manga">${imgs(design('manga.hero',featured?chapterCover(featured):V3.chapter),'Манга FOXIE')}<div><small>01 / ORIGINAL STORIES</small><h3>Истории, которые оживают</h3><p>Авторская манга и комиксы FOXIE Studio.</p><span>Погрузиться в истории →</span></div></a><div class="bd-pair">${tile('gallery','02 / ART GALLERY','Мир в иллюстрациях','Исследовать',galleryArt?foxArtPublicPoster(galleryArt):V3.gallery6)}${tile('shop','03 / BOUTIQUE','Авторские коллекции','Исследовать',goodsArt?foxShopPoster(goodsArt):A.shop2)}</div></section>
-      <section class="bd-editorial" data-bd-section="collections"><small class="bd-kicker">02 / EDITOR’S SELECTION</small><h2>Мир в каждом произведении.</h2><p>Откройте коллекции FOXIE Studio — от отдельных иллюстраций до полноценных художественных изданий.</p><a class="bd-story bd-collection" href="#${selected[0]?'product-'+esc(selected[0].id):'shop'}">${imgs(selected[0]?foxShopPoster(selected[0]):design('shop.hero',V3.banner5),'Коллекции FOXIE')}<div><small>FOXIE ORIGINAL</small><h3>${esc(selected[0]?.title||'Авторские коллекции')}</h3><p>Коллекция иллюстраций, в которой каждая работа — отдельная история.</p><span>Исследовать коллекцию →</span></div></a><div class="bd-pair">${selected.slice(1).map(p=>mini(foxShopPoster(p),p.title,foxShopType(p),'shop-product',p.id,foxShopType(p)==='Артбуки'?'COLLECTOR EDITION':'FOXIE ORIGINAL')).join('')}</div><button type="button" class="bd-soft" data-fm2-action="shop-category" data-id="Коллекции">Смотреть все коллекции →</button></section>
+      <section class="bd-editorial" data-bd-section="collections"><small class="bd-kicker">02 / EDITOR’S SELECTION</small><h2>Мир в каждом произведении.</h2><p>Откройте коллекции FOXIE Studio — от отдельных иллюстраций до полноценных художественных изданий.</p>${(window.foxieStudioPublic?.shopSetsActive?.()===true)?`<div data-foxie-shop-home><p role="status">Загружаем наборы…</p></div><a class="bd-soft" href="#shop">Смотреть все коллекции →</a>`:`<a class="bd-story bd-collection" href="#${selected[0]?'product-'+esc(selected[0].id):'shop'}">${imgs(selected[0]?foxShopPoster(selected[0]):design('shop.hero',V3.banner5),'Коллекции FOXIE')}<div><small>FOXIE ORIGINAL</small><h3>${esc(selected[0]?.title||'Авторские коллекции')}</h3><p>Коллекция иллюстраций, в которой каждая работа — отдельная история.</p><span>Исследовать коллекцию →</span></div></a><div class="bd-pair">${selected.slice(1).map(p=>mini(foxShopPoster(p),p.title,foxShopType(p),'shop-product',p.id,foxShopType(p)==='Артбуки'?'COLLECTOR EDITION':'FOXIE ORIGINAL')).join('')}</div><button type="button" class="bd-soft" data-fm2-action="shop-category" data-id="Коллекции">Смотреть все коллекции →</button>`}</section>
       <section class="bd-editorial" data-bd-section="manga"><small class="bd-kicker">03 / FOXIE MANGA</small><h2>Искусство рассказывать истории.</h2>${featured?`<article class="bd-story bd-featured">${imgs(group?foxMangaCover(group):chapterCover(featured),featured.title)}<div><small>ORIGINAL EDITION</small><h3>${esc(group?.name||featured.title)}</h3><p>${esc(featured.genre|| (featured.short?'Комиксы':'Авторская манга'))}</p><p>${foxHomeFeaturedDescription(featured)}</p>${foxEntitlement(featured).pageLimit>0?cta(foxEntitlement(featured).unlocked?'Читать историю →':'Читать фрагмент →','chapter',featured.id,'bd-gold'):routeButton('Открыть каталог →','manga','bd-gold')}</div></article>`:`<a class="bd-story" href="#manga">${imgs(V3.chapter,'Манга FOXIE')}<div><h3>Истории FOXIE</h3><span>Открыть каталог →</span></div></a>`}<div class="bd-linehead"><h3>Другие истории</h3><a href="#manga">Весь каталог →</a></div><div class="bd-pair">${otherChapters.map(({c,name,src})=>mini(src,name,c.short?'Комиксы':'Манга'+(c.genre?' · '+c.genre:''),'story-series',c.id)).join('')}</div></section>
       <section class="bd-editorial" data-bd-section="studio"><small class="bd-kicker">04 / FOXIE STUDIO</small><h2>Прекрасное стоит сохранить.</h2><p>Любимые героини, авторские произведения, коллекционные издания и цифровое искусство.</p><a class="bd-studio-art" href="#shop">${imgs(design('shop.hero',V3.banner5),'FOXIE STORE')}</a><div class="bd-pair">${shopCat('Иллюстрации','image','Арты','Авторские иллюстрации')}${shopCat('Манга','book','Манга','Истории и комиксы')}${shopCat('Артбуки','book','Артбуки','Коллекционные издания')}${shopCat('Коллекции','layers','Наборы','Особые подборки')}</div><a class="bd-gold" href="#shop">Открыть FOXIE STORE →</a></section>
       ${foxMangaReadingRows().some(row=>!row.finished&&row.chapter&&foxReaderCanOpen(row.chapter)&&foxEntitlement(row.chapter).pageLimit>0)?section('Продолжить чтение',resume()):''}
@@ -13047,11 +13047,13 @@ mrClose=function(back=true){
     return `${button('Приобрести','buy',id)}${S.cart.includes(id)?actionLink('В корзине','cart'):button('В корзину','add',id)}`;
   }
   const opts=(key,label,values)=>`<label>${label}<select data-m5-filter="${key}">${values.map(v=>`<option${f[key]===v?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
+  const serverMode=()=>window.foxieStudioPublic?.shopSetsActive?.()===true;
   function results(){
+    if(serverMode())return window.foxieShopNative?.results({filters:f,quick,heroes:[...mix],showAll:maisonAll})||'<p class="fm5-empty" role="status">Загружаем наборы…</p>';
     let hits=foxShopHits(f); if(mix.size)hits=hits.filter(i=>[...mix].some(n=>foxShopMatchesHero(i,n))); if(quick==='fresh')hits.sort((a,b)=>fx43Date(b)-fx43Date(a)); if(quick==='sets')hits=hits.filter(i=>foxShopType(i)==='Коллекции'); if(quick==='wish')hits=hits.filter(i=>(S.wishlist||[]).includes(i.id)); if(quick==='you')hits=hits.filter(i=>!isOwned(i.id));
     if(!maisonAll&&quick==='all'&&!mix.size&&Object.keys(foxShopDefaults).every(k=>k==='layout'||f[k]===foxShopDefaults[k]))hits=hits.slice(0,2); return hits.length?`<div class="fm5-grid ${f.layout==='list'?'fm5-list':''}">${hits.map(card).join('')}</div>`:'<p class="fm5-empty">Товары по этим фильтрам не найдены.</p>';
   }
-  function cartSummary(){return actionLink(`Корзина · ${S.cart.length} · ${cash(foxShopQuote().total)}`,'cart');}
+  function cartSummary(){if(serverMode())return actionLink('Корзина','cart');return actionLink(`Корзина · ${S.cart.length} · ${cash(foxShopQuote().total)}`,'cart');}
   function shop(){
     return `<section class="fm5-commerce maison-store"><div class="maison-top"><h1 tabindex="-1"><span class="foxie-brand-mark" aria-hidden="true"></span> FOXIE STORE</h1><div>${button('⌕','maison-search','','aria-label="Поиск"')}${button('♡','maison-wish','','aria-label="Избранное"')}</div></div>
     <header class="maison-hero">${photo(foxStudioDesignAsset('shop.hero',V3.banner5),'FOXIE Studio')}<div><span>FOXIE STUDIO / THE ART OF COLLECTING</span><h2>Прекрасное стоит сохранить.</h2><p>Авторское искусство. Любимые героини. Истории, которые становятся частью вашего мира.</p>${button('Исследовать коллекцию →','maison-explore')}</div></header>
@@ -13062,7 +13064,9 @@ mrClose=function(back=true){
     ${foxClubPremiumCard('shop')}<div class="maison-footer"><div data-m5-cart-summary>${cartSummary()}</div>${button('Моя библиотека','library')}${actionLink('История заказов','fox-orders')}</div></section>`;
   }
   function product(id){
+    if(serverMode()&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(id)&&!byId(id))return shell(window.foxieShopNative?.product(id)||'<div class="fm5-box" role="status">Загружаем набор…</div>');
     const i=byId(id);
+    if(serverMode()&&!isOwned(id))return shell(heading('Материал недоступен')+actionLink('В магазин','shop'));
     if(!i||!foxPublic(i)&&!isOwned(id))return shell(heading('Материал недоступен')+actionLink('В магазин','shop'));
     const pinned=isOwned(id)?foxOwnedProductSnapshot(id):null, bundle=foxBundleComposition(i);
     const included=pinned? pinned.included||[] : bundle?.parts||[];
@@ -13083,6 +13087,7 @@ mrClose=function(back=true){
     ${q.skipped.map(row=>`<li><div><strong>${esc(byId(row.id)?.title||'Недоступная позиция')}</strong><small>${esc(foxCartMessages[row.reason]||'Недоступно')}</small></div>${allowRemove?button('Убрать','remove',row.id):''}</li>`).join('')}</ul>`;
   }
   function cart(){
+    if(serverMode())return shell(heading('Корзина','Сохранённые наборы · оформление покупок пока недоступно')+'<section class="fm5-box" data-fox-shop-cart><p role="status">Загружаем корзину…</p></section><div class="fm5-actions">'+actionLink('В магазин','shop')+actionLink('История заказов','fox-orders')+'</div>');
     const q=foxShopQuote();
     return shell(heading('Корзина','Тестовое оформление · деньги не списываются','','FOXIE COMMERCE / ДЕМО')+`<div class="fm5-box">${S.cart.length?items(q,true):'<p class="fm5-empty">Корзина пуста.</p>'}${foxShopTotals(q)}
     <form class="fm5-promo"><label>Промокод <input name="code" autocomplete="off" value="${esc(foxShopPromo)}"></label><button class="fm5-btn">Применить</button>${foxShopPromo?button('Убрать код','clear-promo'):''}</form>${status()}
@@ -13113,7 +13118,7 @@ mrClose=function(back=true){
     document.body.append(dialog);return dialog;
   }
   function checkout(ids,source=document.activeElement,onPaid,origin='direct'){
-    if(!active()||flow)return false;
+    if(serverMode()||!active()||flow)return false;
     const q=foxShopQuote(ids);
     if(!q.items.length){const m=foxCartMessages[q.skipped[0]?.reason]||'Нет доступных позиций для оформления.';toast(m);return false;}
     flow={intent:{...foxCommerceRepository.createOrder(q,origin),origin},q,busy:false,source,onPaid,path:route(),paid:false};
@@ -13271,6 +13276,24 @@ mrClose=function(back=true){
     Object.assign(f,foxShopDefaults,{category,layout:f.layout});quick='all';mix.clear();maisonAll=true;
     if(route()==='shop')render(false);else go('shop');
   }
+  window.addEventListener('foxie:studio-public-ready',()=>{
+    if(serverMode()&&(['home','shop','cart'].includes(route())||route().startsWith('product-')))render(false);
+  });
+  let paintedServerShop=false;
+  window.addEventListener('foxie:shop-native-paint',()=>{
+    if(!serverMode())return;
+    if(!paintedServerShop){
+      paintedServerShop=true;
+      if(['home','shop','cart'].includes(route())){render(false);return;}
+    }
+    if(route()==='shop')refresh();
+    else if(/^product-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(route())&&!byId(route().slice(8)))render(false);
+  });
+  window.addEventListener('foxie:shop-native-preview',e=>{
+    if(!serverMode()||route()!=='product-'+e.detail)return;
+    const markup=window.foxieShopNative.preview(e.detail);
+    if(markup)modal(markup,true);
+  });
   window.fm5Commerce={active,shop,cart,product,orders,checkout,openCategory};
 })();
 
@@ -15748,4 +15771,4 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
 #app .roy-kicker .foxie-brand-mark{width:30px;height:32px}
 @media(max-width:360px){body>header nav #logo.foxie-brand-wide{width:95px!important}}
 </style>
-<script>window.foxieStudioConfig=Object.freeze({enabled:true})</script><script src="./foxie-account-news.js?v=manga22"></script><script src="./foxie-studio-art-news.js?v=club51"></script><link rel="stylesheet" href="./foxie-club-members.css?v=1"><script src="./foxie-club-members.js?v=1"></script><script src="./foxie-gallery-studio.js?v=paw-feed-gold8"></script><script src="./foxie-living-feed-news.js?v=cover20"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=2"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=pilot-preview2"></script></body></html>
+<script>window.foxieStudioConfig=Object.freeze({enabled:true})</script><script src="./foxie-account-news.js?v=shop-gated1"></script><script src="./foxie-studio-art-news.js?v=shop-gated1"></script><link rel="stylesheet" href="./foxie-club-members.css?v=1"><script src="./foxie-club-members.js?v=1"></script><script src="./foxie-gallery-studio.js?v=paw-feed-gold8"></script><script src="./foxie-living-feed-news.js?v=cover20"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=2"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=pilot-preview2"></script><script src="./foxie-shop-load.js?v=gated1"></script></body></html>

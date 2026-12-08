@@ -1,0 +1,16 @@
+.fox-set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:14px}
+[data-foxie-shop-home]{grid-column:1/-1;margin:0}
+.fox-set-card{display:grid;gap:8px;align-content:start;min-width:0;padding:12px;border:1px solid #ffffff24;border-radius:16px;background:#17171f;color:#fff;text-decoration:none}
+.fox-set-card:focus-visible,.fox-set-card:hover{border-color:#e6c690}
+.fox-set-card h3{margin:0;overflow-wrap:anywhere}
+.fox-set-card small,[data-foxie-shop-product] small{color:#e6c690}
+.fox-set-cover{display:grid;place-items:center;aspect-ratio:3/2;border-radius:10px;background:#24242e;color:#e6c690;overflow:hidden;text-align:center}
+.fox-set-cover img{width:100%;height:100%;object-fit:contain}
+[data-foxie-shop-product] .fox-set-cover{width:min(100%,560px);margin-block:14px}
+[data-foxie-shop-product] p{white-space:pre-line;overflow-wrap:anywhere}
+.fox-set-filters{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}
+.fox-set-filters [aria-pressed=true]{border-color:#e6c690;color:#e6c690}
+[data-foxie-shop-store]>input{box-sizing:border-box;width:min(100%,420px);margin-bottom:14px;padding:12px;border:1px solid #ffffff33;border-radius:12px;background:#17171f;color:#fff}
+[data-foxie-shop-store] .fox-set-grid+button{margin-top:14px}
+.fox-set-content{display:grid;gap:8px;overflow-wrap:anywhere}
+@media(max-width:480px){.fox-set-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fox-set-card{padding:8px}.fox-set-filters button{min-height:44px}}

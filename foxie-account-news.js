@@ -178,6 +178,41 @@ async function clubPreview(id,hd=false){
 const FEED_EDGE=STUDIO_ORIGIN+'/functions/v1/foxie-feed-engagement/';
 const feedId=new RegExp('^'+STUDIO_UUID+'$');
 const isSignedIn=()=>!!current?.token&&Date.now()<current.expires;
+// Account-scoped Shop state; never exports a token or a generic authenticated fetch.
+async function shopAccountRequest(op,input={}){
+ const base=studioDestination();
+ if(location.origin!=='https://miafan.ru'||base!==STUDIO_EDGE||window.foxieStudioPublic?.shopSetsActive?.()!==true)
+  throw Error('Shop is not configured');
+ const {id,after,field,selected,expectedRevision}=input;
+ const isId=x=>typeof x==='string'&&feedId.test(x);
+ let endpoint='shop/account', body;
+ if((op==='list'||op==='favorites')&&(after==null||isId(after))){
+  if(op==='favorites')endpoint+='/favorites';
+  endpoint+=after?'?'+new URLSearchParams({after}):'';
+ }
+ else if(op==='read'&&isId(id))endpoint+='/'+id;
+ else if(op==='update'&&isId(id)&&['favorite','cart'].includes(field)&&typeof selected==='boolean'){
+  body={field,selected};endpoint+='/'+id;
+  if(field==='cart'&&selected){
+   if(!Number.isInteger(expectedRevision)||expectedRevision<1||expectedRevision>2147483647)throw Error('Missing product revision');
+   body.expectedRevision=expectedRevision;
+  }
+ }else throw Error('Unsupported Shop request');
+ const active=current,ticket=epoch;
+ const needSession=()=>{if(ticket!==epoch||active!==current||!isSignedIn())
+  throw Object.assign(Error('Shop sign-in required'),{code:'SESSION_REQUIRED'});};
+ needSession();
+ const headers={Accept:'application/json',Authorization:'Bearer '+active.token};
+ if(body)headers['Content-Type']='application/json';
+ const response=await fetch(base+endpoint,{method:body?'PATCH':'GET',headers,body:body?JSON.stringify(body):undefined,
+  credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
+ needSession();
+ if(response.headers.get('Content-Type')?.split(';')[0]!=='application/json')throw Error('Unexpected Shop response');
+ const result=await response.json();needSession();
+ if(!response.ok)throw Object.assign(Error('Shop request rejected'),{code:response.status===401?'SESSION_REQUIRED':
+  response.status===409?['SET_CHANGED','SET_ARCHIVED'].find(x=>[result?.code,result?.error?.code,result?.error].includes(x))||'SET_CHANGED':'SHOP_REQUEST_FAILED'});
+ return result;
+}
 function makeFeedEngagementRequest(op,input){
  if(!input||typeof input!=='object')throw new Error('Unsupported Feed request');
  const {ids,postId,after,liked,body,requestId}=input;
@@ -308,7 +343,7 @@ async function mangaProgress(chapter,release,position,signal){
   return valid(progress.fragment)&&valid(progress.full)?{fragment:progress.fragment,full:progress.full}:null;
  }catch{return null;}
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,mangaRequest,mangaProgressAvailable,mangaProgress,openLogin:openFrom}),writable:false,configurable:false});
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,openLogin:openFrom}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function paint(msg=''){

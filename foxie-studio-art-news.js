@@ -7,7 +7,7 @@ const drafts='studio/art-drafts', root=document.getElementById('app');
 const nativeArtEntry='button[data-studio-module="arts"]';
 let healthRequest=null, newsEnabled=false;
 let mediaLibraryEnabled=false, viewerHdEnabled=false, viewerHdGenerate=false;
-let shopEnabled=false;
+let shopEnabled=false, shopSetsEnabled=false;
 const uid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const newKey=()=>crypto.randomUUID();
 const describe={ART_ACCESS_FIXED:'Доступ уже опубликованного арта нельзя изменить. Создайте новый арт с нужным доступом.',SESSION_REQUIRED:'Сеанс закончился. Войдите снова.',STUDIO_REQUIRED:'У аккаунта больше нет доступа к Studio.',
@@ -827,7 +827,7 @@ function openLibraryDraft(trigger,id){
  open(trigger);
  openDraft(id);
 }
-Object.defineProperty(window,'foxieStudioPublic',{value:Object.freeze({active:()=>enabled,artShell,previewURL:publicPreviewURL,list:publicList,livingFeed,newsActive:()=>newsEnabled,mediaLibraryActive:()=>mediaLibraryEnabled,shopActive:()=>shopEnabled,shopCatalog:()=>publicJSON('shop/catalog'),openLibraryDraft,detail:publicDetail,register:registerAdapter})});
+Object.defineProperty(window,'foxieStudioPublic',{value:Object.freeze({active:()=>enabled,artShell,previewURL:publicPreviewURL,list:publicList,livingFeed,newsActive:()=>newsEnabled,mediaLibraryActive:()=>mediaLibraryEnabled,shopActive:()=>shopEnabled,shopSetsActive:()=>shopSetsEnabled,shopCatalog:()=>publicJSON('shop/catalog'),openLibraryDraft,detail:publicDetail,register:registerAdapter})});
 async function loadView(view){
  const id=view.dataset.art;if(view.dataset.loading)return;view.dataset.loading='1';
  const back=el('a',source==='feed'?'← В Ленту':'← В Галерею','fsap-back');back.href='#'+(source==='feed'?'feed':'gallery');
@@ -908,7 +908,7 @@ function checkServer(){
     .observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open','src']});
    syncPublicHd();
   }
-  shopEnabled=cfg.shop===true;
+  shopEnabled=cfg.shop===true;shopSetsEnabled=cfg.shopSets===true;
   newsEnabled=cfg.news===true;attributionEnabled=cfg.attribution===true;paidArtEnabled=cfg.paidArt===true;clubArtEnabled=paidArtEnabled&&cfg.clubArt===true;if(clubArtEnabled)option(accessSelect,'club','FOXIE CLUB');enabled=true;document.body.append(dialog);
   new MutationObserver(sync).observe(root,{childList:true,subtree:true});window.addEventListener('hashchange',sync);
   if(currentRoute().startsWith('studio-art-')&&typeof render==='function')render(false);
