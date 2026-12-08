@@ -566,14 +566,14 @@
   100%{opacity:0;transform:scale(1.14)}
  }
  @keyframes foxie-paw-reveal{0%,74%{opacity:1}100%{opacity:0}}
- @media(prefers-reduced-motion:reduce){
-  #app .ob-gallery [data-g-stream] .foxie-paw-curtain{display:none!important}
- }`;
+`;
  document.head.append(style);
  const paw='<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true" focusable="false"><ellipse cx="9.5" cy="21" rx="4.65" ry="6.6" transform="rotate(-28 9.5 21)"/><ellipse cx="19" cy="12.6" rx="4.55" ry="7.1" transform="rotate(-12 19 12.6)"/><ellipse cx="29.5" cy="12.5" rx="4.55" ry="7.1" transform="rotate(12 29.5 12.5)"/><ellipse cx="39" cy="20.7" rx="4.65" ry="6.6" transform="rotate(28 39 20.7)"/><path d="M24 22c5.4 0 7.4 5.2 11.6 8.6 3.5 2.8 3.2 8.2-.5 10.1-3.8 2-7.5-1.6-11.1-1.6-3.5 0-7.5 3.6-11.1 1.6-3.7-2-4-7.3-.5-10.1C16.6 27.2 18.6 22 24 22Z"/></svg>';
  const tracked=new Map(), seen=new Set(), ready=new Set();
  let nextAt=0,timer=0,scanQueued=false;
- const active=()=>location.hash==='#gallery'&&!document.hidden&&!reduced.matches&&document.documentElement.dataset.mgMotion!=='economy';
+ const active=()=>location.hash==='#gallery'&&!document.hidden;
+ const instant=()=>reduced.matches||document.documentElement.dataset.mgMotion==='economy';
+ const source=s=>s.img.currentSrc||s.img.getAttribute('src')||'';
  function finish(s,remember=false){
   if(remember)seen.add(s.card.dataset.gCard);
   clearTimeout(s.cleanup);ready.delete(s);observer.unobserve(s.card);
@@ -582,13 +582,14 @@
  function flush(){
   clearTimeout(timer);timer=0;
   if(!active()||!ready.size)return;
-  const wait=nextAt-performance.now();
+  const wait=instant()?0:nextAt-performance.now();
   if(wait>0){timer=setTimeout(flush,Math.ceil(wait));return;}
   const cmp=(a,b)=>a.card.compareDocumentPosition(b.card)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1;
   for(const s of [...ready].sort(cmp)){
    ready.delete(s);
    if(!s.card.isConnected||!s.curtain.isConnected){finish(s);continue;}
-   if(!s.visible||s.started||!s.img.complete||!s.img.naturalWidth)continue;
+   if(!s.visible||s.started||!s.img.complete||!s.img.naturalWidth||s.decoded!==source(s))continue;
+   if(instant()){finish(s,true);continue;}
    s.started=true;observer.unobserve(s.card);
    s.curtain.classList.add('is-tapping');
    s.curtain.addEventListener('animationend',e=>{if(e.target===s.curtain)finish(s,true);});
@@ -599,16 +600,30 @@
   }
  }
  function update(s){
-  if(!s||s.started)return;
-  if(s.img.complete&&s.img.naturalWidth&&s.visible){ready.add(s);if(!timer)flush();}
+  if(!s||s.started||!s.visible||!s.img.complete||!s.img.naturalWidth)return;
+  const src=source(s);
+  if(!src)return;
+  if(s.decoded===src){ready.add(s);if(!timer||instant())flush();return;}
+  if(s.decoding===src)return;
+  s.decoding=src;
+  const decode=typeof s.img.decode==='function'?s.img.decode():Promise.resolve();
+  decode.then(()=>{
+   if(tracked.get(s.card)!==s||s.decoding!==src)return;
+   s.decoding='';
+   if(source(s)!==src){update(s);return;}
+   s.decoded=src;update(s);
+  },()=>{
+   if(tracked.get(s.card)!==s||s.decoding!==src)return;
+   s.decoding='';
+   if(source(s)===src)finish(s);else update(s);
+  });
  }
  const observer=new IntersectionObserver(entries=>{
   for(const entry of entries){
    const s=tracked.get(entry.target);if(!s||s.started)continue;
    s.visible=entry.isIntersecting&&entry.intersectionRatio>=.06;
    if(s.visible&&s.img.complete&&s.img.src&&!s.img.naturalWidth){finish(s);continue;}
-   if(s.visible&&s.img.complete&&s.img.naturalWidth)ready.add(s);
-   else ready.delete(s);
+   if(s.visible)update(s);else ready.delete(s);
   }
   if(!timer)flush();
  },{threshold:.06});
@@ -635,6 +650,10 @@
   }
  }
  function queue(){if(!scanQueued){scanQueued=true;queueMicrotask(scan);}}
+ function syncMotion(){
+  if(instant())for(const s of tracked.values())if(s.started)finish(s,true);
+  if(ready.size)flush();
+ }
  for(const type of ['load','error'])app.addEventListener(type,event=>{
   const img=event.target;
   if(img.tagName!=='IMG')return;
@@ -649,8 +668,8 @@
     n.nodeType===1&&!n.closest('.foxie-paw-curtain')&&
     (n.matches('.ob-gallery,[data-g-stream],[data-g-card],.fm3-open,img')||n.querySelector('[data-g-stream],[data-g-card]')))))queue();
  }).observe(app,{childList:true,subtree:true});
- new MutationObserver(queue).observe(document.documentElement,{attributes:true,attributeFilter:['data-mg-motion']});
- reduced.addEventListener?.('change',queue);
+ new MutationObserver(syncMotion).observe(document.documentElement,{attributes:true,attributeFilter:['data-mg-motion']});
+ reduced.addEventListener?.('change',syncMotion);
  addEventListener('hashchange',queue);
  document.addEventListener('visibilitychange',queue);
  scan();
