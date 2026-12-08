@@ -48,7 +48,7 @@ function start(){
   refresh();
  }
  function queue(){if(!queued){queued=true;requestAnimationFrame(repaint);}}
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./foxie-studio-workspace.css?v=3',import.meta.url);document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./foxie-studio-workspace.css?v=4',import.meta.url);document.head.append(css);
  function bind(){mountStudioWorkspace();mountStudioWorkflows();app=document.getElementById('app');if(!app)return;observer=new MutationObserver(queue);observer.observe(app,{childList:true,subtree:true});queue();}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
  window.addEventListener('hashchange',queue);window.addEventListener('resize',queue);window.addEventListener('foxie:account',queue);

@@ -130,3 +130,38 @@ dialog[data-fox-workflow] #foxie-set-contents{padding:10px;border:1px solid #685
  #app [data-fox-workspace] .fox-content-list li{align-items:stretch}
  #app [data-fox-workspace] [data-foxie-studio-content] .fox-content-actions input[type=search]{flex-basis:100%}
 }
+
+/* Studio appearance: prevent wide native select/file controls from sizing their grid tracks. */
+#app .foxie-studio-shell [data-fui-studio-entry],
+#app .foxie-studio-shell [data-fui-studio-surface],
+#app .foxie-studio-shell .fui-layout,
+#app .foxie-studio-shell .fui-layout :is(fieldset,label){
+ min-inline-size:0;max-inline-size:100%;box-sizing:border-box
+}
+#app .foxie-studio-shell .fui-layout fieldset{
+ align-self:start;grid-template-columns:minmax(0,1fr);margin:0;padding:12px;
+ background:#211a28;border:1px solid #6b5266;border-radius:12px;color-scheme:dark
+}
+#app .foxie-studio-shell .fui-layout label{grid-template-columns:minmax(0,1fr)}
+#app .foxie-studio-shell .fui-layout :is(select,input[type=file]){
+ width:100%;min-width:0;max-width:100%;box-sizing:border-box;
+ min-height:44px;margin:0;padding:9px 10px;border:1px solid #8e6e86;border-radius:9px;
+ background-color:#2d2334!important;color:#fff4fb!important;
+ color-scheme:dark;font:inherit;font-size:max(16px,1em)
+}
+#app .foxie-studio-shell .fui-layout select{appearance:auto;text-overflow:ellipsis}
+#app .foxie-studio-shell .fui-layout select :is(option,optgroup){background:#2d2334;color:#fff4fb}
+#app .foxie-studio-shell .fui-layout select:disabled{opacity:.62}
+#app .foxie-studio-shell .fui-layout input[type=file]{
+ padding:5px;text-overflow:ellipsis;overflow:hidden
+}
+#app .foxie-studio-shell .fui-layout input[type=file]::file-selector-button{
+ max-inline-size:100%;white-space:normal;margin-inline-end:7px;min-height:32px;
+ padding:5px 8px;border:1px solid #946d8e;border-radius:6px;background:#50364d;color:#fff4fb;font:inherit
+}
+#app .foxie-studio-shell .fui-layout :is(select,input[type=file]):focus-visible{
+ outline:2px solid #ffabd1;outline-offset:-2px
+}
+@media(max-width:600px){
+ #app .foxie-studio-shell .fui-layout fieldset{padding:9px}
+}
