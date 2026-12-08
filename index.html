@@ -12296,14 +12296,22 @@ mrClose=function(back=true){
   }
   function update(button,keep=false){
     cancelHeroMotion();
-    const old=keep?[...document.querySelectorAll('[data-g-card]')].find(el=>el.getBoundingClientRect().bottom>62):null;
+    // Keep the art in view on a background refresh without starting a smooth scroll.
+    // The browser may already have clamped the offset when the old grid was removed.
+    const cards='[data-g-stream] [data-g-card]';
+    const offset=window.scrollY;
+    const old=keep&&offset>0?[...app.querySelectorAll(cards)].find(el=>{
+      const r=el.getBoundingClientRect();return r.bottom>62&&r.top<window.innerHeight;
+    }):null;
     const id=old?.dataset.gCard,y=old?.getBoundingClientRect().top;
     if(!keep)shown=bat;
     const k=button?.dataset.gAction,value=button?.dataset.id;
     render(false);
-    if(id){
-      const el=document.querySelector('[data-g-card="'+CSS.escape(id)+'"]');
-      if(el)scrollBy(0,el.getBoundingClientRect().top-y);
+    if(keep){
+      const el=id&&app.querySelector(cards+'[data-g-card="'+CSS.escape(id)+'"]');
+      const delta=el?el.getBoundingClientRect().top-y:Infinity;
+      const target=Number.isFinite(delta)&&Math.abs(delta)<window.innerHeight/2?window.scrollY+delta:offset;
+      if(Math.abs(window.scrollY-target)>1)window.scrollTo({top:Math.max(0,target),left:window.scrollX,behavior:'instant'});
     }
     if(k)[...document.querySelectorAll('[data-g-action]')].find(x=>x.dataset.gAction===k&&x.dataset.id===value)?.focus({preventScroll:true});
   }
@@ -15740,4 +15748,4 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
 #app .roy-kicker .foxie-brand-mark{width:30px;height:32px}
 @media(max-width:360px){body>header nav #logo.foxie-brand-wide{width:95px!important}}
 </style>
-<script>window.foxieStudioConfig=Object.freeze({enabled:true})</script><script src="./foxie-account-news.js?v=manga22"></script><script src="./foxie-studio-art-news.js?v=club51"></script><link rel="stylesheet" href="./foxie-club-members.css?v=1"><script src="./foxie-club-members.js?v=1"></script><script src="./foxie-gallery-studio.js?v=paw-manga4"></script><script src="./foxie-living-feed-news.js?v=cover20"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=2"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=1"></script></body></html>
+<script>window.foxieStudioConfig=Object.freeze({enabled:true})</script><script src="./foxie-account-news.js?v=manga22"></script><script src="./foxie-studio-art-news.js?v=club51"></script><link rel="stylesheet" href="./foxie-club-members.css?v=1"><script src="./foxie-club-members.js?v=1"></script><script src="./foxie-gallery-studio.js?v=paw-anchor5"></script><script src="./foxie-living-feed-news.js?v=cover20"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=2"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=1"></script></body></html>

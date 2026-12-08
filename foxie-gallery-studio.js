@@ -546,6 +546,7 @@
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const style=document.createElement('style');style.id='foxie-gallery-paw';
  style.textContent=`
+ #app .ob-gallery [data-g-stream]{overflow-anchor:none}
  #app :is(.ob-gallery [data-g-stream],.fm4-manga .fmc-cover) .foxie-paw-curtain{
   position:absolute;inset:0;z-index:8;display:grid;place-items:center;
   border-radius:inherit;background:#0a090c;pointer-events:none;
@@ -623,7 +624,8 @@
   if(!s.started||!s.visible||!active()||!valid(s)||source(s)!==s.decoded){interrupt(s);schedule();return;}
   finish(s,true);schedule();
  }
- function schedule(){
+ function schedule(eager=false){
+  if(eager&&timer){clearTimeout(timer);timer=0;}
   if(!timer)timer=setTimeout(flush,0);
  }
  function flush(){
@@ -635,7 +637,7 @@
    if(s.started||s.failed)continue;
    if(!s.decoded||s.decoded!==source(s)||!s.img.complete||!s.img.naturalWidth){
     // Give the earlier card a short head start, but never block the row on a slow image.
-    hold=Math.max(hold,s.entered+340-performance.now());continue;
+    hold=Math.max(hold,s.entered+(s.manga?340:850)-performance.now());continue;
    }
    if(instant()||seen.get(s.key)===s.decoded){finish(s,true);continue;}
    const wait=Math.max(hold,nextAt-performance.now());
@@ -661,7 +663,7 @@
    if(!valid(s)||s.ticket!==ticket)return;
    s.decoding='';
    if(source(s)!==src){update(s);return;}
-   s.decoded=src;s.curtain.removeAttribute('data-waiting');schedule();
+   s.decoded=src;s.curtain.removeAttribute('data-waiting');schedule(true);
   },()=>{
    if(!valid(s)||s.ticket!==ticket)return;
    s.decoding='';
