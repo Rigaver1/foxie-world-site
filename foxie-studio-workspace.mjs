@@ -4,6 +4,7 @@ const sections = [
  ['shop','Магазин','Наборы и товары','Собирайте наборы из опубликованных артов и глав.'],
  ['news','Новости','Публикации в Ленте','Готовьте и публикуйте новости FOXIE.'],
  ['interface','Интерфейс','Баннеры и обложки','Меняйте изображения сайта отдельно для ПК и телефона.'],
+ ['heroes','Героини','Привязки материалов','Выбирайте, какие главы, истории и наборы показывать в профилях.'],
  ['club','FOXIE CLUB','Участники и доступ','Проверяйте уровни участников и управляйте доступом.'],
  ['media','Медиатека','Серверные файлы','Просматривайте загруженные материалы.'],
  ['status','Состояние','Проверки функций','Откройте список функций и состояние каждого раздела.']
@@ -55,6 +56,9 @@ function sync(){
  if(title.firstElementChild.textContent!==info[1]){title.firstElementChild.textContent=info[1];title.lastElementChild.textContent=info[3];}
  const panel=shell.querySelector('#fox-studio-sections')?.parentElement;
  if(panel)panel.dataset.foxWorkspaceActions='';
+ for(const area of shell.querySelectorAll(':scope > section.foxie-studio-panel')){
+  if(area.querySelector(':scope > h2')?.textContent==='Материалы героинь')area.dataset.foxWorkspaceHeroes='';
+ }
  const section=shell.querySelector('[data-foxie-studio-content]');
  const switcher=section?.querySelector('[data-fox-content-tab="'+current+'"]');
  if(switcher&&switcher.getAttribute('aria-pressed')!=='true')switcher.click();

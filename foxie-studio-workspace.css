@@ -84,3 +84,10 @@ body:has(#app [data-fox-workspace]) dialog.foxie-publisher :is([data-status],[da
 #app [data-fox-workspace=shop] [data-foxie-studio-tools] #foxie-account-studio-note:has([data-studio-shop-entry]),
 #app [data-fox-workspace=shop] #foxie-account-studio-note > [data-studio-shop-entry]{display:block}
 #app [data-fox-workspace] [data-foxie-studio-content] > .fox-content-actions:has([data-fox-content-tab]){display:none}
+
+#app [data-fox-workspace] > [data-fox-workspace-heroes],
+#app [data-fox-workspace=heroes] [data-fox-workspace-actions]{display:none}
+#app [data-fox-workspace=heroes] > [data-fox-workspace-heroes]{display:grid}
+#app [data-fox-workspace=interface] [data-foxie-studio-tools]:has([data-fox-mobile-preview]),
+#app [data-fox-workspace=interface] #foxie-account-studio-note > [data-fox-mobile-preview]{display:block}
+#app [data-fox-workspace=interface] [data-fui-studio-entry]>.fui-editor{margin-block:0}
