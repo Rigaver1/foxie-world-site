@@ -535,3 +535,123 @@
  window.fm2Gallery?.refreshStudio?.();
  window.foxieLivingFeed?.serverRefresh?.();
 })();
+/* FOXIE Gallery: cosmetic, viewport-scoped paw reveal. Never changes the image source or access. */
+(() => {
+ 'use strict';
+ const app=document.getElementById('app');
+ if(!app||typeof IntersectionObserver!=='function'||typeof matchMedia!=='function')return;
+ const query='.ob-gallery [data-g-stream] [data-g-card]';
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+ const style=document.createElement('style');style.id='foxie-gallery-paw';
+ style.textContent=`
+ #app .ob-gallery [data-g-stream] .foxie-paw-curtain{
+  position:absolute;inset:0;z-index:8;display:grid;place-items:center;
+  border-radius:inherit;background:#0a090c;pointer-events:none;
+ }
+ #app .ob-gallery .foxie-paw-curtain svg{
+  width:clamp(38px,12%,62px);height:auto;color:#ff9bd1;opacity:0;
+  filter:drop-shadow(0 0 10px #f36fb881);
+ }
+ #app .ob-gallery .foxie-paw-curtain.is-tapping{animation:foxie-paw-reveal 1s linear both}
+ #app .ob-gallery .foxie-paw-curtain.is-tapping svg{
+  animation:foxie-paw-tap 1s cubic-bezier(.27,.65,.36,1) both;
+ }
+ @keyframes foxie-paw-tap{
+  0%{opacity:0;transform:scale(.70)}
+  22%{opacity:1;transform:scale(1.05)}
+  41%{opacity:.83;transform:scale(.94)}
+  58%{opacity:1;transform:scale(1.15)}
+  72%{opacity:1;transform:scale(.79)}
+  85%{opacity:.8;transform:scale(1.05)}
+  100%{opacity:0;transform:scale(1.14)}
+ }
+ @keyframes foxie-paw-reveal{0%,74%{opacity:1}100%{opacity:0}}
+ @media(prefers-reduced-motion:reduce){
+  #app .ob-gallery [data-g-stream] .foxie-paw-curtain{display:none!important}
+ }`;
+ document.head.append(style);
+ const paw='<svg viewBox="0 0 48 48" fill="currentColor" aria-hidden="true" focusable="false"><ellipse cx="9.5" cy="21" rx="4.65" ry="6.6" transform="rotate(-28 9.5 21)"/><ellipse cx="19" cy="12.6" rx="4.55" ry="7.1" transform="rotate(-12 19 12.6)"/><ellipse cx="29.5" cy="12.5" rx="4.55" ry="7.1" transform="rotate(12 29.5 12.5)"/><ellipse cx="39" cy="20.7" rx="4.65" ry="6.6" transform="rotate(28 39 20.7)"/><path d="M24 22c5.4 0 7.4 5.2 11.6 8.6 3.5 2.8 3.2 8.2-.5 10.1-3.8 2-7.5-1.6-11.1-1.6-3.5 0-7.5 3.6-11.1 1.6-3.7-2-4-7.3-.5-10.1C16.6 27.2 18.6 22 24 22Z"/></svg>';
+ const tracked=new Map(), seen=new Set(), ready=new Set();
+ let nextAt=0,timer=0,scanQueued=false;
+ const active=()=>location.hash==='#gallery'&&!document.hidden&&!reduced.matches&&document.documentElement.dataset.mgMotion!=='economy';
+ function finish(s,remember=false){
+  if(remember)seen.add(s.card.dataset.gCard);
+  clearTimeout(s.cleanup);ready.delete(s);observer.unobserve(s.card);
+  s.curtain.remove();tracked.delete(s.card);
+ }
+ function flush(){
+  clearTimeout(timer);timer=0;
+  if(!active()||!ready.size)return;
+  const wait=nextAt-performance.now();
+  if(wait>0){timer=setTimeout(flush,Math.ceil(wait));return;}
+  const cmp=(a,b)=>a.card.compareDocumentPosition(b.card)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1;
+  for(const s of [...ready].sort(cmp)){
+   ready.delete(s);
+   if(!s.card.isConnected||!s.curtain.isConnected){finish(s);continue;}
+   if(!s.visible||s.started||!s.img.complete||!s.img.naturalWidth)continue;
+   s.started=true;observer.unobserve(s.card);
+   s.curtain.classList.add('is-tapping');
+   s.curtain.addEventListener('animationend',e=>{if(e.target===s.curtain)finish(s,true);});
+   s.cleanup=setTimeout(()=>finish(s,true),1100);
+   nextAt=performance.now()+500;
+   if(ready.size)timer=setTimeout(flush,500);
+   break;
+  }
+ }
+ function update(s){
+  if(!s||s.started)return;
+  if(s.img.complete&&s.img.naturalWidth&&s.visible){ready.add(s);if(!timer)flush();}
+ }
+ const observer=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+   const s=tracked.get(entry.target);if(!s||s.started)continue;
+   s.visible=entry.isIntersecting&&entry.intersectionRatio>=.06;
+   if(s.visible&&s.img.complete&&s.img.src&&!s.img.naturalWidth){finish(s);continue;}
+   if(s.visible&&s.img.complete&&s.img.naturalWidth)ready.add(s);
+   else ready.delete(s);
+  }
+  if(!timer)flush();
+ },{threshold:.06});
+ function scan(){
+  scanQueued=false;
+  if(!active()){
+   for(const s of tracked.values())finish(s);
+   clearTimeout(timer);timer=0;nextAt=0;
+   if(location.hash!=='#gallery')seen.clear();
+   return;
+  }
+  for(const [card,s] of tracked){
+   if(!card.isConnected||!s.curtain.isConnected||!card.contains(s.img))finish(s,s.started);
+  }
+  for(const card of app.querySelectorAll(query)){
+   if(tracked.has(card)||seen.has(card.dataset.gCard))continue;
+   const control=card.querySelector('.fm3-open');
+   const img=control?.querySelector('img[data-g-poster],img.fm3-studio-teaser,img.fls-teaser,.foxie-club-image img,img.foxie-club-image');
+   if(!img||img.hidden||img.dataset.gBundle)continue;
+   const curtain=document.createElement('span');
+   curtain.className='foxie-paw-curtain';curtain.setAttribute('aria-hidden','true');curtain.innerHTML=paw;
+   // The existing tile sets all geometry; the curtain is only a visual layer.
+   control.append(curtain);tracked.set(card,{card,img,curtain,visible:false,started:false});observer.observe(card);
+  }
+ }
+ function queue(){if(!scanQueued){scanQueued=true;queueMicrotask(scan);}}
+ for(const type of ['load','error'])app.addEventListener(type,event=>{
+  const img=event.target;
+  if(img.tagName!=='IMG')return;
+  const s=tracked.get(img.closest('[data-g-card]'));
+  if(!s||s.img!==img)return;
+  if(type==='error')finish(s);
+  else update(s);
+ },true);
+ new MutationObserver(changes=>{
+  if(location.hash!=='#gallery'&&!tracked.size)return;
+  if(changes.some(change=>[...change.addedNodes,...change.removedNodes].some(n=>
+    n.nodeType===1&&!n.closest('.foxie-paw-curtain')&&
+    (n.matches('.ob-gallery,[data-g-stream],[data-g-card],.fm3-open,img')||n.querySelector('[data-g-stream],[data-g-card]')))))queue();
+ }).observe(app,{childList:true,subtree:true});
+ new MutationObserver(queue).observe(document.documentElement,{attributes:true,attributeFilter:['data-mg-motion']});
+ reduced.addEventListener?.('change',queue);
+ addEventListener('hashchange',queue);
+ document.addEventListener('visibilitychange',queue);
+ scan();
+})();
