@@ -798,3 +798,102 @@ enter();
  `;
  document.head.append(style);
 })();
+
+/* Shared server-ranked Gallery cover: one mobile, five native desktop slots. */
+(() => {
+ 'use strict';
+ if(location.origin!=='https://miafan.ru')return;
+ const app=document.getElementById('app');if(!app)return;
+ const mediaBase='https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/artworks/';
+ const api='https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-feed-engagement/top-arts';
+ const id=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+ const svgNS='http://www.w3.org/2000/svg';
+ const style=document.createElement('style');style.id='foxie-ranked-gallery-style';
+ style.textContent=`
+ #home-gallery [data-foxie-rank-empty]{visibility:hidden;pointer-events:none}
+ #home-gallery:not([data-foxie-rank-ready]) .mosaic-svg .mosaic-art,
+ #app .bd-home .bd-experience a.bd-tile[href="#gallery"]:not([data-foxie-rank-ready]) > img {visibility:hidden}
+ #home-gallery [data-foxie-rank-badge]{font:bold 12px system-ui;paint-order:stroke;stroke:#140d17;stroke-width:4;stroke-linejoin:round;fill:#fff;pointer-events:none}
+ #app .bd-home .bd-experience [data-foxie-rank-badge]{display:block;color:#ffdfaa}
+ `;
+ document.head.append(style);
+ const state=new WeakMap();let rows=null,pending=false,last=0,raf=0;
+ const home=()=>!location.hash||location.hash==='#home';
+ const label=item=>item.access==='club'?'🔒 FOXIE CLUB · '+({1:'Basic',2:'Premium',3:'VIP'}[item.clubTier]):item.access==='paid'?'🔒 Платный арт':'';
+ const source=item=>mediaBase+item.artId+(item.access==='free'?'/preview':'/teaser');
+ const describe=item=>'Открыть арт: '+item.title+(label(item)?' · '+label(item):'');
+ function accept(data){
+  if(!Array.isArray(data?.items)||data.items.length>5)throw Error('ranking shape');
+  const used=new Set();
+  return data.items.map(item=>{
+   if(!id.test(item?.artId)||typeof item.title!=='string'||!item.title.trim()||item.title.length>250||
+      !Number.isSafeInteger(item.likes)||item.likes<0||!['free','club','paid'].includes(item.access)||
+      item.access==='club'&&![1,2,3].includes(item.clubTier)||used.has(item.artId))throw Error('ranking item');
+   used.add(item.artId);return item;
+  });
+ }
+ function renderDesktop(gallery,svg){
+  if(state.get(svg)===rows)return;
+  state.set(svg,rows);
+  const items=svg.querySelectorAll('g.mosaic-art');
+  for(const [i,tile] of [...items].entries()){
+   const item=rows[i], image=tile.querySelector('image'), title=tile.querySelector('title');
+   tile.removeAttribute('onclick');tile.removeAttribute('onkeydown');
+   tile.onkeydown=null;tile.onclick=null;
+   tile.querySelector('[data-foxie-rank-badge]')?.remove();
+   if(!item||!image){
+    tile.setAttribute('data-foxie-rank-empty','');tile.setAttribute('aria-hidden','true');tile.removeAttribute('tabindex');
+    image?.removeAttribute('href');continue;
+   }
+   tile.removeAttribute('data-foxie-rank-empty');tile.removeAttribute('aria-hidden');tile.setAttribute('tabindex','0');
+   tile.setAttribute('data-art-id',item.artId);tile.setAttribute('aria-label',describe(item));
+   if(title)title.textContent=item.title;
+   image.setAttribute('href',source(item));image.setAttribute('preserveAspectRatio','xMidYMid slice');
+   tile.onclick=()=>{location.hash='#studio-art-'+item.artId;};
+   tile.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tile.onclick();}};
+   if(label(item)){
+    const lock=document.createElementNS(svgNS,'text');
+    lock.setAttribute('data-foxie-rank-badge','');
+    lock.setAttribute('x',String(Number(image.getAttribute('x'))+17));lock.setAttribute('y',String(Number(image.getAttribute('y'))+22));
+    lock.textContent=label(item);tile.append(lock);
+   }
+  }
+  gallery.setAttribute('data-foxie-rank-ready','1');
+ }
+ function renderMobile(tile){
+  if(state.get(tile)===rows)return;
+  const item=rows[0], image=tile.querySelector(':scope > img');
+  if(!image)return;
+  state.set(tile,rows);tile.querySelector('[data-foxie-rank-badge]')?.remove();
+  if(!item){tile.removeAttribute('data-foxie-rank-ready');return;}
+  if(label(item)){
+   const badge=document.createElement('small');badge.setAttribute('data-foxie-rank-badge','');badge.textContent=label(item);
+   tile.querySelector('div')?.append(badge);
+  }
+  image.removeAttribute('srcset');image.alt=item.title;image.src=source(item);
+  tile.setAttribute('data-foxie-rank-ready','1');tile.setAttribute('data-foxie-rank-art',item.artId);
+ }
+ function paint(){
+  if(!home()||!rows)return;
+  const gallery=app.querySelector('#home-gallery'),svg=gallery?.querySelector('.mosaic-svg');
+  const poster=app.querySelector('.bd-home .bd-experience a.bd-tile[href="#gallery"]');
+  if(svg)renderDesktop(gallery,svg);
+  if(poster)renderMobile(poster);
+ }
+ function queue(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint();});}
+ async function refresh(force=false){
+  if(!home()||pending||!force&&Date.now()-last<45000)return;
+  last=Date.now();pending=true;
+  try{
+   const r=await fetch(api,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8500)});
+   if(!r.ok)throw Error('ranking unavailable');
+   rows=accept(await r.json());queue();
+  }catch{/* Do not resurrect demo art or discard a good ranking on a temporary failure. */}
+  finally{pending=false;}
+ }
+ new MutationObserver(queue).observe(app,{childList:true,subtree:true});
+ addEventListener('hashchange',()=>{queue();void refresh();});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refresh();});
+ addEventListener('foxie:studio-public-change',()=>void refresh(true));
+ void refresh();
+})();
