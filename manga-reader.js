@@ -17,8 +17,24 @@
   const matching=from==='#manga'&&key
    ?[...document.querySelectorAll('[data-fmc-focus]')].find(e=>e.dataset.fmcFocus===key&&visible(e))
    :null;
-  const chapter=goodId(id)&&[...document.querySelectorAll(from==='#feed'?'#lf2 [data-manga-chapter] [data-foxie-open-feed-chapter]':'[data-manga-chapter] [data-fmc-focus]')]
-   .find(e=>e.closest('[data-manga-chapter]')?.dataset.mangaChapter===id&&visible(e));
+  let chapter=null;
+  if(from==='#home'){
+   const homeId=trigger?.closest?.('[data-foxie-home-feed-id]')?.dataset.foxieHomeFeedId;
+   if(goodId(homeId)){
+    const card=[...document.querySelectorAll('[data-foxie-home-feed-id]')].find(e=>e.dataset.foxieHomeFeedId===homeId&&visible(e));
+    if(card?.matches('button'))chapter=card;
+    else if(card){
+     const cover=card.querySelector('button[aria-label]');
+     const title=card.querySelector('h3 button');
+     const preferred=trigger?.hasAttribute('aria-label')?cover:title;
+     chapter=[preferred,cover,title].find(visible);
+    }
+   }
+  }else if(goodId(id)){
+   const selector=from==='#feed'?'#lf2 [data-manga-chapter] [data-foxie-open-feed-chapter]':'[data-manga-chapter] [data-fmc-focus]';
+   const candidates=[...document.querySelectorAll(selector)].filter(e=>e.closest('[data-manga-chapter]')?.dataset.mangaChapter===id&&visible(e));
+   chapter=from==='#feed'?(candidates.find(e=>e.hasAttribute('aria-label')===trigger?.hasAttribute?.('aria-label'))||candidates[0]):candidates[0];
+  }
   const link=[...document.querySelectorAll('a[href="'+from+'"]')].find(visible);
   (matching||chapter||link)?.focus({preventScroll:true});
  }
