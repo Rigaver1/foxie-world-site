@@ -551,6 +551,8 @@
   position:absolute;inset:0;z-index:8;display:grid;place-items:center;
   border-radius:inherit;background:#0a090c;pointer-events:none;
  }
+ #app .ob-gallery .foxie-paw-curtain[data-scroll-placeholder]{background:linear-gradient(145deg,#322a3a,#232833)}
+ #app .ob-gallery .foxie-paw-curtain[data-scroll-placeholder] svg{opacity:.42;filter:none}
  #app :is(.ob-gallery,.fm4-manga) .foxie-paw-curtain svg{
   width:clamp(38px,12%,62px);height:auto;color:#ff9bd1;opacity:0;
   filter:drop-shadow(0 0 10px #f36fb881);
@@ -650,12 +652,12 @@
   }
  }
  function update(s){
-  if(!valid(s)||!s.visible||!active()||!s.img.complete)return;
+  if(!valid(s)||(!s.visible&&!s.fast)||!active()||!s.img.complete)return;
   const src=source(s);
   if(!src)return;
   if(!s.img.naturalWidth){if(!s.failed)fail(s);return;}
   if(s.started||s.decoding===src)return;
-  if(s.decoded===src){schedule();return;}
+  if(s.decoded===src){if(s.fast||seen.get(s.key)===src)finish(s,true);else schedule();return;}
   s.failed=false;clearTimeout(s.retryTimer);s.retryTimer=0;s.retry?.remove();s.retry=null;
   const ticket=++s.ticket;s.decoding=src;
   const decode=typeof s.img.decode==='function'?s.img.decode():Promise.resolve();
@@ -663,7 +665,8 @@
    if(!valid(s)||s.ticket!==ticket)return;
    s.decoding='';
    if(source(s)!==src){update(s);return;}
-   s.decoded=src;s.curtain.removeAttribute('data-waiting');schedule(true);
+   s.decoded=src;s.curtain.removeAttribute('data-waiting');
+   if(s.fast||seen.get(s.key)===src)finish(s,true);else schedule(true);
   },()=>{
    if(!valid(s)||s.ticket!==ticket)return;
    s.decoding='';
@@ -696,9 +699,15 @@
   }
   if(!now)return;
   for(const s of tracked.values())if(!valid(s))finish(s);
-  for(const card of app.querySelectorAll(now==='manga'?mangaQuery:galleryQuery)){
+  const cards=[...app.querySelectorAll(now==='manga'?mangaQuery:galleryQuery)];
+  for(const [index,card] of cards.entries()){
+
    if(tracked.has(card))continue;
    const manga=now==='manga';
+   const firstRow=card.closest('[data-g-stream]')?.classList.contains('ob-three')?3:2;
+   // Below the opening row, scrolling must never wait for the stagger timer.
+   const fast=!manga&&(index>=firstRow||seen.has(card.dataset.gCard));
+
    const control=manga?card:card.querySelector('.fm3-open');
    const img=control?.querySelector(manga?'img':'img[data-g-poster],img.fm3-studio-teaser,img.fls-teaser,img.foxie-club-image');
    const owner=manga?card.closest('[data-manga-chapter],[data-manga-series],[data-manga-series-detail],.fmc-latest'):null;
@@ -706,10 +715,12 @@
    if(!img||img.hidden||img.dataset.gBundle)continue;
    const curtain=document.createElement('span');
    curtain.className='foxie-paw-curtain';curtain.setAttribute('aria-hidden','true');curtain.innerHTML=paw;
+   if(fast)curtain.setAttribute('data-scroll-placeholder','');
    img.setAttribute('data-foxie-paw-managed','');control.append(curtain);
-   const s={card,img,curtain,manga,key,visible:false,started:false,entered:0,ticket:0,attempts:0};
+   const s={card,img,curtain,manga,fast,key,visible:false,started:false,entered:0,ticket:0,attempts:0};
    curtain.addEventListener('animationend',e=>{if(e.target===curtain)complete(s);});
    tracked.set(card,s);observer.observe(card);
+   if(fast)update(s);
   }
  }
  function queue(){if(!scanQueued){scanQueued=true;queueMicrotask(scan);}}
