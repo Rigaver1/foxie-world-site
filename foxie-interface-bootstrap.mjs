@@ -19,7 +19,18 @@ function start(){
  function repaint(){
   queued=false;
   const isHere=location.hash==='#admin'&&window.foxieAccount?.isAdmin()===true;
-  const nextHost=isHere&&app?.querySelector('[data-foxie-interface-pilot]');
+  const panel=app?.querySelector('.foxie-studio-entries')?.closest('.foxie-studio-panel');
+  let own=panel?.querySelector('[data-fui-studio-entry]');
+  if(isHere&&panel&&!own){
+   own=document.createElement('details');
+   own.dataset.fuiStudioEntry='';
+   own.style.cssText='margin-top:16px;border:1px solid #625064;border-radius:12px;padding:12px;background:#1a1520;color:#f6e8f4';
+   const label=document.createElement('summary');label.textContent='Интерфейс сайта';label.style.cursor='pointer';
+   const surface=document.createElement('div');surface.dataset.fuiStudioSurface='';
+   own.append(label,surface);own.addEventListener('toggle',queue);panel.append(own);
+  }
+  if(!isHere)own?.remove();
+  const nextHost=isHere&&(own?.open?own.querySelector('[data-fui-studio-surface]'):app?.querySelector('[data-foxie-interface-pilot]'));
   if(nextHost!==host){
    mounted?.destroy();mounted=null;host=nextHost;
    if(host)mounted=mountInterfaceEditor(host,{...interfaceTransport(window.foxieAccount),initialSlot:'home.hero'});
