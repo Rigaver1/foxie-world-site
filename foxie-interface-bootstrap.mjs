@@ -2,21 +2,21 @@ import {mountInterfaceEditor} from './foxie-interface-editor.mjs?v=workspace1';
 import {mountStudioWorkflows} from './foxie-studio-workflows.mjs?v=1';
 import {mountStudioWorkspace} from './foxie-studio-workspace.mjs?v=2';
 import {interfaceTransport} from './foxie-interface-transport.mjs';
-import {applyGalleryAppearance,validateGalleryManifest,interfaceTargets} from './foxie-interface-gallery.mjs';
+import {applyGalleryAppearance,validateGalleryManifest,interfaceTargets} from './foxie-interface-gallery.mjs?v=fox-loader1';
 
 const origin='https://msrbkztfdemgntujpygh.supabase.co';
 const manifestUrl=origin+'/functions/v1/foxie-interface/foxie-interface/manifest';
 if(window.foxieInterfaceConfig?.enabled===true && location.origin==='https://miafan.ru')start();
 function start(){
- let app, observer, mounted, host, queued=false, manifest=new Map(), requestTime=0, inflight;
+ let app, observer, mounted, host, queued=false, manifest=null, signature=null, requestTime=0, inflight, retryTimer;
  let priorTargets=[], priorDevice=null, priorManifest=null;
  const desktop=()=>!(document.documentElement.hasAttribute('data-fox-mobile2')||document.documentElement.classList.contains('fox-phone')||document.documentElement.classList.contains('fox-compact'));
  function refresh(){
   if(inflight||Date.now()-requestTime<15_000)return;
   requestTime=Date.now();
   inflight=fetch(manifestUrl,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(6000)})
-    .then(async r=>{if(!r.ok)return;const data=await r.json();if(data?.schema===1&&Array.isArray(data.slots)){manifest=validateGalleryManifest(data,origin);queue();}})
-    .catch(()=>{}).finally(()=>{inflight=null;});
+    .then(async r=>{if(!r.ok)throw Error('Manifest unavailable');const data=await r.json();if(data?.schema!==1||!Array.isArray(data.slots)||data.slots.length>100)throw Error('Invalid manifest');const next=validateGalleryManifest(data,origin),key=JSON.stringify([...next].sort(([a],[b])=>a.localeCompare(b)));if(key!==signature){manifest=next;signature=key;queue();}})
+    .catch(()=>{clearTimeout(retryTimer);retryTimer=setTimeout(()=>{requestTime=0;queue();},manifest?15000:2200);}).finally(()=>{inflight=null;});
  }
  function repaint(){
   queued=false;
@@ -42,7 +42,7 @@ function start(){
   if(priorDevice!==d || priorManifest!==manifest || targets.length!==priorTargets.length ||
      targets.some((node,i)=>node!==priorTargets[i])){
    priorTargets=targets;priorDevice=d;priorManifest=manifest;
-   void applyGalleryAppearance(app,manifest,d);
+   if(manifest)void applyGalleryAppearance(app,manifest,d);
   }
   if(!targets.length)return;
   refresh();
@@ -52,5 +52,5 @@ function start(){
  function bind(){mountStudioWorkspace();mountStudioWorkflows();app=document.getElementById('app');if(!app)return;observer=new MutationObserver(queue);observer.observe(app,{childList:true,subtree:true});queue();}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
  window.addEventListener('hashchange',queue);window.addEventListener('resize',queue);window.addEventListener('foxie:account',queue);
- window.addEventListener('focus',()=>{requestTime=0;priorManifest=null;queue();});
+ for(const e of ['focus','online'])window.addEventListener(e,()=>{requestTime=0;queue();});
 }

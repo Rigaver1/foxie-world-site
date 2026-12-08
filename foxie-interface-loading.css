@@ -1,0 +1,16 @@
+/* Loaded before the public routes render, so a saved replacement never flashes the embedded picture. */
+#app {
+ --foxie-banner-loading-mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath fill='%23fff' d='M9 10l15 10a24 24 0 0 1 16 0L55 10l-2 23c-3 15-13 18-21 23C24 51 14 48 11 33z'/%3E%3Cpath fill='%23101013' d='M15 17l3 13 6-7zm34 0-3 13-6-7zM20 33q7-1 9 5-6 2-9-5zm24 0q-7-1-9 5 6 2 9-5zM28 45q4-3 8 0l-4 4z'/%3E%3C/svg%3E");
+}
+#app :is(img[data-fui-image],.ob-gallery .ob-banner>img,.ob-gallery .ob-heroes [data-g-action=hero][data-id="Мия"] .ob-portrait>img):not([data-fui-image-ready]){
+ object-position:left 100000px top 100000px!important;
+ background:#08080b var(--foxie-banner-loading-mark) center / min(46px,65%) auto no-repeat!important;
+ mask-image:none!important;
+}
+#app [data-fui-bg^="characters.scene."]:not([data-fui-image-ready]){
+ --cu-scene:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400'%3E%3Cpath fill='%2308080b' d='M0 0h600v400H0z'/%3E%3Cpath fill='white' d='M280 179l13 8a21 21 0 0 1 14 0l13-8-2 20c-2 12-10 15-18 20-8-5-16-8-18-20z'/%3E%3Cpath fill='%2308080b' d='M291 198l6 3-5 1zm18 0-6 3 5 1zm-13 8q4-2 8 0l-4 4z'/%3E%3C/svg%3E")!important;
+}
+#app [data-fui-bg="characters.quiz"]:not([data-fui-image-ready]){
+ --quiz-cover:var(--foxie-banner-loading-mark)!important;
+ background-color:#08080b!important;
+}

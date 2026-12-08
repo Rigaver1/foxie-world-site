@@ -58,34 +58,57 @@ function restore(img,current) {
   else img.style.removeProperty(key);
 }
 async function decode(url) {
-  const test = new Image();
-  test.decoding = 'async';
-  test.src = url;
-  await test.decode();
+  const img = new Image();
+  img.decoding = 'async';
+  let timer;
+  try {
+    img.src=url;
+    await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Image timed out')),12_000);})]);
+  } finally {clearTimeout(timer);}
 }
-export async function applyGalleryAppearance(root, manifest, device, preload=decode) {
+const urlFromCss=value=>{
+  const m=/^url\(\s*(?:"([^"]+)"|'([^']+)'|([^)]*))\s*\)$/.exec(value.trim());
+  return m?.[1]||m?.[2]||m?.[3]?.trim()||'';
+};
+function publicLoadState(node,ready){
+  if(ready)node.setAttribute?.('data-fui-image-ready','');
+  else node.removeAttribute?.('data-fui-image-ready');
+}
+export async function applyGalleryAppearance(root, manifest, device, preload=decode, sleep=(ms)=>new Promise(resolve=>setTimeout(resolve,ms))) {
   if (!variants.includes(device)) return 0;
   let applied = 0;
-  await Promise.all(Object.keys(slots).flatMap(slot => findTargets(root,slot).map(async img => {
-    const property = backgroundProperty(slot);
-    const before = snapshot(img, property);
-    const target = manifest.get(slot)?.[device];
-    const generation = Symbol();
-    requested.set(img,generation);
-    if (!target) {restore(img,before); return;}
-    if (property ? img.style.getPropertyValue(property)===`url("${target}")` : img.getAttribute('src')===target) return;
-    try { await preload(target); }
-    catch {
-      if (requested.get(img) === generation && img.isConnected) restore(img,before);
-      return;
+  await Promise.all(Object.keys(slots).flatMap(slot => findTargets(root,slot).map(async node => {
+    const property=backgroundProperty(slot);
+    const before=snapshot(node,property);
+    const override=manifest.get(slot)?.[device];
+    const intended=override||(property?urlFromCss(before.position):before.src);
+    const previous=requested.get(node);
+    if(previous?.url===intended&&previous.override===!!override)return;
+    const job={url:intended,override:!!override};
+    requested.set(node,job);
+    publicLoadState(node,false);
+    const isCurrent=()=>requested.get(node)===job&&node.isConnected&&findTargets(root,slot).includes(node);
+    if(!intended){restore(node,before);publicLoadState(node,true);return;}
+    let tries=0;
+    while(isCurrent()){
+      try {
+        await preload(intended);
+        if(!isCurrent())return;
+        if(!override)restore(node,before);
+        else if(property)node.style.setProperty(property,`url("${intended}")`);
+        else {
+          if(node.getAttribute('src')!==intended)node.setAttribute('src',intended);
+          node.style.setProperty('object-position','center');
+        }
+        // Keep the placeholder until the rendered image, not just its preloader, is ready.
+        if(!property&&typeof node.decode==='function')await node.decode();
+        break;
+      } catch {
+        if(!isCurrent())return;
+        await sleep([180,1200,3500,10000,30000][Math.min(tries++,4)]);
+      }
     }
-    if (requested.get(img) !== generation || !img.isConnected || !findTargets(root,slot).includes(img)) return;
-    if (property) img.style.setProperty(property,`url("${target}")`);
-    else {
-      if (img.getAttribute('src') !== target) img.setAttribute('src',target);
-      img.style.setProperty('object-position','center');
-    }
-    applied++;
+    if(isCurrent()){publicLoadState(node,true);applied++;}
   })));
   return applied;
 }
