@@ -535,23 +535,33 @@
  window.fm2Gallery?.refreshStudio?.();
  window.foxieLivingFeed?.serverRefresh?.();
 })();
-/* FOXIE Gallery and Manga: cosmetic, viewport-scoped paw reveal. Never changes the image source or access. */
+/* FOXIE Gallery, Manga and Feed: cosmetic, viewport-scoped paw reveal. Never changes which derivative a reader can access. */
 (() => {
  'use strict';
  const app=document.getElementById('app');
  if(!app||typeof IntersectionObserver!=='function'||typeof matchMedia!=='function')return;
  const galleryQuery='.ob-gallery [data-g-stream] [data-g-card]';
  const mangaQuery='.fm4-manga .fmc-cover';
- const route=()=>location.hash==='#gallery'?'gallery':location.hash==='#manga'?'manga':'';
+ const feedControl='.lf-media .lf-image:not(.lf-locked-link),.lf-locked-teaser,.lf-chapter-cover button';
+ const feedQuery=feedControl.split(',').map(s=>'#lf2 [data-studio-feed-id] '+s).join(',');
+ const cardQuery='[data-g-card],.fmc-cover,'+feedQuery;
+ const route=()=>({ '#gallery':'gallery','#manga':'manga','#feed':'feed'})[location.hash]||'';
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
  const style=document.createElement('style');style.id='foxie-gallery-paw';
  style.textContent=`
  #app .ob-gallery [data-g-stream]{overflow-anchor:none}
- #app :is(.ob-gallery [data-g-stream],.fm4-manga .fmc-cover) .foxie-paw-curtain{
+ #app :is(.ob-gallery [data-g-stream],.fm4-manga .fmc-cover,#lf2) .foxie-paw-curtain{
   position:absolute;inset:0;z-index:8;display:grid;place-content:center;justify-items:center;
   gap:.35rem;border-radius:inherit;background:linear-gradient(145deg,#322a3a,#232833);pointer-events:none;color:#f8ccdf;
  }
- #app :is(.ob-gallery,.fm4-manga) .foxie-paw-curtain svg{
+ #app #lf2 {--foxie-paw-tone:#f4cd76}
+ #app #lf2 [data-foxie-feed-paw]{position:relative}
+ #app #lf2 a[data-foxie-feed-paw]{display:block}
+ #app #lf2 .lf-chapter-cover button[data-foxie-feed-paw]{min-height:110px}
+ #app #lf2 .lf-locked-teaser .foxie-paw-curtain{z-index:0}
+ #app #lf2 .lf-locked-teaser:has(.foxie-paw-curtain) .lf-locked-shade{visibility:hidden}
+ #app #lf2 .lf-locked-teaser:has(.foxie-paw-curtain) .foxie-paw-curtain{place-content:start center;padding-top:12px}
+ #app :is(.ob-gallery,.fm4-manga,#lf2) .foxie-paw-curtain svg{
   width:clamp(28px,10vw,50px);height:auto;color:var(--foxie-paw-tone,#ff83c4);opacity:.5;
  }
  #app .ob-gallery:has(.ob-heroes button[data-id="Мия"][aria-pressed="true"]){--foxie-paw-tone:#ff83c4}
@@ -561,7 +571,7 @@
  #app .ob-gallery:has(.ob-heroes button[data-id="Юна"][aria-pressed="true"]){--foxie-paw-tone:#ffd0e8}
  #app .ob-gallery:has(.ob-heroes button[aria-pressed="true"] ~ button[aria-pressed="true"]){--foxie-paw-tone:#fff}
  html[data-fox-mobile2] #fm2-menu .fm2-menu-items a:not([href="#club"]){color:#ffb4db!important;background-color:#3a2337!important}
- #app :is(.ob-gallery,.fm4-manga) .foxie-paw-curtain[data-waiting] svg{animation:foxie-paw-pulse 1.15s ease-in-out infinite}
+ #app :is(.ob-gallery,.fm4-manga,#lf2) .foxie-paw-curtain[data-waiting] svg{animation:foxie-paw-pulse 1.15s ease-in-out infinite}
  #app .foxie-paw-curtain small{font-size:.64rem;line-height:1;text-align:center;padding:0 3px}
  #app .foxie-paw-curtain small[hidden]{display:none}
  @keyframes foxie-paw-pulse{0%,100%{opacity:.42;transform:scale(.88)}50%{opacity:.95;transform:scale(1.05)}}
@@ -600,7 +610,7 @@
   if(tracked.get(s.card)!==s)return;
   timers(s);observer.unobserve(s.card);tracked.delete(s.card);
   if(shown)ready.set(s.img,url(s));
-  s.img.removeAttribute('data-foxie-paw-managed');s.curtain.remove();
+  s.img.removeAttribute('data-foxie-paw-managed');if(s.feed)s.card.removeAttribute('data-foxie-feed-paw');s.curtain.remove();
  }
  function check(s){
   if(!valid(s))return;
@@ -613,6 +623,7 @@
    promise.then(()=>{
     if(!valid(s)||s.ticket!==ticket||url(s)!==src)return;
     if(s.img.matches('img.fm3-studio-teaser')&&!s.img.closest('[data-foxie-club-clear],[data-foxie-club-pending]'))s.img.hidden=false;
+    if(s.feed&&s.img.matches('.lf-locked-preview'))s.img.dataset.ready='true';
     // The complete decoded thumbnail is already in place. No reveal queue and no extra delay.
     finish(s,true);
    },()=>{if(valid(s)&&s.ticket===ticket&&url(s)===src){s.phase='loading';failed(s);}});
@@ -671,15 +682,16 @@
   }
   if(!now)return;
   for(const s of tracked.values())if(!valid(s))finish(s);
-  for(const card of app.querySelectorAll(now==='manga'?mangaQuery:galleryQuery)){
+  for(const card of app.querySelectorAll(now==='manga'?mangaQuery:now==='feed'?feedQuery:galleryQuery)){
    if(tracked.has(card))continue;
-   const manga=now==='manga',control=manga?card:card.querySelector('.fm3-open');
-   const img=control?.querySelector(manga?'img':'img[data-g-poster],img.fm3-studio-teaser,img.fls-teaser,img.foxie-club-image');
-   if(!img||img.dataset.gBundle||ready.get(img)===img.getAttribute('src'))continue;
+   const manga=now==='manga',feed=now==='feed',control=manga||feed?card:card.querySelector('.fm3-open');
+   const img=control?.querySelector(manga||feed?'img':'img[data-g-poster],img.fm3-studio-teaser,img.fls-teaser,img.foxie-club-image');
+   if(!img||img.dataset.gBundle||(feed&&!img.getAttribute('src'))||ready.get(img)===img.getAttribute('src'))continue;
    const curtain=document.createElement('span');curtain.className='foxie-paw-curtain';curtain.setAttribute('aria-hidden','true');curtain.innerHTML=paw;
    const status=document.createElement('small');status.hidden=true;curtain.append(status);
+   if(feed)card.setAttribute('data-foxie-feed-paw','');
    img.setAttribute('data-foxie-paw-managed','');control.append(curtain);
-   const s={card,img,curtain,status,manga,visible:false,src:url({img}),requested:url({img}),ticket:0,attempts:0,phase:'new',next:0};
+   const s={card,img,curtain,status,manga,feed,visible:false,src:url({img}),requested:url({img}),ticket:0,attempts:0,phase:'new',next:0};
    tracked.set(card,s);observer.observe(card);check(s);
   }
  }
@@ -687,7 +699,7 @@
  for(const type of ['load','error'])app.addEventListener(type,event=>{
   const img=event.target;
   if(img.tagName!=='IMG')return;
-  const s=tracked.get(img.closest('[data-g-card],.fmc-cover'));
+  const s=tracked.get(img.closest(cardQuery));
   if(!s||s.img!==img)return;
   if(type==='error'){if(s.manga)event.stopPropagation();failed(s);}
   else check(s);
@@ -696,9 +708,9 @@
   if(!route()&&!tracked.size)return;
   if(changes.some(change=>[...change.addedNodes,...change.removedNodes].some(n=>
     n.nodeType===1&&!n.matches('.foxie-paw-curtain')&&
-    (n.matches('.ob-gallery,[data-g-stream],[data-g-card],.fm3-open,.fmc-cover,img')||n.querySelector('[data-g-stream],[data-g-card],.fmc-cover')))))queue();
+    (n.matches('.ob-gallery,[data-g-stream],[data-g-card],.fm3-open,.fmc-cover,img,#lf2,[data-studio-feed-id],'+feedControl)||n.querySelector('[data-g-stream],[data-g-card],.fmc-cover,#lf2,[data-studio-feed-id]')))))queue();
   for(const {type,target} of changes)if(type==='attributes'&&target.hasAttribute('data-foxie-paw-managed')){
-   const s=tracked.get(target.closest('[data-g-card],.fmc-cover'));if(s?.img===target)check(s);
+   const s=tracked.get(target.closest(cardQuery));if(s?.img===target)check(s);
   }
  }).observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});
  const syncAll=()=>{for(const s of tracked.values())check(s);};
