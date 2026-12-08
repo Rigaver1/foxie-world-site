@@ -308,12 +308,15 @@
  const targets='.ob-gallery .fm3-studio-locked-tile,.ob-gallery a.fsap-locked-card,.fm3-view-dialog[open] .fm3-film>button,'+query;
  const getAccount=()=>w.foxieAccount;
  const signed=()=>getAccount()?.isSignedIn?.()===true;
- let rank=null,epoch=0,mediaEpoch=0,membership=null,checked=0,running=0,queued=false;
+ let rank=null,epoch=0,mediaEpoch=0,membership=null,checked=0,running=0,queued=false,recovery=false;
  const cache=new Map(),painted=new Map(),observed=new Set(),near=new Set(),wanted=new Map();
  const style=d.createElement('style');style.textContent=`
  [data-foxie-club-access="yes"]>.fm3-club-glass:not(.foxie-club-loading),[data-foxie-club-access="yes"]>.m7-thumb-lock,
  [data-foxie-club-access="yes"]>.fm3-studio-lock-glass,[data-foxie-club-access="yes"]>.fls-caption{display:none!important}
- [data-foxie-club-access="yes"]::after{display:none!important}
+ [data-foxie-club-access="yes"][data-foxie-locked-showcase]::after{display:none!important}
+ [data-foxie-club-pending] > img:not(.foxie-club-image){visibility:hidden!important}
+ [data-foxie-club-pending] > .fm3-no-art{visibility:hidden!important}
+ .fm3-stage[data-foxie-club-pending]{background:#09080c}
  .fm3-stage[data-foxie-club-clear]>img.foxie-club-image{object-fit:contain!important}
  [data-foxie-club-clear]>.foxie-club-image{display:block;width:100%;height:100%;object-fit:cover}
  [data-foxie-club-clear]>.foxie-club-original{display:none!important}
@@ -330,7 +333,7 @@
  },{rootMargin:'240px 160px'}):null;
  function undo(el,state){
   painted.delete(el);
-  delete el.dataset.foxieClubAccess;delete el.dataset.foxieClubClear;
+  delete el.dataset.foxieClubAccess;delete el.dataset.foxieClubClear;delete el.dataset.foxieClubPending;
   state.photo?.remove();state.placeholder?.classList.remove('foxie-club-original');
   state.note?.remove();
   for(const [node,hidden] of state.badges)node.hidden=hidden;
@@ -349,20 +352,20 @@
   wanted.clear();
  }
  function clearAccount(){
-  ++epoch; checked=0; rank=null; membership=null;clearMedia();
+  ++epoch; checked=0; rank=null; membership=null; recovery=false;clearMedia();
  }
  function refresh(force=false){
   if(d.hidden||!signed())return;
-  if(membership||!force&&checked&&Date.now()-checked<60000)return;
+  if(membership||!force&&checked&&Date.now()-checked<(recovery?8000:60000))return;
   const account=getAccount(),ticket=epoch;
   if(typeof account.clubTier!=='function')return;
   const pending=Promise.resolve().then(()=>account.clubTier()).then(next=>{
    if(ticket!==epoch||account!==getAccount()||!signed())return;
    if(![0,1,2,3].includes(next))throw Error('Invalid membership');
    if(rank!==next)clearMedia();
-   rank=next;checked=Date.now();
+   rank=next;checked=Date.now();recovery=false;
   }).catch(()=>{
-   if(ticket===epoch){rank=null;checked=Date.now();clearMedia();}
+   if(ticket===epoch){checked=Date.now();if(!recovery)clearMedia();rank=null;recovery=true;}
   }).finally(()=>{
    if(membership===pending)membership=null;
    schedule();
@@ -379,18 +382,19 @@
   if(art?.access!=='club'||![1,2,3].includes(art.clubTier))return null;
   return {id,art,stage};
  }
- function apply(el,info,entry){
+ function apply(el,info,entry,status){
   let state=painted.get(el);
-  if(state&&(state.id!==info.id||state.url!==entry?.url||state.error!==entry?.error)){undo(el,state);state=null;}
+  if(state&&(state.id!==info.id||state.url!==entry?.url||state.status!==status)){undo(el,state);state=null;}
   if(state)return;
-  state={id:info.id,url:entry?.url,error:entry?.error,originalAria:el.getAttribute('aria-label')};
+  state={id:info.id,url:entry?.url,status,originalAria:info.stage?null:el.getAttribute('aria-label')};
   state.badges=Array.from(el.querySelectorAll(':scope > .fm3-club-glass, :scope > .m7-thumb-lock, :scope > .fm3-studio-lock-glass, :scope > .fls-caption'),node=>[node,node.hidden]);
   for(const [node] of state.badges)node.hidden=true;
   painted.set(el,state);el.dataset.foxieClubAccess='yes';
+  if(!entry?.url)el.dataset.foxieClubPending=status;
   if(!info.stage)el.setAttribute('aria-label','Открыть '+info.art.title);
   else{
    state.label=el.closest('dialog')?.querySelector('.fm74-kind');
-   if(state.label){state.labelText=state.label.textContent;state.label.textContent='Доступ по подписке';}
+   if(state.label){state.labelText=state.label.textContent;state.label.textContent=status==='ready'?'Доступ по подписке':'';}
   }
   if(entry?.url){
    const img=d.createElement('img');img.className='foxie-club-image';img.alt=info.stage?info.art.title:'';
@@ -398,10 +402,11 @@
    state.placeholder?.classList.add('foxie-club-original');
    img.src=entry.url;state.photo=img;el.prepend(img);el.dataset.foxieClubClear='';
   }else if(info.stage){
-   const note=d.createElement(entry?.error?'button':'span');
+   const failed=status==='retry'||status==='membership-error';
+   const note=d.createElement(failed?'button':'span');
    note.className='fm3-club-glass foxie-club-loading';
-   note.textContent=entry?.error?'Не удалось загрузить арт. Повторить':'Загружаем арт…';
-   if(entry?.error){note.type='button';note.style.pointerEvents='auto';note.onclick=e=>{e.stopPropagation();drop(info.id,entry);schedule();};}
+   note.textContent=failed?'Не удалось загрузить арт. Повторить':status==='checking'?'Подтверждаем доступ…':'Загружаем арт…';
+   if(failed){note.type='button';note.style.pointerEvents='auto';note.onclick=e=>{e.stopPropagation();if(entry)drop(info.id,entry);if(status==='membership-error')refresh(true);schedule();};}
    else note.setAttribute('role','status');
    el.append(note);state.note=note;
   }
@@ -424,8 +429,8 @@
      entry.url=url;url=null;
     }catch(e){
      if(ticket===epoch&&media===mediaEpoch){
-      if(e?.status===403||e?.status===404){entry.denied=true;}
-      else {entry.error=true;}
+      if(e?.status===403||e?.status===404){entry.denied=true;refresh(true);}
+      else {entry.error=true;entry.retryAt=Date.now()+10000;}
      }
     }finally{
      if(url)w.URL.revokeObjectURL(url);
@@ -437,29 +442,35 @@
  function scan(){
   queued=false;
   if(d.hidden)return;
-  if(!signed()){if(rank!==null||membership||cache.size)clearAccount();return;}
-  refresh();
+  const loggedIn=signed();
+  const restoring=!loggedIn&&getAccount()?.isStudioRecovering?.()===true;
+  if(!loggedIn&&(rank!==null||membership||cache.size))clearAccount();
+  if(loggedIn)refresh();
   wanted.clear();
   const elements=Array.from(d.querySelectorAll(targets));
   const live=new Set(elements);
   for(const [el,state] of painted)if(!live.has(el))undo(el,state);
   for(const el of observed)if(!live.has(el)){observed.delete(el);near.delete(el);io?.unobserve(el);}
-  if(!(rank>0))return;
-  // The viewer gets priority. The grid and film strip load as they near the viewport.
+  // Prioritize the viewer, then the current viewport. Warm the first twelve
+  // eligible originals even before IntersectionObserver delivers a callback.
   elements.sort((a,b)=>Number(b.matches(query))-Number(a.matches(query)));
-  const active=new Set();
+  const active=new Set(),warm=new Set(),later=new Set();
   for(const el of elements){
    const info=describe(el);
-   if(!info||rank<info.art.clubTier){const state=painted.get(el);if(state)undo(el,state);continue;}
-   if(!info.stage&&!observed.has(el)){observed.add(el);io?.observe(el);}
-   const entry=cache.get(info.id);
-   if(entry?.denied){const state=painted.get(el);if(state)undo(el,state);continue;}
-   if(info.stage||!io||near.has(el)){
-    active.add(info.id);
-    if(wanted.size<36)wanted.set(info.id,info.art.clubTier);
+   if(!info||!loggedIn&&!restoring||rank!==null&&rank<info.art.clubTier){
+    const state=painted.get(el);if(state)undo(el,state);continue;
    }
-   apply(el,info,entry);
+   if(rank===null){apply(el,info,null,recovery?'membership-error':'checking');continue;}
+   if(!info.stage&&!observed.has(el)){observed.add(el);io?.observe(el);}
+   let entry=cache.get(info.id);
+   if(entry?.retryAt&&entry.retryAt<=Date.now()){drop(info.id,entry);entry=null;}
+   if(entry?.denied){const state=painted.get(el);if(state)undo(el,state);continue;}
+   if(info.stage||!io||near.has(el)){active.add(info.id);if(wanted.size<36)wanted.set(info.id,info.art.clubTier);}
+   else later.add(info.id);
+   apply(el,info,entry,entry?.url?'ready':entry?.error?'retry':'loading');
   }
+  for(const id of later)if(warm.size<12&&wanted.size<36&&!wanted.has(id)){warm.add(id);wanted.set(id,1);}
+  for(const id of warm)active.add(id);
   if(cache.size>=36)for(const [id,entry] of cache){
    if(cache.size<36)break;
    if(!active.has(id)&&(entry.url||entry.error||entry.denied))drop(id,entry);
@@ -470,10 +481,10 @@
  Object.defineProperty(w,'foxieGalleryClub',{value:Object.freeze({rank:()=>signed()&&!d.hidden?rank:null})});
  new w.MutationObserver(schedule).observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
  w.addEventListener('foxie:club-session-cleared',()=>{clearAccount();schedule();});
- for(const name of ['foxie:feed-account-change','foxie:studio-public-ready','hashchange'])w.addEventListener(name,schedule);
+ for(const name of ['foxie:feed-account-change','foxie:studio-session-change','foxie:studio-public-ready','hashchange'])w.addEventListener(name,schedule);
  for(const name of ['focus','online','pageshow'])w.addEventListener(name,()=>{refresh(true);schedule();});
  w.addEventListener('pagehide',clearAccount);
  d.addEventListener('visibilitychange',()=>{if(d.hidden)clearAccount();else schedule();});
- w.setInterval(schedule,15000);
+ w.setInterval(schedule,5000);
  schedule();
 })(window,document);
