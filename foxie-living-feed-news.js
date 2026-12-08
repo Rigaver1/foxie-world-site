@@ -730,3 +730,26 @@ enter();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void load();});
  go();
 })();
+/* Retire the four exact bundled Feed records even if the cached Gallery
+   adapter hasn't loaded. This does not change content storage or receipts. */
+(() => {
+ 'use strict';
+ if(location.origin!=='https://miafan.ru')return;
+ const app=document.getElementById('app');if(!app)return;
+ const seeds=Object.freeze({
+  p1:'Манга: новая история уже на сайте!',p2:'Новая иллюстрация: Акане — «Ночной эфир»',
+  p3:'Обновление галереи',p4:'Специальная коллекция: «Вечер с Эми»'
+ });
+ const check=()=>{
+  if(location.hash!=='#feed')return;
+  const list=app.querySelector('#lf2');if(!list)return;
+  list.dataset.seedFilter='2';
+  for(const node of list.querySelectorAll('[data-lf-post]')){
+   const id=node.getAttribute('data-lf-post');
+   if(Object.hasOwn(seeds,id)&&node.querySelector('h2,h3,h4')?.textContent?.trim()===seeds[id])node.remove();
+  }
+ };
+ new MutationObserver(check).observe(app,{childList:true,subtree:true});
+ window.addEventListener('hashchange',check);
+ check();
+})();
