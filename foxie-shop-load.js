@@ -20,7 +20,7 @@
   try{
    if(!styling){await asset('link','/foxie-shop-bundles.css?v=gated1');styling=true;}
    if(!window.foxieShopBundleData)await asset('script','/foxie-shop-bundles.js?v=gated1');
-   await asset('script','/foxie-shop-native.js?v=gated1');
+   await asset('script','/foxie-shop-native.js?v=gated2');
   }catch{}finally{pending=false;}
  }
  for(const event of ['foxie:studio-public-ready','hashchange','online'])window.addEventListener(event,boot);

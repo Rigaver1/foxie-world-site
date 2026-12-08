@@ -68,7 +68,7 @@
   if(f.sort==='Сначала дешевле')items.sort((a,b)=>a.priceMinor-b.priceMinor);
   if(f.sort==='Сначала дороже')items.sort((a,b)=>b.priceMinor-a.priceMinor);
   if(!showAll&&quick==='all'&&!heroes.length&&!q&&(!f.category||f.category==='Все')&&(!f.hero||f.hero==='Все')&&(!f.price||f.price==='Любая')&&(!f.sort||f.sort==='Рекомендуемые'))items=items.slice(0,2);
-  const rows=items.length?'<div class="fm5-grid '+(f.layout==='list'?'fm5-list':'')+'">'+items.map(card).join('')+'</div>':
+  const rows=items.length?'<div class="fm5-grid '+(f.layout==='list'?'fm5-list':'')+'">'+items.map(item=>card(item)).join('')+'</div>':
    status(c.items.length?'Товары по этим фильтрам не найдены.':wish?'В избранном пока нет наборов.':'Опубликованных наборов пока нет.');
   return rows+(c.cursor?action(c.moreError?'Повторить загрузку':c.busy?'Загружаем…':'Загрузить ещё',wish?'more-wish':'next','',c.busy?'disabled':''):'');
  }
