@@ -255,8 +255,8 @@ addEventListener('foxie:hero-links-change',()=>void load(true));
 new MutationObserver(mountEditorial).observe(document.getElementById('app'),{childList:true,subtree:true});
 addEventListener('foxie:studio-public-change',()=>void load(true));
 const css=document.createElement('style');css.textContent=`
-/* The character stage already provides the mobile roster. Keep desktop and profiles unchanged. */
-@media (max-width:940px){#app .fh.cu-shell:has(.cu-stage) > #fh-catalog{display:none!important}}
+/* The main character stage already provides selection on both layouts. */
+#app .cu-shell:has(.cu-stage) :is(#fh-catalog,#fox-hero-catalog){display:none!important}
 .foxie-hero-editorial{background:#1b1721;color:#fff4fb;border:1px solid #6f5169;border-radius:20px;padding:20px;width:min(540px,calc(100vw - 28px));max-height:85dvh;overflow:auto}
 .foxie-hero-editorial::backdrop{background:#080609bd}
 .foxie-hero-editorial form,.foxie-hero-editorial fieldset{display:grid;gap:12px}
