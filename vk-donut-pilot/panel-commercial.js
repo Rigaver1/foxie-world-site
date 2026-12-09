@@ -7,6 +7,20 @@ const community='https://vk.ru/miaemi';
 const offerIds=Object.freeze({BASIC:4151,PREMIUM:4152,VIP:4127});
 const uiKey='foxie.vk-donut.ui.v1';
 let source='club', mode='check', tier=null, returnToProfile=false;
+let returnHash='#profile-settings';
+const foxMark='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3 4.5l8 6.1c3-1.6 7-1.6 10 0l8-6.1-1.8 13.2c-.4 3.9-3.1 7.6-8.8 10.1a5.9 5.9 0 0 1-4.8 0c-5.7-2.5-8.4-6.2-8.8-10.1z"/><path fill="#10251d" d="M7.4 10.1l4.8 3.3-3.8 2.4zm17.2 0l-4.8 3.3 3.8 2.4z"/><path d="M11 20l3.3 3.3L21 16.8" fill="none" stroke="#10251d" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let successNotice,timer;
+function hideBindingSuccess(){clearTimeout(timer);successNotice?.remove();successNotice=null;}
+function showBindingSuccess(message='VK ID подключён'){
+ hideBindingSuccess();
+ successNotice=document.createElement('div');
+ successNotice.id='foxie-vk-binding-success';
+ successNotice.setAttribute('role','status');
+ document.body.append(successNotice);
+ // Populate after mounting so assistive technology announces the confirmation.
+ requestAnimationFrame(()=>{if(successNotice?.isConnected){successNotice.innerHTML=foxMark+'<strong></strong>';successNotice.lastElementChild.textContent=message;}});
+ timer=setTimeout(hideBindingSuccess,4300);
+}
 function offerUrl(plan){
  const u=new URL(community);u.searchParams.set('w','donut_payment-240755451');u.searchParams.set('levelId',String(offerIds[plan]));return u.href;
 }
@@ -33,11 +47,15 @@ const labels={
 };
 let callback,savedUi,epoch=0,available=false,bound=false,eligible=false,confirmedSubscription=false;
 const track=(name,plan)=>window.royaleTrack?.(name,plan);
-let automaticCheck=false;
-addEventListener('foxie:feed-account-change',()=>{confirmedSubscription=false;});
+addEventListener('foxie:feed-account-change',()=>{confirmedSubscription=false;if(!account.isSignedIn())hideBindingSuccess();});
 try{callback=JSON.parse(sessionStorage.getItem(storageKey));sessionStorage.removeItem(storageKey);if(callback){savedUi=JSON.parse(sessionStorage.getItem(uiKey));sessionStorage.removeItem(uiKey);}}catch{}
 const style=document.createElement('style'); style.textContent=`
 #foxie-vk-panel{box-sizing:border-box;width:min(460px,calc(100% - 28px));max-height:calc(100dvh - 28px);overflow:auto;color:#f6e8ed;background:#18131d;border:1px solid #bd749352;border-radius:20px;padding:clamp(16px,5vw,25px);box-shadow:0 20px 70px #000b}
+#foxie-vk-binding-success{position:fixed;z-index:2147483645;inset:50% auto auto 50%;transform:translate(-50%,-50%);pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px;box-sizing:border-box;width:max-content;max-width:calc(100vw - 32px);padding:16px 22px;background:#10251d;color:#a8f0c1;border:1px solid #65be8e99;border-radius:20px;box-shadow:0 12px 40px #000a;font:650 15px/1.4 system-ui;text-align:center;animation:foxie-vk-success-in .2s ease-out both}
+#foxie-vk-binding-success:empty{visibility:hidden}
+#foxie-vk-binding-success svg{width:42px;height:42px;flex:none}
+@keyframes foxie-vk-success-in{from{opacity:0;transform:translate(-50%,-44%) scale(.96)}}
+@media(prefers-reduced-motion:reduce){#foxie-vk-binding-success{animation:none}}
 #foxie-vk-panel::backdrop{background:#09070bd1}
 #foxie-vk-panel h2{color:#f9e8ef;margin:0 0 8px}#foxie-vk-panel p{line-height:1.55;color:#e3cfd9;margin:0 0 14px}
 #foxie-vk-panel footer,#foxie-vk-entry .vk-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -58,6 +76,10 @@ html body :is(#foxieRoyalSheet#foxieRoyalSheet,#dialog#dialog) .fox-club-detail-
 html body :is(#foxieRoyalSheet#foxieRoyalSheet,#dialog#dialog) .fox-club-detail-actions button[data-vk-detail]:hover{background:#914564!important}
 .fox-club-detail-actions button:focus-visible{outline:2px solid #eba1c4;outline-offset:2px}
 @media(max-width:440px){.fox-club-detail-actions button{flex:1 1 134px}}
+[data-vk-access],#foxie-vk-panel [data-vk-access-state]{margin:10px 0 0;font:550 14px/1.5 system-ui;color:#e3cfd9}
+[data-vk-access-state=denied],[data-vk-access-state=error],#foxie-vk-panel [data-vk-access-state=denied],#foxie-vk-panel [data-vk-access-state=error]{color:#ffabab}
+[data-vk-access-state=granted],#foxie-vk-panel [data-vk-access-state=granted]{color:#a8f0c1}
+[data-vk-access-state] > span{display:inline-grid;place-items:center;width:20px;height:20px;margin-right:3px;border:1px solid currentColor;border-radius:50%;font-weight:750}
 #foxie-vk-panel pre{white-space:pre-wrap;overflow-wrap:anywhere}
 `;document.head.append(style);
 const dlg=document.createElement('dialog');dlg.id='foxie-vk-panel';
@@ -75,69 +97,126 @@ function paint(){
  pay.hidden=!(payment&&eligible&&bound&&!confirmedSubscription);
  if(pay.hidden)pay.removeAttribute('href');else pay.href=offerUrl(tier);
 }
-async function run(action,payload,initial='Связываемся с FOXIE…'){
+async function run(action,payload,initial='Связываемся с FOXIE…',quietReturn=false){
  const ticket=++epoch;
- check.disabled=bind.disabled=unlink.disabled=true;debug.hidden=true;debug.querySelector('pre').textContent='';status.textContent=initial;
+ check.disabled=bind.disabled=unlink.disabled=true;delete status.dataset.vkAccessState;debug.hidden=true;debug.querySelector('pre').textContent='';status.textContent=initial;
  try{
   const result=await account.vkDonutPilotRequest(action,payload);
   if((action==='finish'&&result?.result==='linked'&&result.bound===true)||
      (action==='unlink'&&result?.result==='unlinked'&&result.bound===false)){
    window.dispatchEvent(new Event('foxie:vk-link-changed'));
   }
-  if(ticket!==epoch||!dlg.open)return;
+  if(ticket!==epoch||(!quietReturn&&!dlg.open))return;
+  if(action==='finish'&&result?.result==='linked'&&result.bound===true&&!result.error&&account.isSignedIn()){
+   const url=new URL(location.href);
+   url.searchParams.delete('vk-pilot');
+   if(returnToProfile)url.hash=returnHash;
+   returnToProfile=false;
+   history.replaceState(history.state,'',url);
+   if(source==='profile')window.dispatchEvent(new HashChangeEvent('hashchange'));
+   if(dlg.open)dlg.close();
+   showBindingSuccess();
+   return;
+  }
+  if(quietReturn&&!dlg.open)dlg.showModal();
   if(action==='start'&&typeof result.authorizeUrl==='string'){
    const url=new URL(result.authorizeUrl);
-   if(url.origin==='https://id.vk.ru'&&url.pathname==='/authorize'){if(payload?.purpose==='check')track('club_access_check',tier);status.textContent='Открываем VK ID…';try{sessionStorage.setItem(uiKey,JSON.stringify({source,mode,tier,at:Date.now()}));}catch{}location.assign(url);return;}
+   if(url.origin==='https://id.vk.ru'&&url.pathname==='/authorize'){status.textContent='Открываем VK ID…';try{sessionStorage.setItem(uiKey,JSON.stringify({source,mode,tier,returnHash,at:Date.now()}));}catch{}location.assign(url);return;}
   }
   if(result.available===true)available=true;
   if(typeof result.purchaseAvailable==='boolean')eligible=result.purchaseAvailable;
   if(typeof result.bound==='boolean'){bound=result.bound;available=true;}
   if(result.result==='unlinked')eligible=false;
-  if(action==='status'&&automaticCheck){
-   automaticCheck=false;
-   if(result.error||result.result||result.available!==true||typeof result.bound!=='boolean') {
-    status.textContent=labels[result.error||result.result]||'Не удалось проверить привязку VK ID. Попробуй ещё раз.';
-    return;
-   }
-   if(!bound){
-    mode='bind';
-    void run('start',{purpose:'bind'},'Открываем окно привязки VK ID…');
-   }else if(eligible){
-    void run('start',{purpose:'check'},'Открываем VK ID для проверки подписки…');
-   }else status.textContent=labels.pilot_not_allowed;
-   return;
-  }
-  const detected=result.knownTier;
+   const detected=result.knownTier;
   if(action==='finish'&&result.result==='active'){confirmedSubscription=true;track('club_subscription_verified',detected);}
   if(result.result==='unlinked'||result.result==='not_subscribed')confirmedSubscription=false;
   status.textContent=result.result==='active'&&Object.hasOwn(offerIds,detected)?('VK подтвердил подписку '+detected+'. Доступ FOXIE пока не изменён.'):action==='status'&&result.available?(bound?'VK ID привязан.':eligible?'VK ID ещё не привязан. Можно привязать его или проверить действующую подписку.':'VK ID ещё не привязан.'):labels[result.result||result.error]||'Проверку завершить не удалось. Попробуй ещё раз.';
- }catch(e){if(ticket===epoch&&dlg.open)status.textContent=labels[e.name]||labels[e.message]||'Нет ответа от сервера. Попробуй ещё раз.';}
+ }catch(e){if(ticket===epoch&&quietReturn&&!dlg.open)dlg.showModal();if(ticket===epoch&&dlg.open)status.textContent=labels[e.name]||labels[e.message]||'Нет ответа от сервера. Попробуй ещё раз.';}
  finally{if(ticket===epoch){check.disabled=bind.disabled=unlink.disabled=false;paint();if(action==='unlink'&&!bound)void run('status');}}
 }
 let opener=null;
 function open(from,area='club',intent='check',requestedTier=null,forced=false){
  if(!forced&&!account.isSignedIn()){account.openLogin(from);return;}
  opener=from;source=area==='profile'?'profile':'club';
- automaticCheck=!forced&&source==='club'&&intent==='check';
+ if(!forced&&source==='profile')returnHash=from?.closest('[data-foxie-profile-vk-overview]')?'#profile':'#profile-settings';
  mode=['purchase','bind','check'].includes(intent)?intent:'check';
  tier=Object.hasOwn(offerIds,requestedTier)?requestedTier:null;
  available=bound=eligible=false;paint();
- if(!dlg.open)dlg.showModal();
+ const quietReturn=callback&&!callback.cancelled&&Date.now()-callback.at<120000;
+ if(!quietReturn&&!dlg.open)dlg.showModal();
  if(callback?.cancelled){callback=null;void run('status');return;}
- if(callback&&Date.now()-callback.at<120000){const payload=callback;callback=null;void run('finish',payload,'Подтверждаем возврат из VK…');return;}
+ if(callback&&Date.now()-callback.at<120000){const payload=callback;callback=null;void run('finish',payload,'Подтверждаем возврат из VK…',true);return;}
  callback=null;void run('status');
 }
 dlg.querySelector('[data-close]').onclick=()=>dlg.close();
 dlg.addEventListener('close',()=>{
- epoch++;automaticCheck=false;
- if(returnToProfile){returnToProfile=false;location.hash='profile-settings';return;}
+ epoch++;
+ if(returnToProfile){returnToProfile=false;location.hash=returnHash;return;}
  if(opener?.isConnected)opener.focus();
 });
 pay.addEventListener('click',()=>{if(!pay.hidden&&pay.hasAttribute('href'))track('club_purchase_click',tier);});
-check.onclick=()=>{automaticCheck=true;void run('status');};
+check.onclick=()=>void verifyClubAccess(check,dlg,tier);
 bind.onclick=()=>run('start',{purpose:'bind'},'Подготавливаем привязку VK ID…');
 unlink.onclick=()=>{if(window.confirm('Отвязать VK ID от этого аккаунта FOXIE?'))void run('unlink');};
 Object.defineProperty(window,'foxieVkDonut',{value:Object.freeze({open:(from,area,mode,tier)=>open(from,area,mode,tier)}),writable:false});
+const ranks=['','BASIC','PREMIUM','VIP'];
+const waitingForCheck='Проверяем доступ…';
+function clubCheckMessage(node,state,message){
+ node.dataset.vkAccessState=state;
+ node.replaceChildren();
+ if(state==='denied'||state==='error'){
+  const icon=document.createElement('span');icon.setAttribute('aria-hidden','true');icon.textContent='!';
+  node.append(icon,document.createTextNode(' '));
+ }
+ node.append(document.createTextNode(message));
+}
+async function verifyClubAccess(button,host,plan){
+ if(button.disabled)return;
+ if(!account.isSignedIn()){account.openLogin(button);return;}
+ const isDialog=host===dlg;
+ let feedback=isDialog?status:host.nextElementSibling;
+ if(!isDialog&&!feedback?.matches('[data-vk-access]')){
+  feedback=document.createElement('p');feedback.dataset.vkAccess='';feedback.setAttribute('role','status');host.after(feedback);
+ }
+ const usable=()=>button.isConnected&&button.getClientRects().length>0&&account.isSignedIn();
+ button.disabled=true;
+ clubCheckMessage(feedback,'loading',waitingForCheck);
+ track('club_access_check',plan);
+ try{
+  const rank=await account.clubTier();
+  if(!usable())return;
+  if(![0,1,2,3].includes(rank))throw Error('Unconfirmed access');
+  if(rank>0&&rank>=Math.max(1,ranks.indexOf(plan))){
+   const label='Доступ открыт · '+ranks[rank];
+   clubCheckMessage(feedback,'granted',label);
+   if(isDialog)dlg.close();
+   const sheet=button.closest('#foxieRoyalSheet');
+   if(sheet?.open){
+    const sheetState={...history.state};delete sheetState.fc2Sheet;
+    history.replaceState(sheetState,'',location.href);
+    sheet.querySelector('[data-fc2=close]')?.click();
+   }else if(button.closest('#dialog')&&typeof window.closeModal==='function')window.closeModal();
+   if(window.fm2Gallery?.openClubWorks)window.fm2Gallery.openClubWorks();else location.hash='gallery';
+   showBindingSuccess(label);
+   return;
+  }
+  if(rank>0){
+   clubCheckMessage(feedback,'denied','У тебя открыт '+ranks[rank]+'. Для этих материалов нужен '+plan+'.');
+   return;
+  }
+  const link=await account.vkDonutPilotRequest('status');
+  if(!usable())return;
+  if(link?.available!==true||typeof link.bound!=='boolean'||link.error)throw Error('Unconfirmed binding');
+  if(!link.bound){
+   clubCheckMessage(feedback,'denied','Сначала привяжи VK ID к аккаунту FOXIE.');
+   if(!isDialog){open(button,'club','bind',plan);return;}
+   available=true;bound=false;paint();return;
+  }
+  clubCheckMessage(feedback,'denied','Доступ пока не открыт. Если ты уже оформил подписку, не оплачивай её повторно.');
+ }catch{
+  if(usable())clubCheckMessage(feedback,'error','Не удалось проверить доступ. Попробуй ещё раз.');
+ }finally{button.disabled=false;}
+}
 async function startPurchase(button,host,plan){
  if(button.disabled)return;
  if(!account.isSignedIn()){account.openLogin(button);return;}
@@ -160,12 +239,13 @@ document.addEventListener('click',event=>{
  const host=button?.closest('[data-fox-club-detail]');
  if(!host||!Object.hasOwn(offerIds,host.dataset.foxClubDetail))return;
  const intent=button.dataset.vkDetail;
- if(intent==='check'){open(button,'club',intent,host.dataset.foxClubDetail);return;}
+ if(intent==='check'){void verifyClubAccess(button,host,host.dataset.foxClubDetail);return;}
  if(intent==='purchase')void startPurchase(button,host,host.dataset.foxClubDetail);
 });
 if(callback||new URLSearchParams(location.search).get('vk-pilot')==='1'){
  if(savedUi&&Date.now()-savedUi.at<600000){
   returnToProfile=savedUi.source==='profile';
+  returnHash=savedUi.returnHash==='#profile'?'#profile':'#profile-settings';
   open(null,savedUi.source,savedUi.mode,savedUi.tier,true);
  }else open(null,'club','check',null,true);
 }
@@ -177,14 +257,53 @@ if(callback||new URLSearchParams(location.search).get('vk-pilot')==='1'){
  const app=document.getElementById('app');
  if(!app)return;
  const mark='data-foxie-profile-vk';
+ const overviewMark='data-foxie-profile-vk-overview';
  const make=(tag,label)=>{const node=document.createElement(tag);node.textContent=label;return node;};
  let scheduled=false;
+ function mountOverview(profile, signedIn){
+  const mobile=profile?.querySelector('.fx5-profile-shell > .fx5-profile-head');
+  const desktop=profile?.querySelector('.pw-identity-text');
+  const host=location.hash==='#profile'&&profile?.dataset.pwPane==='overview'&&signedIn&&(mobile||desktop);
+  const old=app.querySelector('['+overviewMark+']');
+  if(!host){old?.remove();return;}
+  if(mobile?old?.previousElementSibling===host:old?.parentNode===host)return;
+  old?.remove();
+  const slot=make('div','');
+  slot.setAttribute(overviewMark,'');
+  const status=make('span','');status.setAttribute('role','status');
+  slot.append(status);
+  if(mobile)host.after(slot);else host.append(slot);
+  function paintOverview(state){
+   slot.dataset.vkBinding=state;
+   slot.querySelector('button')?.remove();
+   status.textContent=state==='checking'?'Проверяем VK ID…':state==='bound'?'✓ VK ID подключён':state==='error'?'Не удалось проверить VK ID.':'';
+   if(state!=='unbound'&&state!=='error')return;
+   const button=make('button',state==='unbound'?'Привязать VK ID':'Повторить проверку');button.type='button';
+   if(state==='unbound'){
+    button.setAttribute('aria-haspopup','dialog');
+    button.onclick=()=>window.foxieVkDonut.open(button,'profile','bind');
+   }else button.onclick=readStatus;
+   slot.append(button);
+  }
+  async function readStatus(){
+   paintOverview('checking');
+   try{
+    const result=await window.foxieAccount.vkDonutPilotRequest('status');
+    if(!slot.isConnected||!window.foxieAccount.isSignedIn())return;
+    if(result?.available!==true||typeof result.bound!=='boolean'||result.error)throw new Error('Unconfirmed binding status');
+    paintOverview(result.bound?'bound':'unbound');
+   }catch{if(slot.isConnected&&window.foxieAccount.isSignedIn())paintOverview('error');}
+  }
+  void readStatus();
+ }
  function mount(){
   const profile=app.querySelector('.pw-profile');
   const content=profile?.querySelector('#fox-profile-content,#fp-body');
   const host=content?.querySelector(':scope > [data-profile-inline-settings]');
   const settings=location.hash==='#profile-settings'||(location.hash==='#profile'&&profile?.dataset.pwPane==='settings');
-  const ready=settings&&host&&window.foxieAccount?.isSignedIn()&&typeof window.foxieVkDonut?.open==='function';
+  const signedIn=window.foxieAccount?.isSignedIn()&&typeof window.foxieVkDonut?.open==='function';
+  mountOverview(profile,signedIn);
+  const ready=settings&&host&&signedIn;
   const existing=app.querySelector('['+mark+']');
   if(!ready){existing?.remove();return;}
   if(existing?.previousElementSibling===host)return;
@@ -231,15 +350,19 @@ if(callback||new URLSearchParams(location.search).get('vk-pilot')==='1'){
  #app [data-foxie-profile-vk] p{overflow-wrap:anywhere;line-height:1.55;color:#dfc5d4;margin:0 0 12px}
  #app [data-foxie-profile-vk][data-vk-binding=bound] [data-vk-profile-status]{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:650;color:#a6e8bb}
  #app [data-foxie-profile-vk][data-vk-binding=bound] [data-vk-profile-status] span{font-size:1.15em}
- #app [data-foxie-profile-vk] button{font:600 14px/1.3 system-ui;min-height:44px;max-width:100%;padding:8px 13px;border:1px solid #bb789b80!important;border-radius:12px;background:#75334f!important;color:#fff4f9!important;box-shadow:none!important;white-space:normal;cursor:pointer}
- #app [data-foxie-profile-vk] button:hover{background:#914564!important}
- #app [data-foxie-profile-vk] button:focus-visible{outline:2px solid #eba1c4;outline-offset:2px}
+ #app [data-foxie-profile-vk-overview]{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;margin-top:8px;font:550 13px/1.4 system-ui;color:#d9cbd5}
+ #app .fx5-profile-head+[data-foxie-profile-vk-overview]{margin:0 0 4px}
+ #app [data-foxie-profile-vk-overview] [role=status]:empty{display:none}
+ #app [data-foxie-profile-vk-overview][data-vk-binding=bound] [role=status]{display:inline-flex;align-items:center;box-sizing:border-box;max-width:100%;padding:5px 10px;border:1px solid #62c78b66;border-radius:999px;background:#112c21;color:#adf2c8;font-weight:650}
+ #app :is([data-foxie-profile-vk],[data-foxie-profile-vk-overview]) button{font:600 14px/1.3 system-ui;min-height:44px;max-width:100%;padding:8px 13px;border:1px solid #bb789b80!important;border-radius:12px;background:#75334f!important;color:#fff4f9!important;box-shadow:none!important;white-space:normal;cursor:pointer}
+ #app :is([data-foxie-profile-vk],[data-foxie-profile-vk-overview]) button:hover{background:#914564!important}
+ #app :is([data-foxie-profile-vk],[data-foxie-profile-vk-overview]) button:focus-visible{outline:2px solid #eba1c4;outline-offset:2px}
  `);
  document.head.append(css);
  function queue(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;mount();});}
  new MutationObserver(queue).observe(app,{childList:true,subtree:true});
  window.addEventListener('hashchange',queue);
- function recheck(){app.querySelector('['+mark+']')?.remove();queue();}
+ function recheck(){app.querySelector('['+mark+']')?.remove();app.querySelector('['+overviewMark+']')?.remove();queue();}
  window.addEventListener('foxie:feed-account-change',recheck);
  window.addEventListener('foxie:vk-link-changed',recheck);
  window.addEventListener('pageshow',event=>{if(event.persisted)recheck();});
