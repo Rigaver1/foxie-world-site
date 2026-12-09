@@ -607,7 +607,13 @@ login.addEventListener('submit',async e=>{
   try{await confirmRole();if(ticket!==epoch)return;recoveryPending=false;scheduleRefresh();}
   catch{if(ticket!==epoch)return;suspendStudio();scheduleRecovery();}
   login.reset();
-  mode='account';paint();if(dlg.open)dlg.close();go('home');sync();
+  // Stay at the already-open Club offer when its own action asked for sign-in.
+  // Never save or follow a destination supplied by the URL or initiate payment.
+  const offer=opener?.closest('[data-fox-club-detail]');
+  const continueClub=location.hash==='#club'&&dlg.open&&opener?.isConnected&&opener.getClientRects().length>0&&
+   opener.matches('button[data-vk-detail="check"],button[data-vk-detail="purchase"]')&&
+   ['BASIC','PREMIUM','VIP'].includes(offer?.dataset.foxClubDetail);
+  mode='account';paint();if(dlg.open)dlg.close();if(!continueClub)go('home');sync();
  }catch(e){if(ticket===epoch){clear();login.elements.email.value=String(values.get('email')).trim();login.elements.password.focus();paint(e.status===400||e.status===401?(signupsEnabled?'Не удалось войти. Проверь ник или почту и пароль.':'Не удалось войти. Проверь почту и пароль.'):e.status===429?'Слишком много попыток. Попробуй чуть позже.':'Не удалось проверить вход. Попробуй ещё раз.');}}
  finally{button.disabled=false;}
 });
@@ -944,7 +950,7 @@ if(resumeToken)renew(true);else if(!admin())goHomeIfAdmin();
 /* Optional Manga loader; keep the existing HTML and legacy script order unchanged. */
 (()=>{
  if(location.origin!=='https://miafan.ru'||window.foxieStudioConfig?.enabled!==true)return;
- const load=()=>{const script=document.createElement('script');script.src='/manga-bootstrap.js?v=experience5.4';document.head.append(script);};
+ const load=()=>{const script=document.createElement('script');script.src='/manga-bootstrap.js?v=experience5.5';document.head.append(script);};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();
 })();
 

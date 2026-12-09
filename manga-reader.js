@@ -268,7 +268,11 @@
   }
  });
  for(const type of ['foxie:club-session-cleared','foxie:feed-account-change','pagehide'])
-  addEventListener(type,()=>{clubReturn=null;if(state)drop(type!=='pagehide');});
+  addEventListener(type,()=>{
+   // A pending Club return contains only navigation, never a protected image or grant.
+   if(type==='pagehide'||location.hash!=='#club'||!clubReturn?.visitedClub)clubReturn=null;
+   if(state)drop(type!=='pagehide');
+  });
  addEventListener('foxie:manga-features',sync);
  document.addEventListener('visibilitychange',()=>{
   if(!state||state.ended)return;
