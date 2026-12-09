@@ -520,7 +520,8 @@
   image-rendering:auto;filter:blur(clamp(5px,1.3vw,10px));transform:scale(1.08)
  }
  dialog.fm3-view-dialog.fm3-studio-teaser-view .fm3-stage > ${publicTeaser},
- #fsap-view .fsap-figure > [data-foxie-locked-showcase] > ${publicTeaser}{
+ #fsap-view .fsap-figure > [data-foxie-locked-showcase] > ${publicTeaser},
+ #lf2 .lf-post.lf-studio-art .lf-locked-teaser > ${publicTeaser}.lf-locked-preview{
   image-rendering:auto;filter:blur(clamp(12px,4.2vw,28px))
  }
  dialog.fm3-view-dialog .fm3-film > button > ${publicTeaser}{
