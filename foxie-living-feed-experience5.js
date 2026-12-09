@@ -443,12 +443,12 @@ function renderCard(post){
  if(p.serverKind==='chapter'){
   if(!window.foxieMangaCatalog?.active())return '';
   const cover=window.foxieMangaPublication?.coverUrl?.(p)||'';
-  const day=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'long',day:'numeric'}).format(p.publishedAt);
-  return `<article class="lf-post lf-type-manga lf-server-chapter" data-lf-post="${p.id}" data-studio-feed-id="${p.id}" data-manga-chapter="${p.chapterId}">
-    <header class="lf-author"><div><b>FOXIE WORLD</b><small>${text(day)} · Новая глава</small></div></header>
-    ${cover?`<div class="lf-chapter-cover"><button type="button" data-foxie-open-feed-chapter aria-label="Открыть главу"><img src="${text(cover)}" alt="Обложка главы" loading="lazy" decoding="async"></button></div>`: ''}
-    <div class="lf-copy"><p>${text(p.series)} · Том ${p.volume} · Глава ${p.number}</p><h3>${text(p.title)}</h3>
-    <p>${p.tier?'FOXIE CLUB · '+text(p.tier):'Бесплатно'}</p><button class="lf-primary" type="button" data-foxie-open-feed-chapter>${text(p.action)}</button></div>
+  const action=p.tier?text(p.action):'Читать главу';
+  const summary=p.title===p.series?'Том '+p.volume+' · Глава '+p.number:p.title;
+  return `<article class="lf-post lf-type-manga lf-server-chapter fx5-chapter-release" data-lf-post="${p.id}" data-studio-feed-id="${p.id}" data-manga-chapter="${p.chapterId}">
+    ${cover?`<div class="lf-chapter-cover"><button type="button" data-foxie-open-feed-chapter aria-label="Открыть главу: ${text(p.title)}"><img src="${text(cover)}" alt="" loading="lazy" decoding="async" width="160" height="240"></button></div>`:''}
+    <div class="lf-copy"><span class="fx5-chapter-kicker">Новая глава</span><h3>${text(p.series)}</h3><p class="fx5-chapter-summary">${text(summary)}</p>
+    <button class="lf-primary" type="button" data-foxie-open-feed-chapter>${action}</button></div>
   </article>`;
  }
  if(p.serverKind==='news'){

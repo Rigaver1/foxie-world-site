@@ -7,8 +7,8 @@
  const data=()=>w.foxieShopBundleData;
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
  const money=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB'});
- const type=i=>i.kind==='art'?'Набор артов':'Набор манги';
- const designation=i=>i.edition==='premium'?'Премиум':'';
+ const type=i=>i.kind==='art'?'Набор иллюстраций':'Набор манги';
+ const designation=i=>i.edition==='premium'?'Премиум-издание':'';
  const cost=i=>esc(money.format(i.priceMinor/100));
  const name=i=>[i.seriesTitle,i.volumeNumber!==null?'Том '+i.volumeNumber:null,i.chapterNumber!==null?'Глава '+i.chapterNumber:null,i.title].filter(Boolean).join(' · ');
  const norm=s=>s.toLocaleLowerCase('ru').replace(/ё/g,'е');
@@ -19,7 +19,7 @@
  function card(i,draft=false){
   const href='#product-'+esc(i.id), tag=draft?'div':'a';
   const link=draft?'':' href="'+href+'"';
-  return '<article class="fm5-card maison-card"><'+tag+' class="fm5-cover"'+link+(draft?'':' aria-label="Открыть '+esc(i.title)+'"')+'>'+photo(i,i.title)+'</'+tag+'><'+tag+' class="fm5-card-body"'+link+'><span class="maison-edition">COLLECTOR EDITION</span><h3>'+esc(i.title)+'</h3><small>'+esc(designation(i)||type(i))+'</small><strong>'+cost(i)+'</strong></'+tag+'></article>';
+  return '<article class="fm5-card maison-card"><'+tag+' class="fm5-cover"'+link+(draft?'':' aria-label="Открыть '+esc(i.title)+'"')+'>'+(photo(i,i.title)||'<span class="fx5-set-cover-fallback" aria-hidden="true">'+esc(type(i))+'</span>')+'</'+tag+'><'+tag+' class="fm5-card-body"'+link+'><span class="maison-edition">КОЛЛЕКЦИОННОЕ ИЗДАНИЕ</span><h3>'+esc(i.title)+'</h3><small>'+esc(type(i))+'</small><small class="fx5-item-count">Материалов: '+i.items.length+'</small><strong>'+cost(i)+'</strong></'+tag+'></article>';
  }
  let saved={items:[],status:'initial',cursor:null,seen:new Set()};
  const repaint=()=>w.dispatchEvent(new w.Event('foxie:shop-native-paint'));
@@ -52,7 +52,7 @@
  }
  function results({filters:f={},quick='all',heroes=[],showAll=false}={}){
   const wish=quick==='wish'||f.access==='Избранное';
-  if(wish&&!w.foxieAccount?.isSignedIn?.())return status('Войдите, чтобы увидеть избранное.')+action('Войти','account-login');
+  if(wish&&!w.foxieAccount?.isSignedIn?.())return status('Войди, чтобы увидеть избранное.')+action('Войти','account-login');
   if(wish&&saved.status==='initial')void fetchSaved();
   const c=wish?saved:data()?.list();if(!c||['initial','loading'].includes(c.status))return status('Загружаем наборы…');
   if(c.error)return status(wish?'Не удалось загрузить избранное.':'Не удалось загрузить каталог.')+action('Повторить',wish?'retry-wish':'retry');
@@ -80,15 +80,15 @@
   return productBody(r.item,id,false);
  }
  function productBody(i,id,draft){
-  const price=cost(i), locked='disabled title="Покупки пока недоступны"';
+  const price=cost(i);
   const previewControl=(text,label='')=>'<button type="button" class="fm5-btn" disabled'+(label?' aria-label="'+esc(label)+'"':'')+'>'+esc(text)+'</button>';
   const labels=draft?previewControl('Приобрести')+previewControl('В корзину')+(i.coverUrl?previewControl('Превью'):'')+previewControl('♡','Избранное магазина')+previewControl('В магазин'):
-   action('Приобрести','buy',id,locked)+action('В корзину','cart',id)+(i.coverUrl?action('Превью','preview',id):'')+
+   action('В корзину','cart',id)+(i.coverUrl?action('Посмотреть обложку','preview',id):'')+
    action('♡','wish',id,'aria-label="Избранное магазина"')+home;
-  return '<header class="fm5-hero">'+photo(i)+'<div><p class="fm5-tag">FOXIE STUDIO</p><h1 tabindex="-1">'+esc(i.title)+'</h1><p>'+esc(designation(i)||type(i))+'</p></div></header>'+
-   '<div class="fm5-box boutique-product"><small>FOXIE ORIGINAL EDITION</small><h2>Об издании</h2><p>'+esc(i.description)+'</p><div class="m7-product-facts"><span>Цифровой материал</span><span>'+esc(draft&&i.hasVolume?'Позиций в черновике: '+i.items.length:'Материалов: '+i.items.length)+'</span><span>'+esc(type(i))+'</span>'+(designation(i)?'<span>'+esc(designation(i))+'</span>':'')+'</div><strong>'+price+'</strong><p class="m7-demo-note">'+(draft?'Предпросмотр черновика. Ничего не публикуется.':'Покупки пока недоступны.')+'</p>'+
+  return '<header class="fm5-hero">'+photo(i)+'<div><p class="fm5-tag">'+(draft?'FOXIE STUDIO':'FOXIE STORE')+'</p><h1 tabindex="-1">'+esc(i.title)+'</h1><p>'+esc(designation(i)||type(i))+'</p></div></header>'+
+   '<div class="fm5-box boutique-product"><small>ЦИФРОВОЕ ИЗДАНИЕ</small><h2>Об этом издании</h2><p>'+esc(i.description)+'</p><div class="m7-product-facts"><span>Цифровой материал</span><span>'+esc(draft&&i.hasVolume?'Позиций в черновике: '+i.items.length:'Материалов: '+i.items.length)+'</span><span>'+esc(type(i))+'</span>'+(designation(i)?'<span>'+esc(designation(i))+'</span>':'')+'</div><strong>'+price+'</strong><p class="m7-demo-note">'+(draft?'Предпросмотр черновика. Ничего не публикуется.':'Оплата пока недоступна. Ты можешь сохранить набор в корзину. Подписка FOXIE CLUB не включает этот набор.')+'</p>'+
    '<div class="fm5-actions"'+(draft?'':' data-fox-shop-account')+'>'+labels+(draft?'':'<span role="status"></span>')+'</div></div>'+
-   '<div class="fm5-box"><h2>Состав набора</h2><ul>'+i.items.map(x=>'<li>'+esc(name(x))+'</li>').join('')+'</ul>'+
+   '<div class="fm5-box"><h2>Что входит в коллекцию</h2><ul>'+i.items.map(x=>'<li>'+esc(name(x))+'</li>').join('')+'</ul>'+
    (draft&&i.hasVolume?'<p>При публикации целый том будет раскрыт в список опубликованных глав.</p>':'')+'</div>';
  }
  function draftCover(value){
@@ -147,13 +147,13 @@
   let p=panels.get(host);
   if(!p||!more){p={rows:new Map(),cursor:null,busy:false};panels.set(host,p);}
   const paint=(body)=>{if(host.isConnected&&panels.get(host)===p)host.innerHTML='<h2>Корзина магазина</h2>'+body;};
-  if(!a?.isSignedIn()){paint(status('Войдите, чтобы увидеть свою корзину.')+action('Войти','account-login'));return;}
+  if(!a?.isSignedIn()){paint(status('Войди, чтобы увидеть свою корзину.')+action('Войти','account-login'));return;}
   if(p.busy)return;
   p.busy=true;
   const rows=()=>[...p.rows.values()].filter(r=>r.cartRevision!==null);
   const content=()=>rows().length?'<ul class="fm5-lines">'+rows().map(r=>
    '<li><div><strong>'+esc(r.title||'Недоступный набор')+'</strong><small>'+
-   (r.status==='changed'?'Состав или цена изменились. Откройте набор и подтвердите обновление.':
+   (r.status==='changed'?'Состав или цена изменились. Открой набор и подтверди обновление.':
     r.status==='unavailable'?'Снят с витрины.':cost(r))+'</small></div>'+
    (r.status==='unavailable'?'':'<a class="fm5-btn" href="#product-'+esc(r.id)+'">Открыть</a>')+
    action('Убрать','remove-cart',r.id)+'</li>').join('')+'</ul>':status(p.cursor?'На этой странице нет позиций.':'Корзина пуста.');
@@ -164,7 +164,10 @@
    if(!Array.isArray(r.items)||r.items.length>50||r.nextCursor&&r.nextCursor===p.cursor)throw Error('Invalid account list');
    for(const row of r.items)p.rows.set(row.id,row);
    p.cursor=r.nextCursor;
-   paint(content()+(p.cursor?action('Загрузить ещё','more-cart'):'')+status('Оформление покупок пока недоступно.'));
+   const all=rows();
+   const total=!p.cursor&&all.length&&all.every(x=>!['changed','unavailable'].includes(x.status)&&Number.isSafeInteger(x.priceMinor)&&x.priceMinor>0)
+     ?all.reduce((sum,x)=>sum+x.priceMinor,0):null;
+   paint(content()+(Number.isSafeInteger(total)?'<p class="fx5-cart-total">Стоимость наборов: <strong>'+cost({priceMinor:total})+'</strong></p>':'')+(p.cursor?action('Загрузить ещё','more-cart'):''));
   }catch{paint(content()+status('Не удалось загрузить корзину.')+action('Повторить',more?'more-cart':'load-cart'));}
   finally{p.busy=false;}
  }
