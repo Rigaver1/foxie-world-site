@@ -463,7 +463,19 @@ async function vkDonutPilotRequest(action,input={}){
  if(ticket!==epoch||active!==current||!isSignedIn())throw Error('SESSION_REQUIRED');
  return response.json();
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest}),writable:false,configurable:false});
+async function studioLaunchArchive(action,value){
+ if(location.origin!=='https://miafan.ru'||location.hash!=='#admin'||!admin())throw Error('Studio required');
+ if(action==='preview'?value!==null:action==='archive'?!/^[a-f0-9]{64}$/.test(value):action==='restore'?!clubId.test(value):true)throw Error('Invalid archive request');
+ const active=current,ticket=epoch;
+ const body=action==='preview'?{p_action:action}:action==='archive'?{p_action:action,p_token:value}:{p_action:action,p_batch:value};
+ const row=await request('/rest/v1/rpc/foxie_studio_launch_archive',{method:'POST',token:active.token,body});
+ if(ticket!==epoch||active!==current||!admin())throw Error('Studio changed');
+ const counts=x=>Number.isSafeInteger(x?.art)&&x.art>=0&&Number.isSafeInteger(x?.manga)&&x.manga>=0;
+ if(!counts(row)||row.state!==({preview:'preview',archive:'archived',restore:'restored'})[action])throw Error('Invalid archive response');
+ if(action==='preview'&&(!/^[a-f0-9]{64}$/.test(row.token)||row.latest!==null&&(!counts(row.latest)||!clubId.test(row.latest?.id))))throw Error('Invalid preview');
+ return row;
+}
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function openRegistration(el){

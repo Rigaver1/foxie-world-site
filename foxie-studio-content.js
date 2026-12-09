@@ -131,6 +131,58 @@
   view.add.textContent=key==='art'?'Добавить арт':key==='manga'?'Добавить главу':'Добавить набор';
   if(key==='manga')void pickManga('series');else void load();
  }
+ function launchPanel(trigger){
+  if(!admin()||typeof account()?.studioLaunchArchive!=='function')return;
+  const dialog=node('dialog');dialog.id='foxie-launch-archive-dialog';
+  const heading=node('h2','Подготовка к запуску');heading.id='foxie-launch-archive-title';dialog.setAttribute('aria-labelledby',heading.id);
+  const scope=node('p','Скрывает опубликованные арты и главы из Галереи, Манги, Ленты, поиска и подборок. Отдельные новости, черновики, магазин, покупки и файлы не меняются. Доступ по прямым ссылкам сохраняется.');
+  const summary=node('p'), status=node('p');status.setAttribute('role','status');
+  const label=node('label','Для очистки введи АРХИВ');const word=node('input');word.type='text';word.maxLength=12;word.autocomplete='off';word.spellcheck=false;label.append(word);
+  let snapshot=null,pending=false;
+  const close=button('Закрыть',()=>dialog.close());
+  const apply=button('Убрать с витрин',()=>{if(snapshot&&word.value.trim().toUpperCase()==='АРХИВ')void perform('archive');});
+  apply.classList.add('fox-content-archive-primary');
+  const restore=button('Вернуть последнюю партию',()=>{if(snapshot?.latest&&checked.checked)void perform('restore');});
+  const refresh=button('Проверить заново',()=>void perform('preview'));
+  const actions=node('div');actions.className='fox-content-actions';actions.append(apply,refresh,close);
+  const rollback=node('section'), last=node('p'), confirm=node('label','Подтверждаю возврат последней партии');const checked=node('input');checked.type='checkbox';confirm.prepend(checked);rollback.append(last,confirm,restore);
+  dialog.append(heading,scope,summary,label,actions,rollback,status);
+  const cards=(a,m)=>'Арты: '+a+' · Главы: '+m;
+  function paint(){
+   const canArchive=!!snapshot&&(snapshot.art+snapshot.manga>0);
+   summary.textContent=snapshot?(canArchive?'Будут скрыты. '+cards(snapshot.art,snapshot.manga):'Новых публикаций для очистки нет.'):'';
+   label.hidden=apply.hidden=!canArchive;
+   apply.disabled=pending||!canArchive||word.value.trim().toUpperCase()!=='АРХИВ';
+   word.disabled=pending;
+   rollback.hidden=!snapshot?.latest;
+   if(snapshot?.latest)last.textContent='Последняя партия. '+cards(snapshot.latest.art,snapshot.latest.manga);
+   checked.disabled=pending;restore.disabled=pending||!snapshot?.latest||!checked.checked;refresh.disabled=pending;
+   close.disabled=pending;
+  }
+  async function perform(action){
+   if(pending||!admin()||!dialog.open)return;
+   pending=true;paint();status.textContent=action==='preview'?'Проверяю публикации…':action==='archive'?'Скрываю публикации…':'Возвращаю публикации…';
+   try{
+    const reply=await account().studioLaunchArchive(action,action==='archive'?snapshot.token:action==='restore'?snapshot.latest.id:null);
+    if(!dialog.open||!admin())return;
+    if(action==='preview'){snapshot=reply;status.textContent='';}
+    else{
+     status.textContent=(action==='archive'?'Скрыто. ':'Возвращено. ')+cards(reply.art,reply.manga)+' Обнови открытые витрины, чтобы увидеть изменения.';
+     snapshot=null;word.value='';checked.checked=false;
+     try{snapshot=await account().studioLaunchArchive('preview',null);}catch{}
+    }
+   }catch(error){
+    snapshot=null;word.value='';checked.checked=false;
+    status.textContent=error.status===409?'Список изменился. Нажми «Проверить заново» перед подтверждением.':action==='preview'?'Не удалось получить список. Проверь вход в Studio и попробуй снова.':'Не удалось подтвердить результат. Нажми «Проверить заново», чтобы увидеть текущее состояние.';
+   }finally{pending=false;if(dialog.open)paint();}
+  }
+  word.addEventListener('input',paint);checked.addEventListener('change',paint);
+  dialog.addEventListener('cancel',e=>{if(pending)e.preventDefault();});
+  const role=()=>{if(!admin()&&dialog.open)dialog.close();};
+  for(const name of ['hashchange','foxie:studio-session-change','foxie:feed-account-change'])addEventListener(name,role);
+  dialog.addEventListener('close',()=>{for(const name of ['hashchange','foxie:studio-session-change','foxie:feed-account-change'])removeEventListener(name,role);dialog.remove();if(trigger.isConnected)trigger.focus({preventScroll:true});},{once:true});
+  document.body.append(dialog);dialog.showModal();paint();void perform('preview');
+ }
  function mount(){
   if(!admin()){
    if(section){reset();section.remove();section=view=null;parents={series:[],volumes:[]};series=volume='';}
@@ -158,7 +210,9 @@
   const list=node('ul');list.className='fox-content-list';
   const moreButton=button('Показать ещё',()=>void load(true));moreButton.hidden=true;
   view={add,tabs:choices,search,filter,sort,status,list,more:moreButton,manga,shop,series:a,volume:b};
-  section.append(title,tabs,manga,shop,actions,status,list,moreButton);
+  const cleanup=button('Очистить витрины…',e=>launchPanel(e.currentTarget));
+  cleanup.dataset.studioLaunchArchive='';
+  section.append(title,cleanup,tabs,manga,shop,actions,status,list,moreButton);
   const heading=shell.querySelector('h1');if(heading)heading.after(section);else shell.prepend(section);
   switchTab(category);
  }
@@ -172,6 +226,15 @@
   if(admin()&&view&&['fsap-art-dialog','foxie-studio-manga','foxie-shop-sets'].includes(e.target?.id))void load();
  },true);
  const css=node('style');css.textContent=`
+
+ #foxie-launch-archive-dialog [hidden]{display:none!important}
+ #foxie-launch-archive-dialog{box-sizing:border-box;width:min(92vw,530px);max-height:85dvh;overflow:auto;padding:1.2rem;border:1px solid #6b5264;border-radius:20px;background:#19121d;color:#f7ecf6}
+ #foxie-launch-archive-dialog::backdrop{background:#07050bd9}
+ #foxie-launch-archive-dialog label{display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;margin:.5rem 0}
+ #foxie-launch-archive-dialog label input[type=text]{min-width:0;width:min(100%,13rem);padding:.55rem;border-radius:.5rem;border:1px solid #9a6d8d;background:#251c2a;color:inherit}
+ #foxie-launch-archive-dialog button{color:#f7ecf6;background:#3a273a;border:1px solid #684b63;min-height:44px}
+ #foxie-launch-archive-dialog button.fox-content-archive-primary{background:#783950;border-color:#a45a72}
+ #foxie-launch-archive-dialog button:disabled{opacity:.55}
  .fox-content [hidden]{display:none!important}.fox-content-actions{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin:.55rem 0}
  .fox-content-actions :is(select,input){max-width:100%;border:1px solid #67606f;border-radius:.5rem;padding:.54rem;color:inherit;background:#211e28}
  .fox-content-actions button[aria-pressed=true]{border-color:#f0a9ce;color:#ffd2ea;background:#3a2638}
