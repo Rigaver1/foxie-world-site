@@ -463,16 +463,36 @@ async function vkDonutPilotRequest(action,input={}){
  if(ticket!==epoch||active!==current||!isSignedIn())throw Error('SESSION_REQUIRED');
  return response.json();
 }
-async function studioLaunchArchive(action,value){
+async function studioLaunchArchive(action,input={}){
  if(location.origin!=='https://miafan.ru'||location.hash!=='#admin'||!admin())throw Error('Studio required');
- if(action==='preview'?value!==null:action==='archive'?!/^[a-f0-9]{64}$/.test(value):action==='restore'?!clubId.test(value):true)throw Error('Invalid archive request');
+ const kinds=['art','manga','shop','news'];
+ const body={p_action:action};
+ if(['preview','archive','lookup','hide_one','show_one'].includes(action)){
+  if(!Array.isArray(input.kinds)||input.kinds.length<1||input.kinds.length>4||!input.kinds.every(k=>kinds.includes(k)))throw Error('Invalid archive sections');
+  body.p_kinds=input.kinds;
+ }
+ if(action==='archive'){if(!/^[a-f0-9]{64}$/.test(input.token))throw Error('Invalid confirmation');body.p_token=input.token;}
+ if(action==='restore'){if(!clubId.test(input.batch))throw Error('Invalid batch');body.p_batch=input.batch;}
+ if(action==='hide_one'||action==='show_one'){if(input.kinds.length!==1||!clubId.test(input.id))throw Error('Invalid publication');body.p_id=input.id;}
+ if(action==='lookup'){
+  if(input.kinds.length!==1||!Array.isArray(input.ids)||!input.ids.length||input.ids.length>200||!input.ids.every(x=>clubId.test(x)))throw Error('Invalid archive lookup');
+  body.p_ids=input.ids;
+ }
+ const mode={preview:'preview',archive:'archived',restore:'restored',lookup:'lookup',hide_one:'archived',show_one:'restored'};
+ if(!Object.hasOwn(mode,action))throw Error('Unsupported archive operation');
  const active=current,ticket=epoch;
- const body=action==='preview'?{p_action:action}:action==='archive'?{p_action:action,p_token:value}:{p_action:action,p_batch:value};
- const row=await request('/rest/v1/rpc/foxie_studio_launch_archive',{method:'POST',token:active.token,body});
+ const row=await request('/rest/v1/rpc/foxie_studio_launch_visibility_v2',{method:'POST',token:active.token,body});
  if(ticket!==epoch||active!==current||!admin())throw Error('Studio changed');
- const counts=x=>Number.isSafeInteger(x?.art)&&x.art>=0&&Number.isSafeInteger(x?.manga)&&x.manga>=0;
- if(!counts(row)||row.state!==({preview:'preview',archive:'archived',restore:'restored'})[action])throw Error('Invalid archive response');
- if(action==='preview'&&(!/^[a-f0-9]{64}$/.test(row.token)||row.latest!==null&&(!counts(row.latest)||!clubId.test(row.latest?.id))))throw Error('Invalid preview');
+ if(row?.state!==mode[action])throw Error('Invalid archive response');
+ const counts=x=>kinds.every(k=>Number.isSafeInteger(x?.[k])&&x[k]>=0);
+ if(action==='lookup'){
+  if(!Array.isArray(row.items)||row.items.length>input.ids.length||row.items.some(x=>!input.ids.includes(x?.id)||typeof x.hidden!=='boolean'))throw Error('Invalid records');
+ }else if(action==='hide_one'||action==='show_one'){
+  if(row.id!==input.id)throw Error('Invalid record');
+ }else{
+  if(!counts(row))throw Error('Invalid totals');
+  if(action==='preview'&&(!/^[a-f0-9]{64}$/.test(row.token)||row.latest!==null&&(!counts(row.latest)||!clubId.test(row.latest?.id))))throw Error('Invalid preview');
+ }
  return row;
 }
 Object.defineProperty(window,'foxieAccount',{value:Object.freeze({studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest}),writable:false,configurable:false});

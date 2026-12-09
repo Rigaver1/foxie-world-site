@@ -162,17 +162,20 @@ $('[data-archive]').addEventListener('click',()=>write('archive'));
 $('[data-confirm-yes]').addEventListener('click',perform);
 $('[data-confirm-no]').addEventListener('click',()=>{if(busy)return;pending=null;confirmBox.hidden=true;text(status,'Проверь текущую редакцию, если предыдущая отправка осталась без ответа.');controls();});
 dialog.addEventListener('close',()=>{gen++;busy=false;cursor=null;coverRows=[];loaded.clear();list.replaceChildren();adopt(null);if(opener?.isConnected)opener.focus();});
-function open(button){
- if(dialog.open||!eligible())return;
+function open(button,id=null){
+ if(dialog.open||!eligible()||(id!==null&&!UUID.test(id)))return false;
  opener=button;adopt(null);text(status,'Загружаю черновики…');dialog.showModal();
  void task(async t=>{
   await browse(t,true);
-  if(!alive(t))return;text(status,'Выбери черновик или создай новость.');
+  if(!alive(t))return;
+  if(id)await select(t,id);else text(status,'Выбери черновик или создай новость.');
   try{const response=await pub().list('gallery',null);
    if(alive(t)){coverRows=response.items.filter(x=>UUID.test(x.artId)&&typeof x.title==='string'&&(!x.access||x.access==='free'));replaceCovers(fields.cover.value);}
   }catch{if(alive(t))text(status,'Обложки не загрузились. Текстовую новость можно подготовить без обложки.');}
  });
+ return true;
 }
+Object.defineProperty(window,'foxieStudioNewsContent',{value:open,writable:false});
 function mount(){
  const host=document.getElementById('foxie-account-studio-note');
  const button=host?.querySelector('[data-studio-news-entry]');
