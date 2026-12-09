@@ -1,4 +1,4 @@
-import {mountInterfaceEditor} from './foxie-interface-editor.mjs?v=frame2';
+import {mountInterfaceEditor} from './foxie-interface-editor.mjs?v=stage1';
 import {mountStudioWorkflows} from './foxie-studio-workflows.mjs?v=1';
 import {mountStudioWorkspace} from './foxie-studio-workspace.mjs?v=2';
 import {interfaceTransport} from './foxie-interface-transport.mjs';
@@ -15,7 +15,7 @@ function start(){
   if(inflight||Date.now()-requestTime<15_000)return;
   requestTime=Date.now();
   inflight=fetch(manifestUrl,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(6000)})
-    .then(async r=>{if(!r.ok)throw Error('Manifest unavailable');const data=await r.json();if(data?.schema!==1||!Array.isArray(data.slots)||data.slots.length>100)throw Error('Invalid manifest');const next=validateGalleryManifest(data,origin),key=JSON.stringify([...next].sort(([a],[b])=>a.localeCompare(b)));if(key!==signature){manifest=next;signature=key;queue();}})
+    .then(async r=>{if(!r.ok)throw Error('Manifest unavailable');const data=await r.json();if(data?.schema!==1||!Array.isArray(data.slots)||data.slots.length>100)throw Error('Invalid manifest');const next=validateGalleryManifest(data,origin),key=JSON.stringify([...next].sort(([a],[b])=>a.localeCompare(b)));if(key!==signature){manifest=next;signature=key;mounted?.refreshStageBackdrop();queue();}})
     .catch(()=>{clearTimeout(retryTimer);retryTimer=setTimeout(()=>{requestTime=0;queue();},manifest?15000:2200);}).finally(()=>{inflight=null;});
  }
  function repaint(){
@@ -35,7 +35,10 @@ function start(){
   const nextHost=isHere&&(own?.open?own.querySelector('[data-fui-studio-surface]'):app?.querySelector('[data-foxie-interface-pilot]'));
   if(nextHost!==host){
    mounted?.destroy();mounted=null;host=nextHost;
-   if(host)mounted=mountInterfaceEditor(host,{...interfaceTransport(window.foxieAccount),initialSlot:'home.hero'});
+   if(host)mounted=mountInterfaceEditor(host,{...interfaceTransport(window.foxieAccount),initialSlot:'home.hero',stageBackdrop(slot,device){
+    const key=slot.slice('characters.stage.'.length), fallback=window.foxieCharacterStageBackdrop?.(key);
+    return {accent:fallback?.accent,url:manifest?.get('characters.scene.'+key)?.[device]||fallback?.url};
+   }});
   }
   if(!app)return;
   const targets=interfaceTargets(app),d=desktop()?'desktop':'mobile';
@@ -44,7 +47,7 @@ function start(){
    priorTargets=targets;priorDevice=d;priorManifest=manifest;
    if(manifest)void applyGalleryAppearance(app,manifest,d);
   }
-  if(!targets.length)return;
+  if(!targets.length&&!host)return;
   refresh();
  }
  function queue(){if(!queued){queued=true;requestAnimationFrame(repaint);}}
