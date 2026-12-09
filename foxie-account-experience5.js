@@ -10,13 +10,22 @@ document.body.append(dlg);
 const get=s=>document.getElementById('foxie-account-'+s);
 const login=get('login'), draftForm=get('draft-form');
 const signupsEnabled=location.origin==='https://miafan.ru'&&API.replace(/\/$/,'')==='https://msrbkztfdemgntujpygh.supabase.co'&&
- document.querySelector('meta[name="foxie-email-signup"]')?.content==='enabled'&&window.self===window.top;
+ document.querySelector('meta[name="foxie-nick-auth"]')?.content==='enabled'&&window.self===window.top;
 let signupBusy=false, signupTicket=0;
+const nickLabel='Ник или электронная почта';
+if(signupsEnabled){
+ const field=login.elements.email;
+ field.type='text';field.autocapitalize='none';field.spellcheck=false;
+ field.parentElement.firstChild.nodeValue=nickLabel;
+}
 const signupToggle=document.createElement('button');
 signupToggle.type='button';signupToggle.textContent='Создать аккаунт';signupToggle.hidden=true;login.after(signupToggle);
 const signup=document.createElement('form');
 signup.id='foxie-account-signup';signup.hidden=true;
-signup.innerHTML='<label>Электронная почта<input type="email" name="email" maxlength="254" autocomplete="email" required></label><label>Пароль<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" required></label><small>Не меньше 12 символов. Подтверди почту по ссылке из письма.</small><button type="submit">Создать аккаунт</button><button type="button" data-signup-back>Вернуться ко входу</button>';
+signup.innerHTML='<label>Ник<input type="text" name="nickname" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><small>3–24 символа: русские или латинские буквы, цифры, точка, дефис или подчёркивание.</small><label>Пароль<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" required></label><small>Не меньше 12 символов. Сохрани пароль: восстановить его по почте не получится.</small><button type="submit">Создать аккаунт</button><button type="button" data-signup-back>Вернуться ко входу</button>';
+const nickValid=v=>/^([A-Za-z0-9][A-Za-z0-9_.-]{2,23}|[А-Яа-яЁё0-9][А-Яа-яЁё0-9_.-]{2,23})$/.test(v)&&/[a-zа-яё]/i.test(v);
+const nickAuthPath='/functions/v1/foxie-nick-auth';
+const nickAuth=(action,nickname,password)=>request(nickAuthPath,{method:'POST',body:{action,nickname,password}});
 signupToggle.after(signup);
 const RESUME_KEY='foxie.auth.tab.v1'+(config?'.'+new URL(API).hostname:'');
 let current=null, epoch=0, opener=null, mode='account', refreshTimer, renewal=null;
@@ -460,37 +469,31 @@ function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='acc
 function openRegistration(el){
  if(!signupsEnabled||isSignedIn()||restoring)return;
  if(el?.isConnected)opener=el;
- if(login.elements.email.value)signup.elements.email.value=login.elements.email.value;
- mode='signup';paint();if(!dlg.open)dlg.showModal();signup.elements.email.focus();
+ if(!login.elements.email.value.includes('@'))signup.elements.nickname.value=login.elements.email.value;
+ mode='signup';paint();if(!dlg.open)dlg.showModal();signup.elements.nickname.focus();
 }
 signupToggle.addEventListener('click',()=>openRegistration());
 signup.querySelector('[data-signup-back]').addEventListener('click',()=>{
  ++signupTicket;signupBusy=false;signup.querySelector('[type=submit]').disabled=false;
- login.elements.email.value=signup.elements.email.value;signup.reset();mode='account';paint();login.elements.email.focus();
+ if(signup.elements.nickname.value)login.elements.email.value=signup.elements.nickname.value;signup.reset();mode='account';paint();login.elements.email.focus();
 });
 signup.addEventListener('submit',async e=>{
  e.preventDefault();
  if(!signupsEnabled||signupBusy||mode!=='signup'||isSignedIn()||restoring)return;
- if(new TextEncoder().encode(signup.elements.password.value).length>72){notify('Пароль слишком длинный. Выбери пароль до 72 байт.');return;}
+ const nickname=signup.elements.nickname.value.trim().normalize('NFC'),password=signup.elements.password.value;
+ if(!nickValid(nickname)){notify('Проверь ник: 3–24 символа, один алфавит и хотя бы одна буква.');signup.elements.nickname.focus();return;}
+ if(new TextEncoder().encode(password).length>72||Array.from(password).length<12){notify('Пароль должен содержать не меньше 12 символов и не больше 72 байт.');return;}
  signupBusy=true;const ticket=++signupTicket, btn=signup.querySelector('[type=submit]');btn.disabled=true;
- const email=signup.elements.email.value.trim(),password=signup.elements.password.value;
- signup.elements.password.value='';notify('Отправляю запрос…');
+ notify('Создаю аккаунт…');
  try{
-  // Use PKCE so the email link never returns a bearer token in the URL.
-  // This is a confirmation-only callback. Readers then use the usual login form.
-  const random=crypto.getRandomValues(new Uint8Array(32));
-  const encode=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(encode(random)));
+  const result=await nickAuth('signup',nickname,password);
   if(ticket!==signupTicket||mode!=='signup')return;
-  const redirect=encodeURIComponent('https://miafan.ru/signup-confirmation.html');
-  const result=await request('/auth/v1/signup?redirect_to='+redirect,{method:'POST',body:{email,password,code_challenge:encode(new Uint8Array(hash)),code_challenge_method:'s256'}});
-  if(ticket!==signupTicket||mode!=='signup')return;
-  if(result?.access_token||result?.session)throw new Error('Email confirmation not enforced');
-  login.elements.email.value=email;signup.reset();mode='account';
-  paint('Если этот адрес можно зарегистрировать, на него придёт письмо с подтверждением. Затем войди с почтой и паролем.');
-  login.elements.email.focus();
+  if(result?.created!==true)throw new Error('Registration not confirmed');
+  login.elements.email.value=nickname;signup.reset();mode='account';
+  paint('Аккаунт создан. Войди со своим ником и паролем.');
+  login.elements.password.focus();
  }catch(err){
-  if(ticket===signupTicket&&mode==='signup')notify(err.status===429?'Слишком много попыток. Попробуй чуть позже.':err.authCode==='weak_password'?'Выбери более надёжный пароль.':'Не удалось отправить запрос. Проверь данные и попробуй позже.');
+  if(ticket===signupTicket&&mode==='signup')notify(err.status===429?'Слишком много попыток. Попробуй чуть позже.':err.status===409?'Этот ник недоступен. Выбери другой.':err.authCode==='weak_password'?'Выбери более надёжный пароль.':'Не удалось подтвердить создание аккаунта. Если уже отправлял запрос, попробуй войти с этим ником.');
  }finally{if(ticket===signupTicket){btn.disabled=false;signupBusy=false;}}
 });
 function paint(msg=''){
@@ -501,7 +504,7 @@ function paint(msg=''){
  login.hidden=signed||restoring||creating;get('actions').hidden=(!signed&&!restoring)||work;get('profile').hidden=!signed;
  get('studio').hidden=!admin();
  get('drafts').hidden=!work;
- notify(msg||(restoring?'Восстанавливаю вход…':signed?(admin()?'Администратор FOXIE':rolePending?'Вход сохранён. Права Studio ещё проверяются.':'Аккаунт читателя'):creating?'Новый аккаунт понадобится, чтобы сохранять любимое и читать дальше с того же места.':'Войди с почтой и паролем или закрой окно, чтобы продолжить как гость.'));
+ notify(msg||(restoring?'Восстанавливаю вход…':signed?(admin()?'Администратор FOXIE':rolePending?'Вход сохранён. Права Studio ещё проверяются.':'Аккаунт читателя'):creating?'Новый аккаунт понадобится, чтобы сохранять любимое и читать дальше с того же места.' :signupsEnabled?'Войди с ником и паролем. Если аккаунт уже был, можно войти по электронной почте.':'Войди с почтой и паролем или закрой окно, чтобы продолжить как гость.'));
 }
 function goHomeIfAdmin(){
  if(!/^#admin(?:[/?-]|$)/i.test(location.hash))return;
@@ -521,7 +524,7 @@ async function request(path,{method='GET',body,token}={}){
   let authCode;
   // Only the Auth endpoint can establish permanent refresh-token failure. A blocked role
   // request, a proxy response, or a timeout is not evidence that the session was revoked.
-  if((path==='/auth/v1/token?grant_type=refresh_token'||path.startsWith('/auth/v1/signup?'))&&[400,401,403,422].includes(r.status)){
+  if((path==='/auth/v1/token?grant_type=refresh_token'||path===nickAuthPath)&&[400,401,403,422].includes(r.status)){
    try{const data=await r.json();authCode=data?.error_code||data?.code||data?.error;}catch{}
   }
   throw Object.assign(new Error('Request rejected'),{status:r.status,authCode});
@@ -594,14 +597,18 @@ login.addEventListener('submit',async e=>{
  button.disabled=true;const values=new FormData(login);const ticket=++epoch;
  login.elements.password.value='';notify('Проверяю вход…');
  try{
-  const result=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:String(values.get('email')).trim(),password:String(values.get('password'))}});
+  const identity=String(values.get('email')).trim(),password=String(values.get('password'));
+  const byNick=signupsEnabled&&!identity.includes('@');
+  if(byNick&&!nickValid(identity.normalize('NFC')))throw Object.assign(Error('Invalid nickname'),{status:400});
+  const result=byNick?await nickAuth('login',identity,password):
+   await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:identity,password}});
   if(ticket!==epoch)return;
   current=sessionOf(result);writeResume(current.refresh);rolePending=true;
   try{await confirmRole();if(ticket!==epoch)return;recoveryPending=false;scheduleRefresh();}
   catch{if(ticket!==epoch)return;suspendStudio();scheduleRecovery();}
   login.reset();
   mode='account';paint();if(dlg.open)dlg.close();go('home');sync();
- }catch(e){if(ticket===epoch){clear();paint(e.status===400||e.status===401?'Не удалось войти. Проверьте почту и пароль.':'Не удалось проверить вход. Попробуйте ещё раз.');}}
+ }catch(e){if(ticket===epoch){clear();login.elements.email.value=String(values.get('email')).trim();login.elements.password.focus();paint(e.status===400||e.status===401?(signupsEnabled?'Не удалось войти. Проверь ник или почту и пароль.':'Не удалось войти. Проверь почту и пароль.'):e.status===429?'Слишком много попыток. Попробуй чуть позже.':'Не удалось проверить вход. Попробуй ещё раз.');}}
  finally{button.disabled=false;}
 });
 async function signOut(){
