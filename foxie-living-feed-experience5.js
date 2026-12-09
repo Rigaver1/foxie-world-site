@@ -428,13 +428,13 @@ function lockedFeedMedia(post){
  if(!post.locked||!UUID.test(post.artId||''))return '';
  const allowed=location.origin==='https://miafan.ru';
  const tier=lockTeaserTiers[post.clubTier],name=tier?'FOXIE CLUB · '+tier.label:'Платный арт';
- return `<span class="lf-locked-teaser" data-tier="${tier?.level||'paid'}" style="--lf-teaser-ratio:${post.width} / ${post.height}">
+ return `<span class="lf-locked-teaser ${window.foxieClubLockDesign?'fx5-lock-feed':''}" data-tier="${tier?.level||'paid'}" style="--lf-teaser-ratio:${post.width} / ${post.height}">
    ${allowed?`<img class="lf-locked-preview" src="${teaserEndpoint}${post.artId}/teaser" alt="" aria-hidden="true" loading="lazy" decoding="async" referrerpolicy="no-referrer">`: ''}
    <span class="lf-locked-shade" aria-hidden="true"></span>
-   <span class="lf-locked-info">
+   ${window.foxieClubLockDesign?`<span class="fx5-lock-stack">${window.foxieClubLockDesign.copy(tier?.label||'',Boolean(tier))}<span class="fx5-lock-cta">${window.foxieClubLockDesign.action(tier?.label||'',Boolean(tier))}</span></span>`:`<span class="lf-locked-info">
      <span class="lf-locked-emblem" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 1 1 8 0v2.5m-4 4.5v2.2"/></svg></span>
      <strong>${name}</strong><span class="lf-locked-action">Открыть превью <span aria-hidden="true">›</span></span>
-   </span>
+   </span>`}
  </span>`;
 }
 function renderCard(post){
@@ -466,7 +466,7 @@ function renderCard(post){
  const day=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'long',day:'numeric'}).format(p.publishedAt);
  return `<article class="lf-post lf-type-art lf-studio-art" data-lf-post="${p.id}" data-studio-feed-id="${p.id}" data-studio-art-id="${p.artId}">
    <header class="lf-author"><div><b>${text(p.author==='FOXIE Studio'?'Команда FOXIE':p.author)}</b><small>${text(day)} · Иллюстрация</small></div></header>
-   <div class="lf-media"><a class="lf-image${p.locked?' lf-locked-link':''}" href="${art}" aria-label="${p.locked?'Открыть закрытый арт: ':'Открыть арт: '}${text(p.title)}${p.locked?(p.clubTier?' · FOXIE CLUB '+lockTeaserTiers[p.clubTier].label:' · Платный арт'):''}">
+   <div class="lf-media"><a class="lf-image${p.locked?' lf-locked-link':''}" href="${art}" aria-label="${p.locked&&p.clubTier?'Открыть '+lockTeaserTiers[p.clubTier].label+': ':p.locked?'Подробнее: ':'Открыть арт: '}${text(p.title)}${p.locked?(p.clubTier?' · FOXIE CLUB '+lockTeaserTiers[p.clubTier].label:' · Платный арт'):''}">
      ${p.locked?lockedFeedMedia(p):`<img src="${text(src)}" alt="${text(p.title)}" width="${p.width}" height="${p.height}" loading="lazy" decoding="async">`}
    </a></div>
    <div class="lf-copy"><h3>${text(p.title)}</h3>${p.desc?`<p>${text(p.desc)}</p>`: ''}${actionMarkup(p.id)}</div>

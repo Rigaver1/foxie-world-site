@@ -199,7 +199,16 @@
   else if(info.title)body.append(span('fls-title',info.title));
   if(!full)el.setAttribute('aria-label',(info.title?'Открыть '+info.title+' · ':'Открыть арт · ')+label);
   el.replaceChildren(image,body);
-  if(full&&info.isClub&&info.tier){
+  if(full&&window.foxieClubLockDesign){
+   el.classList.add('fx5-lock-direct');
+   body.classList.add('fx5-lock-stack');
+   body.innerHTML=window.foxieClubLockDesign.copy(info.tier,info.isClub);
+   if(info.isClub){
+    const cta=document.createElement('a');cta.href='#club';cta.className='fx5-lock-cta';
+    cta.textContent=window.foxieClubLockDesign.action(info.tier,info.isClub);
+    body.append(cta);
+   }
+  }else if(full&&info.isClub&&info.tier){
    const openPlan=document.createElement('a');openPlan.href='#club';openPlan.dataset.foxieTeaserPlan='1';
    openPlan.setAttribute('aria-label','Открыть тариф FOXIE CLUB '+info.tier);el.append(openPlan);
   }
