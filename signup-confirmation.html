@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Подтверждение почты · FOXIE WORLD</title>
+<style>html{background:#08090d;color:#f4f3f7;font:16px/1.5 system-ui,sans-serif}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;box-sizing:border-box}main{width:min(100%,420px);box-sizing:border-box;background:#11131b;border:1px solid #292c35;border-radius:20px;padding:24px}h1{font-size:1.55rem}p{color:#c3c6d1}a{display:inline-grid;place-items:center;min-height:44px;background:#a7c0f1;color:#101927;border-radius:11px;padding:0 15px;font-weight:700;text-decoration:none}a:focus-visible{outline:2px solid #f4f3f7;outline-offset:3px}</style>
+</head><body><main>
+<strong>FOXIE WORLD</strong><h1>Подтверждение почты</h1>
+<p id="info">Войди с почтой и паролем, которые указал при регистрации.</p>
+<a href="/#profile">Войти в FOXIE</a>
+</main><script>
+(()=>{const q=new URLSearchParams(location.search), f=new URLSearchParams(location.hash.slice(1));if(q.has('error')||f.has('error'))document.getElementById('info').textContent='Не удалось подтвердить почту. Проверь, что ссылка из последнего письма ещё действительна.';if(location.search||location.hash)history.replaceState(null,'',location.pathname);})();
+</script></body></html>

@@ -3449,6 +3449,7 @@ html:not([data-fox-mobile2]) .fm3-view-dialog.fm3-studio-teaser-view .fm3-stage>
  #fm2-menu .fm2-menu-items a small{font-size:11.5px;line-height:1.4;color:#a3a6b4}
  #fm2-menu .fm2-menu-items a b{font-size:19px;margin-left:auto;font-weight:400;color:#a3a6b4}
  html[data-fox-mobile2] #fm2-menu .fm2-menu-items svg{width:20px;height:20px;color:#a7c0f1;flex:none}
+ html[data-fox-mobile2] #fm2-menu .fm2-menu-items > a[data-fm2-dest=admin]{display:grid!important}
  html[data-fox-mobile2] #fm2-menu [data-fm2-dest=club]{background:#1d1810;border-color:#6b5636;color:#d8b675}
  html[data-fox-mobile2] #fm2-menu [data-fm2-dest=characters]{background:#251824;color:#e39ac5}
  html[data-fox-mobile2] #fm2-menu :is([data-fm2-dest=club],[data-fm2-dest=characters]) :is(svg,b){color:inherit}
@@ -3473,6 +3474,9 @@ html:not([data-fox-mobile2]) .fm3-view-dialog.fm3-studio-teaser-view .fm3-stage>
  #app .fx5-profile-shell{background:#0e1016;border:1px solid #292c35;border-radius:18px;padding:16px;min-width:0}
  #app .fx5-profile-head{display:grid;grid-template-columns:clamp(44px,15.4vw,62px) minmax(0,1fr) 32px;align-items:center;gap:8px;margin:0 0 16px}
  #app .fx5-profile-head h1{font:700 clamp(19px,6.2vw,29px)/1.1 system-ui,sans-serif;letter-spacing:-.025em;margin:0 0 8px;color:#f4f3f7;white-space:nowrap}
+ #app .fx5-profile-tier{display:inline-flex;align-items:center;margin-top:8px;padding:4px 8px;border:1px solid var(--fx5-tier-edge,#78653f);border-radius:999px;background:var(--fx5-tier-bg,#211b14);color:var(--fx5-tier-ink,#edd391);font:700 10px/1.2 system-ui,sans-serif;letter-spacing:.065em;max-width:100%;box-sizing:border-box}
+ #app .fx5-profile[data-pw-tier=basic]{--fx5-tier-edge:#465c87;--fx5-tier-bg:#161f30;--fx5-tier-ink:#bed2ff}
+ #app .fx5-profile[data-pw-tier=premium]{--fx5-tier-edge:#765a80;--fx5-tier-bg:#281d30;--fx5-tier-ink:#e7c4f4}
  #app .fx5-profile-head p{font-size:14px;line-height:1.25;color:var(--fx5-muted);margin:0}
  #app .fx5-profile svg{width:20px;height:20px;flex:none}
  #app .fx5-avatar{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:50%;overflow:hidden;background:#212637;color:#a5b5d5}
@@ -11841,6 +11845,7 @@ mrClose=function(back=true){
     next=null;
     if(destination==='pc') window.foxPCPreview(true);
     else if(destination==='appearance') window.foxieMidnightMotion?.openSettings?.(trigger);
+    else if(destination==='admin'){if(window.foxieAccount?.isAdmin()===true&&destination!==route())go(destination);}
     else if(destination&&destination!==route()) go(destination);
   }
   function openSheet() {
@@ -11878,6 +11883,11 @@ mrClose=function(back=true){
     sheet.addEventListener('cancel',e=>{e.preventDefault();requestClose()});
     sheet.addEventListener('click',e=>{
       const link=e.target.closest('[data-fm2-dest]');
+      if(link?.dataset.fm2Dest==='admin'){
+        e.preventDefault();
+        if(window.foxieAccount?.isAdmin()===true)window.foxieAccount.openStudioFromMenu(link,()=>{if(sheet?.open)requestClose('admin');});
+        return;
+      }
       if(link && !(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)){ e.preventDefault();requestClose(link.dataset.fm2Dest); }
       else if(e.target.closest('.fm2-sheet-close') || e.target===sheet && e.clientY<sheet.getBoundingClientRect().top) requestClose();
     });
@@ -14083,7 +14093,7 @@ function renderPage(r){
    const qi=(id,label,icon)=>`<a href="#profile-${id}">${icon5(icon)}<span>${label}</span></a>`;
    const ri=(id,label,icon)=>`<a href="#profile-${id}">${icon5(icon)}<span>${label}</span>${icon5('chevron')}</a>`;
    return `<section class="fp pw-profile fx5-profile" data-pw-pane="overview" data-pw-tier="${foxPrivateTier()}"><div class="fx5-profile-shell">
-     <header class="fx5-profile-head"><div class="fx5-avatar">${icon5('user')}<img class="pw-avatar-img" alt="" hidden></div><div><h1>Твой мир FOXIE</h1><p>Личный кабинет</p></div><a href="#profile-settings" aria-label="Настройки аккаунта">${icon5('settings')}</a></header>
+     <header class="fx5-profile-head"><div class="fx5-avatar">${icon5('user')}<img class="pw-avatar-img" alt="" hidden></div><div><h1>Твой мир FOXIE</h1><p>Личный кабинет</p>${({basic:'BASIC',premium:'PREMIUM',vip:'VIP'})[foxPrivateTier()]?'<span class="fx5-profile-tier">FOXIE CLUB · '+({basic:'BASIC',premium:'PREMIUM',vip:'VIP'})[foxPrivateTier()]+'</span>':''}</div><a href="#profile-settings" aria-label="Настройки аккаунта">${icon5('settings')}</a></header>
      <nav class="fx5-profile-quick" aria-label="Быстрый доступ">${qi('library','Библиотека','library')}${qi('favorites','Избранное','heart')}${qi('reading','Читаю','book')}</nav>
      <a class="fx5-profile-club" href="#${foxPrivateTier()==='free'?'club':'club-member'}">${icon5('crown')}<span><strong>FOXIE CLUB</strong><small>Твоя подписка и клубные материалы</small></span>${icon5('chevron')}</a>
      <nav class="fx5-profile-links" aria-label="Разделы личного кабинета">${ri('heroes','Мои героини','heart')}${ri('saved','Сохранённые публикации','bookmark')}${ri('history','История чтения','history')}${ri('orders','Мои покупки','bag')}<button type="button" data-fp="notices">${icon5('bell')}<span>Уведомления</span>${icon5('chevron')}</button>${ri('settings','Настройки аккаунта','settings')}</nav>
@@ -15925,7 +15935,7 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
 #app .roy-kicker .foxie-brand-mark{width:30px;height:32px}
 @media(max-width:360px){body>header nav #logo.foxie-brand-wide{width:95px!important}}
 </style>
-<script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script><link rel="stylesheet" href="./foxie-interface-editor.css?v=stage1"><script type="module" src="./foxie-interface-bootstrap.mjs?v=fox-loader3-stage1"></script><script src="./foxie-account-experience5.js?v=2"></script><script defer src="./vk-donut-pilot/panel-commercial.js?v=3"></script><script src="./foxie-studio-art-news.js?v=content1"></script><link rel="stylesheet" href="./foxie-club-members.css?v=1"><script src="./foxie-club-members.js?v=1"></script><script src="./foxie-gallery-studio.js?v=lock6"></script><script src="./foxie-living-feed-experience5.js?v=3"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=2"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=content1"></script><script src="./foxie-studio-content.js?v=content1"></script><script src="./foxie-shop-load.js?v=experience5.5"></script><script src="./foxie-hero-content.js?v=experience5.4"></script><script id="foxie-club-catalog-v3">(()=>{
+<script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script><link rel="stylesheet" href="./foxie-interface-editor.css?v=stage1"><script type="module" src="./foxie-interface-bootstrap.mjs?v=fox-loader3-stage1"></script><script src="./foxie-account-experience5.js?v=3"></script><script defer src="./vk-donut-pilot/panel-commercial.js?v=3"></script><script src="./foxie-studio-art-news.js?v=content1"></script><link rel="stylesheet" href="./foxie-club-members.css?v=1"><script src="./foxie-club-members.js?v=1"></script><script src="./foxie-gallery-studio.js?v=lock6"></script><script src="./foxie-living-feed-experience5.js?v=3"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=2"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=content1"></script><script src="./foxie-studio-content.js?v=content1"></script><script src="./foxie-shop-load.js?v=experience5.5"></script><script src="./foxie-hero-content.js?v=experience5.4"></script><script id="foxie-club-catalog-v3">(()=>{
  const root=document.getElementById('app');
  if(!root)return;
  const uid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;

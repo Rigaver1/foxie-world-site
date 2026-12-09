@@ -9,6 +9,15 @@ dlg.innerHTML='<header><h2 id="foxie-account-title">Вход в FOXIE</h2><butto
 document.body.append(dlg);
 const get=s=>document.getElementById('foxie-account-'+s);
 const login=get('login'), draftForm=get('draft-form');
+const signupsEnabled=location.origin==='https://miafan.ru'&&API.replace(/\/$/,'')==='https://msrbkztfdemgntujpygh.supabase.co'&&
+ document.querySelector('meta[name="foxie-email-signup"]')?.content==='enabled'&&window.self===window.top;
+let signupBusy=false, signupTicket=0;
+const signupToggle=document.createElement('button');
+signupToggle.type='button';signupToggle.textContent='Создать аккаунт';signupToggle.hidden=true;login.after(signupToggle);
+const signup=document.createElement('form');
+signup.id='foxie-account-signup';signup.hidden=true;
+signup.innerHTML='<label>Электронная почта<input type="email" name="email" maxlength="254" autocomplete="email" required></label><label>Пароль<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" required></label><small>Не меньше 12 символов. Подтверди почту по ссылке из письма.</small><button type="submit">Создать аккаунт</button><button type="button" data-signup-back>Вернуться ко входу</button>';
+signupToggle.after(signup);
 const RESUME_KEY='foxie.auth.tab.v1'+(config?'.'+new URL(API).hostname:'');
 let current=null, epoch=0, opener=null, mode='account', refreshTimer, renewal=null;
 let resumeToken='';let restoring=false, recoveryPending=false, rolePending=false;
@@ -445,16 +454,54 @@ async function vkDonutPilotRequest(action,input={}){
  if(ticket!==epoch||active!==current||!isSignedIn())throw Error('SESSION_REQUIRED');
  return response.json();
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,vkDonutPilotRequest}),writable:false,configurable:false});
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
+function openRegistration(el){
+ if(!signupsEnabled||isSignedIn()||restoring)return;
+ if(el?.isConnected)opener=el;
+ if(login.elements.email.value)signup.elements.email.value=login.elements.email.value;
+ mode='signup';paint();if(!dlg.open)dlg.showModal();signup.elements.email.focus();
+}
+signupToggle.addEventListener('click',()=>openRegistration());
+signup.querySelector('[data-signup-back]').addEventListener('click',()=>{
+ ++signupTicket;signupBusy=false;signup.querySelector('[type=submit]').disabled=false;
+ login.elements.email.value=signup.elements.email.value;signup.reset();mode='account';paint();login.elements.email.focus();
+});
+signup.addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(!signupsEnabled||signupBusy||mode!=='signup'||isSignedIn()||restoring)return;
+ if(new TextEncoder().encode(signup.elements.password.value).length>72){notify('Пароль слишком длинный. Выбери пароль до 72 байт.');return;}
+ signupBusy=true;const ticket=++signupTicket, btn=signup.querySelector('[type=submit]');btn.disabled=true;
+ const email=signup.elements.email.value.trim(),password=signup.elements.password.value;
+ signup.elements.password.value='';notify('Отправляю запрос…');
+ try{
+  // Use PKCE so the email link never returns a bearer token in the URL.
+  // This is a confirmation-only callback. Readers then use the usual login form.
+  const random=crypto.getRandomValues(new Uint8Array(32));
+  const encode=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(encode(random)));
+  if(ticket!==signupTicket||mode!=='signup')return;
+  const redirect=encodeURIComponent('https://miafan.ru/signup-confirmation.html');
+  const result=await request('/auth/v1/signup?redirect_to='+redirect,{method:'POST',body:{email,password,code_challenge:encode(new Uint8Array(hash)),code_challenge_method:'s256'}});
+  if(ticket!==signupTicket||mode!=='signup')return;
+  if(result?.access_token||result?.session)throw new Error('Email confirmation not enforced');
+  login.elements.email.value=email;signup.reset();mode='account';
+  paint('Если этот адрес можно зарегистрировать, на него придёт письмо с подтверждением. Затем войди с почтой и паролем.');
+  login.elements.email.focus();
+ }catch(err){
+  if(ticket===signupTicket&&mode==='signup')notify(err.status===429?'Слишком много попыток. Попробуй чуть позже.':err.authCode==='weak_password'?'Выбери более надёжный пароль.':'Не удалось отправить запрос. Проверь данные и попробуй позже.');
+ }finally{if(ticket===signupTicket){btn.disabled=false;signupBusy=false;}}
+});
 function paint(msg=''){
  const signed=isSignedIn(), work=mode==='drafts'&&admin();
- get('title').textContent=work?'Серверные черновики':signed?'Ваш аккаунт FOXIE':'Вход в FOXIE';
- login.hidden=signed||restoring;get('actions').hidden=(!signed&&!restoring)||work;get('profile').hidden=!signed;
+ const creating=mode==='signup'&&signupsEnabled&&!signed&&!restoring;
+ get('title').textContent=work?'Серверные черновики':signed?'Ваш аккаунт FOXIE':creating?'Создай свой аккаунт FOXIE':'Вход в FOXIE';
+ signup.hidden=!creating;signupToggle.hidden=!signupsEnabled||signed||restoring||creating;
+ login.hidden=signed||restoring||creating;get('actions').hidden=(!signed&&!restoring)||work;get('profile').hidden=!signed;
  get('studio').hidden=!admin();
  get('drafts').hidden=!work;
- notify(msg||(restoring?'Восстанавливаю вход…':signed?(admin()?'Администратор FOXIE':rolePending?'Вход сохранён. Права Studio ещё проверяются.':'Аккаунт читателя'):'Войди с почтой и паролем или закрой окно, чтобы продолжить как гость.'));
+ notify(msg||(restoring?'Восстанавливаю вход…':signed?(admin()?'Администратор FOXIE':rolePending?'Вход сохранён. Права Studio ещё проверяются.':'Аккаунт читателя'):creating?'Новый аккаунт понадобится, чтобы сохранять любимое и читать дальше с того же места.':'Войди с почтой и паролем или закрой окно, чтобы продолжить как гость.'));
 }
 function goHomeIfAdmin(){
  if(!/^#admin(?:[/?-]|$)/i.test(location.hash))return;
@@ -474,7 +521,7 @@ async function request(path,{method='GET',body,token}={}){
   let authCode;
   // Only the Auth endpoint can establish permanent refresh-token failure. A blocked role
   // request, a proxy response, or a timeout is not evidence that the session was revoked.
-  if(path==='/auth/v1/token?grant_type=refresh_token'&&[400,401,403,422].includes(r.status)){
+  if((path==='/auth/v1/token?grant_type=refresh_token'||path.startsWith('/auth/v1/signup?'))&&[400,401,403,422].includes(r.status)){
    try{const data=await r.json();authCode=data?.error_code||data?.code||data?.error;}catch{}
   }
   throw Object.assign(new Error('Request rejected'),{status:r.status,authCode});
@@ -571,17 +618,22 @@ function closeMobileMenu(){
  document.querySelector('[aria-controls="fm2-menu"]')?.setAttribute('aria-expanded','false');
  if(history.state?.fm2Menu)history.replaceState({...history.state,fm2Menu:null},'',location.href);
 }
-async function openStudio(button){
- const expected=current;if(!admin()||button.disabled)return;
- button.disabled=true;try{
+function openStudioFromMenu(control,navigate){
+ if(!control?.closest('#fm2-menu[open] .fm2-menu-items')||typeof navigate!=='function')return;
+ return openStudio(control,navigate);
+}
+async function openStudio(button,navigate){
+ const expected=current;if(!admin()||button.getAttribute('aria-busy')==='true'||button.disabled)return;
+ button.setAttribute('aria-busy','true');if(button instanceof HTMLButtonElement)button.disabled=true;try{
   if(!await confirmRole(expected)){
    if(expected===current&&dlg.open)paint('У этого аккаунта нет доступа к Studio.');
    return;
   }
+  if(navigate){navigate();return;}
   if(dlg.open)dlg.close();closeMobileMenu();go('admin');syncStudio();
  }catch{
-  if(expected===current){rolePending=true;suspendStudio();scheduleRecovery();openFrom(button);paint('Не удалось проверить права Studio. Попробую снова.');}
- }finally{button.disabled=false;}
+  if(expected===current){rolePending=true;suspendStudio();scheduleRecovery();if(!navigate){openFrom(button);paint('Не удалось проверить права Studio. Попробую снова.');}}
+ }finally{button.removeAttribute('aria-busy');if(button instanceof HTMLButtonElement)button.disabled=false;}
 }
 get('studio').addEventListener('click',e=>openStudio(e.currentTarget));
 async function loadDrafts(expected){
@@ -607,7 +659,7 @@ draftForm.addEventListener('submit',async e=>{
 });
 get('back').addEventListener('click',()=>{mode='account';paint();get('profile').focus()});
 get('close').addEventListener('click',()=>dlg.close());
-dlg.addEventListener('close',()=>{if(opener?.isConnected)opener.focus({preventScroll:true});});
+dlg.addEventListener('close',()=>{if(mode==='signup'){++signupTicket;signupBusy=false;signup.reset();signup.querySelector('[type=submit]').disabled=false;mode='account';}if(opener?.isConnected)opener.focus({preventScroll:true});});
 document.addEventListener('click',e=>{
  const hit=e.target.closest('button,a');if(!hit||dlg.contains(hit))return;
  if(location.hash==='#admin'&&hit.matches('button[data-studio-module="arts"]')&&
@@ -759,8 +811,12 @@ function accountButton(action,label){
 function ensureMenu(container){
  if(!container)return;
  const existing=container.querySelector(':scope > [data-fm2-dest=admin],:scope > [data-foxie-account-entry="studio"]');
- if(!admin()){existing?.remove();return;}
- if(!existing)container.append(accountButton('studio','FOXIE Studio'));
+ if(!admin()){container.querySelectorAll(':scope > [data-fm2-dest=admin],:scope > [data-foxie-account-entry="studio"]').forEach(el=>el.remove());return;}
+ if(existing)return;
+ if(!container.closest('#fm2-menu')){container.append(accountButton('studio','FOXIE Studio'));return;}
+ const row=document.createElement('a');row.href='#admin';row.dataset.fm2Dest='admin';
+ row.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 19l4-1 10-10-3-3L6 15zM13 8l3 3"/></svg><span><strong>FOXIE Studio</strong><small>Управление публикациями</small></span><b aria-hidden="true">›</b>';
+ container.append(row);
 }
 function syncEntries(){
  ensureMenu(document.getElementById('navlinks'));
@@ -866,7 +922,7 @@ function sync(){
  const next=admin()?'ready':isStudioRecovering()?'recovering':'neither';
  if(next!==studioPhase){studioPhase=next;window.dispatchEvent(new Event('foxie:studio-session-change'));}
 }
-window.addEventListener('hashchange',()=>{if(!admin()&&!resumeToken)goHomeIfAdmin();sync();});
+window.addEventListener('hashchange',()=>{if(!admin()&&!isStudioRecovering())goHomeIfAdmin();sync();});
 const watcher=new MutationObserver(sync);
 watcher.observe(document.getElementById('app'),{childList:true,subtree:true});
 watcher.observe(document.getElementById('navlinks'),{childList:true});
@@ -919,6 +975,7 @@ function paint(){
    gate=make('section');gate.className='bodybox panel foxie-profile-gate';
    gate.append(make('h1','Личный кабинет FOXIE'),make('p','Войди, чтобы открыть свой профиль и клубный доступ.'),
    button('Войти',e=>account().openLogin(e.currentTarget)));
+   if(account()?.canRegister())gate.append(button('Создать аккаунт',e=>account().openRegistration(e.currentTarget)));
    profile.append(gate);
   }
   return;
@@ -1085,6 +1142,9 @@ function open(host){
 const direct=window.foxProfileEdit;
 window.foxProfileEdit=function(...args){if(here())return open();return direct?.apply(this,args);};
 const css=make('style',`
+#foxie-account-dlg[open]{overflow:auto}
+#foxie-account-dlg form input{box-sizing:border-box;min-width:0;width:100%}
+#foxie-account-dlg #foxie-account-signup small{color:#c6bbce}
 #app .pw-profile[data-commercial-session=guest] > :not(.foxie-profile-gate){display:none!important}
 #app .pw-profile [hidden]{display:none!important}
 #app .pw-profile[data-commercial-pane=settings] .pw-desktop-aside{display:none!important}
