@@ -128,7 +128,24 @@ async function run(action,payload,initial='Связываемся с FOXIE…',q
    showBindingSuccess();
    return;
   }
-  if(action==='finish'&&quietReturn&&source==='club'&&tier&&mode==='diagnostic'){
+  if(action==='finish'&&quietReturn&&source==='profile'&&mode==='auto'){
+   const url=new URL(location.href);url.searchParams.delete('vk-pilot');url.hash=returnHash;
+   returnToProfile=false;
+   history.replaceState(history.state,'',url);
+   window.dispatchEvent(new HashChangeEvent('hashchange'));
+   if(result?.autoState==='ready'){
+    if(dlg.open)dlg.close();
+    window.dispatchEvent(new Event('foxie:vk-link-changed'));
+    if(result.permissionsChanged)window.dispatchEvent(new Event('foxie:feed-account-change'));
+    showBindingSuccess('Автопроверка подписки включена');
+   }else{
+    if(!dlg.open)dlg.showModal();
+    status.textContent=result?.result==='not_subscribed'?'Активной подписки нет. Автопроверка не включена.':'Не удалось включить автопроверку. Попробуй ещё раз.';
+    window.dispatchEvent(new Event('foxie:vk-link-changed'));
+   }
+   return;
+  }
+  if(action==='finish'&&quietReturn&&source==='club' &&tier&&mode==='diagnostic'){
    if(result?.permissionsChanged===true)window.dispatchEvent(new Event('foxie:feed-account-change'));
    const url=new URL(location.href);url.searchParams.delete('vk-pilot');
    history.replaceState(history.state,'',url);
@@ -156,7 +173,7 @@ function open(from,area='club',intent='check',requestedTier=null,forced=false){
  if(!forced&&!account.isSignedIn()){account.openLogin(from);return;}
  opener=from;source=area==='profile'?'profile':'club';
  if(!forced&&source==='profile')returnHash=from?.closest('[data-foxie-profile-vk-overview]')?'#profile':'#profile-settings';
- mode=['purchase','bind','check','diagnostic'].includes(intent)?intent:'check';
+ mode=['purchase','bind','check','diagnostic','auto'].includes(intent)?intent:'check';
  tier=Object.hasOwn(offerIds,requestedTier)?requestedTier:null;
  available=bound=eligible=false;paint();
  const quietReturn=callback&&!callback.cancelled&&Date.now()-callback.at<120000;
@@ -183,7 +200,14 @@ pay.addEventListener('click',()=>{if(!pay.hidden&&pay.hasAttribute('href'))track
 check.onclick=()=>void verifyClubAccess(check,dlg,tier);
 bind.onclick=()=>run('start',{purpose:'bind'},'Подготавливаем привязку VK ID…');
 unlink.onclick=()=>{if(window.confirm('Отвязать VK ID от этого аккаунта FOXIE?'))void run('unlink');};
-Object.defineProperty(window,'foxieVkDonut',{value:Object.freeze({open:(from,area,mode,tier)=>open(from,area,mode,tier)}),writable:false});
+function startAuto(from){
+ if(!account.isSignedIn())return;
+ opener=from;source='profile';mode='auto';tier=null;returnHash='#profile-settings';available=bound=true;eligible=false;
+ if(!dlg.open)dlg.showModal();
+ paint();
+ void run('start',{purpose:'auto_check'},'Открываем подтверждение в VK…');
+}
+Object.defineProperty(window,'foxieVkDonut' ,{value:Object.freeze({open:(from,area,mode,tier)=>open(from,area,mode,tier),startAuto}),writable:false});
 const ranks=['','BASIC','PREMIUM','VIP'];
 const waitingForCheck='Проверяем доступ…';
 function clubCheckMessage(node,state,message){
@@ -477,13 +501,30 @@ if(callback||new URLSearchParams(location.search).get('vk-pilot')==='1'){
   const controls=make('div','');
   section.append(title,status,controls);
   host.after(section);
-  function show(state){
+  function show(state,autoState){
    section.dataset.vkBinding=state;
    controls.replaceChildren();
    if(state==='checking'){status.textContent='Проверяем привязку…';return;}
    if(state==='bound'){
     const mark=make('span','✓');mark.setAttribute('aria-hidden','true');
-    status.replaceChildren(mark,document.createTextNode(' VK ID привязан'));return;
+    status.replaceChildren(mark,document.createTextNode(' VK ID привязан'));
+    if(!autoState)return;
+    const autoTitle=make('h3','Автопроверка подписки');
+    const on=autoState==='ready'||autoState==='retry';
+    const note=make('p',autoState==='needs_vk'?'VK просит подтвердить вход заново. Доступ до конца оплаченного срока сохраняется.':
+      on?'FOXIE сверяет продление с VK без твоего участия.':'Разреши FOXIE автоматически проверять твою подписку VK Донат. Зашифрованный ключ хранится на сервере до отключения автопроверки.');
+    const action=make('button',on?'Выключить автопроверку':autoState==='needs_vk'?'Подтвердить VK заново':'Разрешить автопроверку');
+    action.type='button';
+    action.onclick=async()=>{
+      if(!on){window.foxieVkDonut.startAuto(action);return;}
+      action.disabled=true;
+      try{
+       const r=await window.foxieAccount.vkDonutPilotRequest('start',{purpose:'auto_off'});
+       if(r?.autoState!=='off')throw Error('off_failed');
+       show('bound','off');
+      }catch{note.textContent='Не удалось выключить автопроверку. Попробуй ещё раз.';action.disabled=false;}
+    };
+    controls.append(autoTitle,note,action);return;
    }
    status.textContent=state==='unbound'?'Привяжи VK к своему аккаунту FOXIE, чтобы проверять доступ по подписке VK Донат.':'Не удалось проверить привязку VK ID.';
    const button=make('button',state==='unbound'?'Привязать VK ID':'Повторить проверку');button.type='button';
@@ -499,7 +540,7 @@ if(callback||new URLSearchParams(location.search).get('vk-pilot')==='1'){
     const result=await window.foxieAccount.vkDonutPilotRequest('status');
     if(!section.isConnected||!window.foxieAccount.isSignedIn())return;
     if(result?.available!==true||typeof result.bound!=='boolean'||result.error)throw new Error('Unconfirmed binding status');
-    show(result.bound?'bound':'unbound');
+    show(result.bound?'bound':'unbound',result.autoState);
    }catch{if(section.isConnected&&window.foxieAccount.isSignedIn())show('error');}
   }
   void checkStatus();
@@ -509,6 +550,7 @@ if(callback||new URLSearchParams(location.search).get('vk-pilot')==='1'){
  #app [data-foxie-profile-vk] h2{color:#ffdfed;margin:0 0 6px}
  #app [data-foxie-profile-vk] p{overflow-wrap:anywhere;line-height:1.55;color:#dfc5d4;margin:0 0 12px}
  #app [data-foxie-profile-vk][data-vk-binding=bound] [data-vk-profile-status]{display:inline-flex;align-items:center;gap:6px;margin:0;font-weight:650;color:#a6e8bb}
+ #app [data-foxie-profile-vk] h3{margin:14px 0 6px;font-size:1rem;color:#ffdfed}
  #app [data-foxie-profile-vk][data-vk-binding=bound] [data-vk-profile-status] span{font-size:1.15em}
  #app [data-foxie-profile-vk-overview]{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;margin-top:8px;font:550 13px/1.4 system-ui;color:#d9cbd5}
  #app .fx5-profile-head+[data-foxie-profile-vk-overview]{margin:0 0 4px}
