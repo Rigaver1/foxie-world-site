@@ -16,7 +16,7 @@ const labels={
  unconfirmed:'ВК не подтвердил подписку этим способом. Это не значит, что её нет.',
  linked:'VK ID привязан к твоему аккаунту FOXIE. Теперь можно проверить подписку.',
  unlinked:'VK ID отвязан. Твой вход в FOXIE и доступы не изменились.',
- pilot_not_allowed:'Проверка доступа пока доступна участникам раннего подключения.',
+ pilot_not_allowed:'Оформление и проверка доступа пока доступны участникам раннего подключения.',
  pilot_disabled:'Проверка сейчас недоступна.',
  binding_unavailable:'Сервис привязки сейчас недоступен. Попробуй позже.',
  invalid_state:'Сессия ВК истекла или изменилась. Начни заново в этой вкладке.',
@@ -28,10 +28,12 @@ const labels={
  sign_in_required:'Войди в FOXIE и попробуй снова.',
  SESSION_REQUIRED:'Войди в FOXIE и попробуй снова.',
  PILOT_DISABLED:'Обнови страницу, чтобы подгрузить новую версию проверки.',
- TimeoutError:'Сервер не ответил вовремя. Попробуй ещё раз.'
+ TimeoutError:'Сервер не ответил вовремя. Попробуй ещё раз.',
+ foxie_auth_unavailable:'Сервер входа временно недоступен. Попробуй ещё раз.'
 };
 let callback,savedUi,epoch=0,available=false,bound=false,eligible=false,confirmedSubscription=false;
 const track=(name,plan)=>window.royaleTrack?.(name,plan);
+let automaticCheck=false;
 addEventListener('foxie:feed-account-change',()=>{confirmedSubscription=false;});
 try{callback=JSON.parse(sessionStorage.getItem(storageKey));sessionStorage.removeItem(storageKey);if(callback){savedUi=JSON.parse(sessionStorage.getItem(uiKey));sessionStorage.removeItem(uiKey);}}catch{}
 const style=document.createElement('style'); style.textContent=`
@@ -87,6 +89,20 @@ async function run(action,payload,initial='Связываемся с FOXIE…'){
   if(typeof result.purchaseAvailable==='boolean')eligible=result.purchaseAvailable;
   if(typeof result.bound==='boolean'){bound=result.bound;available=true;}
   if(result.result==='unlinked')eligible=false;
+  if(action==='status'&&automaticCheck){
+   automaticCheck=false;
+   if(result.error||result.result||result.available!==true||typeof result.bound!=='boolean') {
+    status.textContent=labels[result.error||result.result]||'Не удалось проверить привязку VK ID. Попробуй ещё раз.';
+    return;
+   }
+   if(!bound){
+    mode='bind';
+    void run('start',{purpose:'bind'},'Открываем окно привязки VK ID…');
+   }else if(eligible){
+    void run('start',{purpose:'check'},'Открываем VK ID для проверки подписки…');
+   }else status.textContent=labels.pilot_not_allowed;
+   return;
+  }
   const detected=result.knownTier;
   if(action==='finish'&&result.result==='active'){confirmedSubscription=true;track('club_subscription_verified',detected);}
   if(result.result==='unlinked'||result.result==='not_subscribed')confirmedSubscription=false;
@@ -98,6 +114,7 @@ let opener=null;
 function open(from,area='club',intent='check',requestedTier=null,forced=false){
  if(!forced&&!account.isSignedIn()){account.openLogin(from);return;}
  opener=from;source=area==='profile'?'profile':'club';
+ automaticCheck=!forced&&source==='club'&&intent==='check';
  mode=['purchase','bind','check'].includes(intent)?intent:'check';
  tier=Object.hasOwn(offerIds,requestedTier)?requestedTier:null;
  available=bound=eligible=false;paint();
@@ -108,21 +125,39 @@ function open(from,area='club',intent='check',requestedTier=null,forced=false){
 }
 dlg.querySelector('[data-close]').onclick=()=>dlg.close();
 dlg.addEventListener('close',()=>{
- epoch++;
+ epoch++;automaticCheck=false;
  if(returnToProfile){returnToProfile=false;location.hash='profile-settings';return;}
  if(opener?.isConnected)opener.focus();
 });
 pay.addEventListener('click',()=>{if(!pay.hidden&&pay.hasAttribute('href'))track('club_purchase_click',tier);});
-check.onclick=()=>run('start',{purpose:'check'},'Подготавливаем вход через VK ID…');
+check.onclick=()=>{automaticCheck=true;void run('status');};
 bind.onclick=()=>run('start',{purpose:'bind'},'Подготавливаем привязку VK ID…');
 unlink.onclick=()=>{if(window.confirm('Отвязать VK ID от этого аккаунта FOXIE?'))void run('unlink');};
 Object.defineProperty(window,'foxieVkDonut',{value:Object.freeze({open:(from,area,mode,tier)=>open(from,area,mode,tier)}),writable:false});
+async function startPurchase(button,host,plan){
+ if(button.disabled)return;
+ if(!account.isSignedIn()){account.openLogin(button);return;}
+ let note=host.querySelector('[data-vk-purchase-status]');
+ if(!note){note=document.createElement('p');note.dataset.vkPurchaseStatus='';note.setAttribute('role','status');host.after(note);}
+ button.disabled=true;note.textContent='Открываем оформление…';
+ try{
+  const result=await account.vkDonutPilotRequest('status');
+  if(!button.isConnected||!button.getClientRects().length||!account.isSignedIn())return;
+  if(result.purchaseAvailable!==true){note.textContent=labels[result.error||result.result]||(result.purchaseAvailable===false?labels.pilot_not_allowed:'Не удалось открыть оформление. Попробуй ещё раз.');return;}
+  if(confirmedSubscription){note.textContent='Подписка уже подтверждена. Не оформляй её повторно.';return;}
+  track('club_purchase_click',plan);
+  location.assign(offerUrl(plan));
+ }catch(e){note.textContent=labels[e.name]||labels[e.message]||'Не удалось открыть оформление. Попробуй ещё раз.';}
+ finally{button.disabled=false;}
+}
+addEventListener('pageshow',()=>{document.querySelectorAll('[data-vk-purchase-status]').forEach(n=>{if(n.textContent==='Открываем оформление…')n.textContent='';});});
 document.addEventListener('click',event=>{
  const button=event.target.closest('button[data-vk-detail]');
  const host=button?.closest('[data-fox-club-detail]');
  if(!host||!Object.hasOwn(offerIds,host.dataset.foxClubDetail))return;
  const intent=button.dataset.vkDetail;
- if(intent==='purchase'||intent==='check')open(button,'club',intent,host.dataset.foxClubDetail);
+ if(intent==='check'){open(button,'club',intent,host.dataset.foxClubDetail);return;}
+ if(intent==='purchase')void startPurchase(button,host,host.dataset.foxClubDetail);
 });
 if(callback||new URLSearchParams(location.search).get('vk-pilot')==='1'){
  if(savedUi&&Date.now()-savedUi.at<600000){
