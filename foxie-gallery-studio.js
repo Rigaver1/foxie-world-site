@@ -20,6 +20,12 @@
   const prefix='studio-';
   const heroNames=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна'});
   let entries=new Map(), job=null, rerun=false, generation=0, refreshAt=0;
+  let listed=false, failed=false, retry=0, retryAt=0;
+  function retryGallery(){
+    clearTimeout(retryAt);
+    if(!visible()||document.hidden||listed||retry>=3)return;
+    retryAt=setTimeout(()=>{if(visible()&&!document.hidden)void refresh(true);},[500,1800,5000][retry++]);
+  }
   const source=()=>window.foxieStudioPublic;
   function normalize(row,api){
     if(!row||typeof row.artId!=='string'||!uuid.test(row.artId))return null;
@@ -62,17 +68,20 @@
         // API supplies 20 rows per page. Publish only a coherent snapshot.
         for(let page=0;page<50;page++){
           const result=await api.list('gallery',cursor);
-          if(run!==generation||!api.active()||!Array.isArray(result?.items))return false;
+          if(run!==generation||!api.active())return false;
+          if(!Array.isArray(result?.items))throw Error('Gallery unavailable');
           for(const row of result.items){const a=normalize(row,api);if(a)next.set(a.id,a);}
           const token=result.nextCursor;
           if(!token)break;
-          if(typeof token!=='string'||cursors.has(token))return false;
+          if(typeof token!=='string'||cursors.has(token))throw Error('Gallery cursor');
           cursors.add(token);cursor=token;
         }
         const same=next.size===entries.size&&[...next].every(([id,a])=>JSON.stringify(a)===JSON.stringify(entries.get(id)));
-        entries=next;refreshAt=Date.now();if(!same)notify();
+        const first=!listed;
+        entries=next;refreshAt=Date.now();listed=true;failed=false;retry=0;clearTimeout(retryAt);
+        if(first||!same)notify();
         return true;
-      }catch{return false;}
+      }catch{if(!listed){failed=true;notify();retryGallery();}return false;}
     })().finally(()=>{job=null;if(rerun){rerun=false;refresh(true);}});
     return job;
   }
@@ -100,7 +109,7 @@
   }
   const enabled=()=>!!source()?.active();
   const controller=Object.freeze({
-    refresh, record:id=>enabled()?entries.get(id):undefined,
+    refresh, status:()=>listed?"ready":failed?"error":"loading", record:id=>enabled()?entries.get(id):undefined,
     records:()=>enabled()?[...entries.values()]:[],
     async open(id,trigger){
       const api=source();
@@ -116,7 +125,8 @@
   });
   Object.defineProperty(window,'foxieGalleryStudio',{value:controller});
   const visible=()=>location.hash==='#gallery'||location.hash.startsWith('#studio-art-');
-  addEventListener('hashchange',()=>{if(visible())refresh();});
+  addEventListener('hashchange',()=>{if(visible()){retry=0;refresh();}else clearTimeout(retryAt);});
+  addEventListener('online',()=>{if(visible()&&!listed){retry=0;void refresh(true);}});
   addEventListener('foxie:studio-public-change',()=>refresh(true));
   addEventListener('foxie:studio-public-ready',()=>{source()?.register?.('gallery');if(visible())refresh();});
   source()?.register?.('gallery');

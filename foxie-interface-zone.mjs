@@ -8,8 +8,22 @@ export function siteImageFrame(slot,device,viewport){
    const height=337*clamp(v*.0010627,1,1.58)+4.40;
    return {ratio:width/height,width,height,kind:'home-desktop'};
  }
- return null;
+ // Only measured fixed-aspect cover frames. An image in a
+ // content-height or contain frame has no single crop ratio.
+ const ratios={
+  'gallery.hero':[4,3.2],
+  'manga.hero':[8/5,8/5],
+  'manga.collector':[8/5,16/9],
+  'shop.hero':[null,16/9],
+  'club.experience.arts':[3/4,3/4],
+  'club.experience.chapters':[3/4,3/4],
+  'club.experience.collections':[3/4,3/4],
+  'club.experience.products':[3/4,3/4]
+ };
+ const ratio=ratios[slot]?.[device==='mobile'?1:0];
+ return ratio?{ratio,kind:'fixed-cover'}:null;
 }
+
 export function centeredCover(rect, source, ratio) {
  if(!Number.isFinite(ratio)||ratio<=0)return {...rect};
  const natural=rect.width*source.width/(rect.height*source.height);

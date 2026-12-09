@@ -1,5 +1,5 @@
 import {slots, getPreset, normalizeView, dragView, zoomView, pixelRect} from './foxie-interface-crop.mjs';
-import {siteImageFrame,centeredCover,projectBox,imageBox,frameCenter} from './foxie-interface-zone.mjs';
+import {siteImageFrame,centeredCover,projectBox,imageBox,frameCenter} from './foxie-interface-zone.mjs?v=frame2';
 
 const devices = ['desktop','mobile'];
 export const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
@@ -138,7 +138,10 @@ export function mountInterfaceEditor(host, options={}) {
       q('width-field').hidden=frame?.kind!=='home-desktop';
       q('width-value').textContent=widthControl.value+' px';
       if(frame)q('note').textContent=(q('note').textContent?q('note').textContent+' ':'')+
-        (frame.kind==='home-desktop'?'Слева на сайте есть фирменное затемнение. ПК и телефон сохраняются отдельно.':'На телефоне баннер занимает рамку 4:3. ПК и телефон сохраняются отдельно.');
+        (frame.kind==='home-desktop'?'Слева на сайте есть фирменное затемнение. ПК и телефон сохраняются отдельно.':frame.kind==='home-mobile'?'На телефоне баннер занимает рамку 4:3. ПК и телефон сохраняются отдельно.':'Розовая рамка показывает видимую часть в выбранном разделе. ПК и телефон сохраняются отдельно.');
+      if(!frame&&(slot==='club.hero'||slot==='club.promo'||slot==='shop.hero'))
+        q('note').textContent=(q('note').textContent?q('note').textContent+' ':'')+
+          'На сайте рамка зависит от ширины экрана и текста. Здесь показан сохранённый кадр.';
       drawZone(view.rect,visible,isCircle);
     } else {
       q('width-field').hidden=true;
