@@ -53,6 +53,7 @@ let callback,savedUi,epoch=0,available=false,bound=false,eligible=false,confirme
 const track=(name,plan)=>window.royaleTrack?.(name,plan);
 addEventListener('foxie:feed-account-change',()=>{confirmedSubscription=false;if(!account.isSignedIn())hideBindingSuccess();});
 try{callback=JSON.parse(sessionStorage.getItem(storageKey));sessionStorage.removeItem(storageKey);if(callback){savedUi=JSON.parse(sessionStorage.getItem(uiKey));sessionStorage.removeItem(uiKey);}}catch{}
+const isOAuthReturn=Boolean(callback)||new URLSearchParams(location.search).get('vk-pilot')==='1';
 const style=document.createElement('style'); style.textContent=`
 #foxie-vk-panel{box-sizing:border-box;width:min(460px,calc(100% - 28px));max-height:calc(100dvh - 28px);overflow:auto;color:#f6e8ed;background:#18131d;border:1px solid #bd749352;border-radius:20px;padding:clamp(16px,5vw,25px);box-shadow:0 20px 70px #000b}
 #foxie-vk-binding-success{position:fixed;z-index:2147483645;inset:50% auto auto 50%;transform:translate(-50%,-50%);pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:8px;box-sizing:border-box;width:max-content;max-width:calc(100vw - 32px);padding:16px 22px;background:#10251d;color:#a8f0c1;border:1px solid #65be8e99;border-radius:20px;box-shadow:0 12px 40px #000a;font:650 15px/1.4 system-ui;text-align:center;animation:foxie-vk-success-in .2s ease-out both}
@@ -74,7 +75,7 @@ const style=document.createElement('style'); style.textContent=`
 [data-vk-card-actions] button:hover,#foxie-vk-panel a[data-pay]:hover{background:#914564!important}
 [data-vk-card-actions] button:focus-visible,#foxie-vk-panel a[data-pay]:focus-visible{outline:2px solid #eba1c4;outline-offset:2px}
 #foxie-vk-panel a[data-pay]{align-self:flex-start;margin:0 0 14px}
-.fox-club-detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.fox-club-detail-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:16px}.fox-club-detail-actions .vk-existing-caption{margin:6px 0 0;font:550 13px/1.4 system-ui;color:#cbbcc8}.fox-club-detail-actions .vk-existing-caption[hidden]{display:none!important}
 html body :is(#foxieRoyalSheet#foxieRoyalSheet,#dialog#dialog) .fox-club-detail-actions button[data-vk-detail]{font:600 14px/1.3 system-ui;min-height:44px;background:#342131!important;color:#ffe9f5!important;border:1px solid #bb789b80!important;border-radius:12px;padding:8px 13px;box-shadow:none!important;text-decoration:none}
 html body :is(#foxieRoyalSheet#foxieRoyalSheet,#dialog#dialog) .fox-club-detail-actions button[data-vk-detail=purchase]{background:#75334f!important;color:#fff4f9!important}
 html body :is(#foxieRoyalSheet#foxieRoyalSheet,#dialog#dialog) .fox-club-detail-actions button[data-vk-detail]:hover{background:#914564!important}
@@ -238,30 +239,37 @@ async function verifyClubAccess(button,host,plan){
   if(usable())clubCheckMessage(feedback,'error','Не удалось проверить доступ. Попробуй ещё раз.');
  }finally{button.disabled=false;}
 }
-async function startPurchase(button,host,plan){
- if(button.disabled)return;
- if(!account.isSignedIn()){account.openLogin(button);return;}
- let note=host.querySelector('[data-vk-purchase-status]');
- if(!note){note=document.createElement('p');note.dataset.vkPurchaseStatus='';note.setAttribute('role','status');host.after(note);}
- button.disabled=true;note.textContent='Открываем оформление…';
+const checkoutReturnKey='foxie.vk-checkout-return.v1';
+function pendingCheckout(){
  try{
-  const result=await account.vkDonutPilotRequest('status');
-  if(!button.isConnected||!button.getClientRects().length||!account.isSignedIn())return;
-  if(result.purchaseAvailable!==true){note.textContent=labels[result.error||result.result]||(result.purchaseAvailable===false?labels.pilot_not_allowed:'Не удалось открыть оформление. Попробуй ещё раз.');return;}
-  if(confirmedSubscription){note.textContent='Подписка уже подтверждена. Не оформляй её повторно.';return;}
-  track('club_purchase_click',plan);
-  location.assign(offerUrl(plan));
- }catch(e){note.textContent=labels[e.name]||labels[e.message]||'Не удалось открыть оформление. Попробуй ещё раз.';}
- finally{button.disabled=false;}
+  const memo=JSON.parse(sessionStorage.getItem(checkoutReturnKey));
+  if(Object.hasOwn(offerIds,memo?.plan)&&Number.isSafeInteger(memo.at)&&Date.now()>=memo.at&&Date.now()-memo.at<45*60000)return memo;
+ }catch{}
+ return null;
 }
-addEventListener('pageshow',()=>{document.querySelectorAll('[data-vk-purchase-status]').forEach(n=>{if(n.textContent==='Открываем оформление…')n.textContent='';});});
+function clearCheckout(plan){
+ if(pendingCheckout()?.plan===plan){try{sessionStorage.removeItem(checkoutReturnKey);}catch{}}
+}
+function startPurchase(button,host,plan){
+ if(button.disabled||confirmedSubscription||!account.isSignedIn())return;
+ // Visiting the VK checkout is not proof of purchase.
+ try{sessionStorage.setItem(checkoutReturnKey,JSON.stringify({plan,at:Date.now()}));}catch{}
+ button.hidden=true;stateOf(host).caption.hidden=true;
+ stateOf(host).feedback.textContent='Когда оформится подписка, вернись сюда и нажми «Проверить доступ».';
+ track('club_purchase_click',plan);
+ location.assign(offerUrl(plan));
+}
 const planControls=new WeakMap();
 const detailSelector='[data-fox-club-detail]';
 function stateOf(host){
  let state=planControls.get(host);
  if(!state){
   const feedback=host.nextElementSibling;
-  state={pending:false,busy:false,loaded:false,feedback};
+  const caption=document.createElement('p');
+  caption.textContent='Уже есть подписка VK Донат?';caption.className='vk-existing-caption';caption.hidden=true;
+  const verify=host.querySelector('button:not([data-vk-detail=purchase])');
+  if(verify)verify.before(caption);
+  state={busy:false,loaded:false,feedback,caption};
   planControls.set(host,state);
  }
  return state;
@@ -270,56 +278,50 @@ function showControl(host,name,label){
  const button=host.querySelector('button[data-vk-detail]:not([data-vk-detail=purchase])');
  if(button){button.dataset.vkDetail=name;button.textContent=label;button.disabled=name==='loading';}
 }
-async function prepareDetail(host){
+function prepareDetail(host){
  if(!host?.isConnected)return;
- const state=stateOf(host);
- if(state.pending)return;
- state.pending=true;state.loaded=false;state.bound=false;state.canBuy=false;
+ const state=stateOf(host),plan=host.dataset.foxClubDetail;
  const purchase=host.querySelector('[data-vk-detail=purchase]');
- purchase.hidden=true;
- showControl(host,'loading','Проверяем VK ID…');
- try{
-  if(!account.isSignedIn()){
-   showControl(host,'login','Войти в FOXIE');return;
-  }
-  const link=await account.vkDonutPilotRequest('status');
-  if(!host.isConnected||!account.isSignedIn())return;
-  if(link?.available!==true||typeof link.bound!=='boolean'||link.error)throw Error('Binding unavailable');
-  state.loaded=true;state.bound=link.bound;state.canBuy=link.purchaseAvailable===true;
-  showControl(host,link.bound?'verify':'bind',link.bound?'Проверить доступ':'Подключить VK ID');
-  if(clubReturnResult?.plan===host.dataset.foxClubDetail){
+ purchase.textContent='Подключить';
+ purchase.hidden=true;state.caption.hidden=true;
+ if(!account.isSignedIn()){
+  state.loaded=false;
+  showControl(host,'login','Войти в FOXIE');
+  return;
+ }
+ state.loaded=true;
+ const pending=pendingCheckout()?.plan===plan;
+ purchase.hidden=Boolean(pending||confirmedSubscription);state.caption.hidden=purchase.hidden;
+ showControl(host,'verify','Проверить доступ');
+ if(clubReturnResult?.plan===plan){
    const output=clubReturnResult.output;clubReturnResult=null;
    if(output){
-    if(output.result==='active')confirmedSubscription=true;
-    if(output.result==='not_subscribed')confirmedSubscription=false;
+    if(output.result==='active'){confirmedSubscription=true;clearCheckout(plan);}
+    if(output.result==='not_subscribed'){confirmedSubscription=false;clearCheckout(plan);}
     const known=Object.hasOwn(offerIds,output.knownTier)?output.knownTier:null;
     const effective=Number.isInteger(output.effectiveTier)?ranks[output.effectiveTier]:null;
-    const requested=ranks.indexOf(host.dataset.foxClubDetail);
+    const requested=ranks.indexOf(plan);
     const granted=!!effective&&output.effectiveTier>=requested;
     const resultText=granted?'Доступ открыт · '+effective:
-     effective?'У тебя открыт '+effective+'. Для этого уровня нужен '+host.dataset.foxClubDetail+'.':
+     effective?'У тебя открыт '+effective+'. Для этого уровня нужен '+plan+'.':
      output.grantError?'Подписка подтверждена, но доступ пока не сохранился. Попробуй ещё раз.':
      output.result==='active'&&output.vkTier===0?'Подписка активна, но её сумма вне диапазонов. Доступ можно уточнить у поддержки.':
      known&&output.result==='active'?'VK подтвердил подписку '+known+'. Доступ FOXIE пока не изменён.':
      labels[output.result||output.error]||'Проверку завершить не удалось. Попробуй ещё раз.';
     clubCheckMessage(state.feedback,granted?'granted':output.grantError?'error':output.result==='not_subscribed'||effective?'denied':output.result==='active'?'granted':'error',resultText);
     if(output.result==='active')track('club_subscription_verified',known);
-    purchase.hidden=!(output.result==='not_subscribed'&&!effective&&state.canBuy);
-   }else clubCheckMessage(state.feedback,'granted','VK ID подключён. Теперь можно проверить доступ.');
-  }else if(!state.feedback.dataset.vkAccessState){
-   state.feedback.textContent=link.bound?'Проверим действующую подписку в VK. Деньги не спишутся.':'Подключи свой VK ID. После привязки мы проверим подписку автоматически.';
-  }
- }catch{
-  showControl(host,'retry','Повторить');
-  clubCheckMessage(state.feedback,'error','Не удалось проверить привязку VK ID.');
- }finally{state.pending=false;}
+    purchase.hidden=!(output.result==='not_subscribed'&&!effective);state.caption.hidden=purchase.hidden;
+   }else if(!state.feedback.dataset.vkAccessState)state.feedback.textContent='Если ты уже оформил подписку в VK, нажми «Проверить доступ».';
+ }else if(!state.feedback.dataset.vkAccessState){
+   state.feedback.textContent=pending?'Если ты уже оформил подписку в VK, нажми «Проверить доступ».':'';
+ }
 }
 function restoreClubDetail(plan,output){
  clubReturnResult={plan,output};
  let tries=0;
  const attempt=()=>{
   const existing=[...document.querySelectorAll(detailSelector)].find(x=>x.dataset.foxClubDetail===plan&&x.getClientRects().length);
-  if(existing){if(!stateOf(existing).pending)void prepareDetail(existing);return;}
+  if(existing){prepareDetail(existing);return;}
   const trigger=[...document.querySelectorAll('[data-fc2=pick]')].find(x=>x.dataset.key===plan&&x.getClientRects().length);
   if(trigger){trigger.click();return;}
   if(++tries<26)setTimeout(attempt,75);
@@ -335,28 +337,41 @@ const detailsObserver=new MutationObserver(records=>{
 });
 detailsObserver.observe(document.body,{childList:true,subtree:true});
 document.querySelectorAll(detailSelector).forEach(host=>void prepareDetail(host));
-addEventListener('foxie:feed-account-change',()=>document.querySelectorAll(detailSelector).forEach(host=>{if(!account.isSignedIn()||!stateOf(host).loaded)void prepareDetail(host);}));
+addEventListener('foxie:feed-account-change',()=>document.querySelectorAll(detailSelector).forEach(host=>{if(!account.isSignedIn()||!stateOf(host).loaded)prepareDetail(host);}));
+let checkoutRestored=false;
+function restorePurchaseReturn(){
+ const memo=pendingCheckout();
+ if(checkoutRestored||!memo||location.hash!=='#club'||!account.isSignedIn()||isOAuthReturn)return;
+ checkoutRestored=true;
+ restoreClubDetail(memo.plan,null);
+}
+addEventListener('pageshow',()=>{checkoutRestored=false;restorePurchaseReturn();});
+addEventListener('foxie:feed-account-change',restorePurchaseReturn);
 document.addEventListener('click',async event=>{
  const button=event.target.closest('button[data-vk-detail]');
  const host=button?.closest(detailSelector),plan=host?.dataset.foxClubDetail;
  if(!host||!Object.hasOwn(offerIds,plan))return;
  const intent=button.dataset.vkDetail;
  if(intent==='login'){account.openLogin(button);return;}
- if(intent==='retry'){delete stateOf(host).feedback.dataset.vkAccessState;void prepareDetail(host);return;}
  const state=stateOf(host);
- if(intent==='purchase'){if(!button.hidden&&state.canBuy)void startPurchase(button,host,plan);return;}
- if(!['bind','verify'].includes(intent)||state.busy||!state.loaded||!account.isSignedIn())return;
+ if(intent==='purchase'){if(!button.hidden)startPurchase(button,host,plan);return;}
+ if(intent!=='verify'||state.busy||!state.loaded||!account.isSignedIn())return;
  state.busy=true;button.disabled=true;
  try{
-  if(intent==='verify')track('club_access_check',plan);
-  const result=await account.vkDonutPilotRequest('start',{purpose:intent==='bind'?'bind_check':'linked_check'});
+  track('club_access_check',plan);
+  clubCheckMessage(state.feedback,'loading','Готовим проверку…');
+  const link=await account.vkDonutPilotRequest('status');
+  if(!host.isConnected||!account.isSignedIn())return;
+  if(link?.available!==true||typeof link.bound!=='boolean'||link.error)throw Error('Binding unavailable');
+  if(!link.bound)clubCheckMessage(state.feedback,'loading','Сначала подтверждаем VK ID, затем проверяем подписку.');
+  const result=await account.vkDonutPilotRequest('start',{purpose:link.bound?'linked_check':'bind_check'});
   if(!host.isConnected||!account.isSignedIn())return;
   if(!result?.authorizeUrl){clubCheckMessage(state.feedback,'error',labels[result?.error]||'Не удалось открыть VK. Попробуй ещё раз.');return;}
   const url=new URL(result.authorizeUrl);
   if(url.origin!=='https://id.vk.ru'||url.pathname!=='/authorize')throw Error('Invalid VK URL');
   sessionStorage.setItem(uiKey,JSON.stringify({source:'club',mode:'diagnostic',tier:plan,at:Date.now()}));
   location.assign(url);
- }catch{clubCheckMessage(state.feedback,'error','Не удалось открыть VK. Попробуй ещё раз.');}
+ }catch{clubCheckMessage(state.feedback,'error','Не удалось начать проверку. Попробуй ещё раз.');}
  finally{state.busy=false;button.disabled=false;}
 });
 if(callback||new URLSearchParams(location.search).get('vk-pilot')==='1'){
