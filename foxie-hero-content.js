@@ -127,7 +127,7 @@ function card(x){
  const title=esc(x.title);
  return `<article class="card hero-live-card"><a href="${esc(x.href)}" data-hero-item="${esc(x.id)}">${x.cover?`<span class="hero-live-visual"><img src="${esc(x.cover)}" alt="" loading="lazy" decoding="async"></span>`:''}<div class="card-body"><small>${esc(x.label||kinds[x.kind])}</small><h3>${title}</h3>${x.series?`<p>${esc(x.series)}</p>`:''}</div></a></article>`;
 }
-const empty={arts:'У героини пока нет опубликованных артов.',chapters:'Пока нет глав, связанных с этой героиней.',posts:'У героини пока нет опубликованных историй.',exclusive:'У героини пока нет клубных материалов или наборов.',updates:'Свежих публикаций о героинях пока нет.',bundles:'Персональных наборов пока нет.'};
+const empty={arts:'У героини пока нет опубликованных артов.',chapters:'У этой героини пока нет опубликованных глав.',posts:'У героини пока нет опубликованных историй.',exclusive:'У героини пока нет клубных материалов или наборов.',updates:'Свежих публикаций о героинях пока нет.',bundles:'Персональных наборов пока нет.'};
 function contents(k,h){
  if(state==='loading')return '<p role="status">Загружаем публикации…</p>';
  const failure='<p role="status">Не удалось загрузить материалы. <button class="filter" type="button" data-hero-retry>Повторить</button></p>';
@@ -242,12 +242,15 @@ document.addEventListener('click',e=>{
  if(!target||!related()||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
  if(target.hasAttribute('data-hero-retry')){e.preventDefault();void load(true);return;}
  const row=rows.find(x=>x.id===target.dataset.heroItem);
+ if(row?.kind==='chapter'&&location.hash.startsWith('#hero-')&&window.foxieMangaPublic?.open(row.targetId,{trigger:target})){
+  e.preventDefault();return;
+ }
  if(row?.kind==='art'&&window.fm2Gallery?.view(row.key,(target.closest('[data-hero-live]')?.dataset.heroLive==='exclusive'?list('exclusive',heroes.find(h=>location.hash==='#hero-'+h[1])):list('arts',heroes.find(h=>location.hash==='#hero-'+h[1]))).filter(x=>x.kind==='art').map(x=>x.key),target)){
   e.preventDefault();return;
  }
  if(row?.kind==='news'){
   e.preventDefault();
-  modal(`<article class="hero-live-story"><small>${esc(row.author)} · ${new Date(row.date).toLocaleDateString('ru-RU')}</small><h2>${esc(row.title)}</h2><p>${esc(row.body)}</p><a class="btn outline" href="#feed" onclick="closeModal()">Открыть Ленту →</a></article>`,true);
+  modal(`<article class="hero-live-story"><small>${esc(row.author==='FOXIE Studio'?'Команда FOXIE':row.author)} · ${new Date(row.date).toLocaleDateString('ru-RU')}</small><h2>${esc(row.title)}</h2><p>${esc(row.body)}</p><a class="btn outline" href="#feed" onclick="closeModal()">Открыть Ленту →</a></article>`,true);
  }
 });
 for(const event of ['hashchange','foxie:studio-public-ready','pageshow','online','foxie:feed-account-change'])addEventListener(event,()=>{mountEditorial();void load(event==='online');});

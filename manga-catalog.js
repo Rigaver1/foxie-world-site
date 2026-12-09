@@ -50,13 +50,13 @@
   const card=element('article',null,'at-edition fmc-edition');card.dataset.mangaSeries=g.id;
   const open=button(null,()=>{selected=g.id;pendingFocus='back';queue();},'series:'+g.id,'fmc-open');
   open.append(cover(g.cover),element('span',g.title,'fmc-title'),element('span','Манга · Глав: '+g.count,'fmc-meta'),
-   element('span','Открыть произведение','fmc-cta fmc-card-label'));
+   element('span','Открыть историю','fmc-cta fmc-card-label'));
   card.append(open);return card;
  }
  function lastRelease(){
   const c=rows.find(row=>row.seriesId&&row.volumeId);if(!c)return null;
   const section=element('section',null,'at-feature fmc-latest');
-  section.append(element('small','FOXIE STUDIO'),element('h2','Последний выпуск'));
+  section.append(element('small','FOXIE MANGA'),element('h2','Последний выпуск'));
   const layout=element('div',null,'at-feature-grid'),copy=element('div');
   const status=readerStatus();
   const caption=c.tier?(c.freePages?'Читать фрагмент →':'Открыть главу →'):'Читать главу →';
@@ -71,7 +71,7 @@
   const intro=element('div',null,'at-feature fmc-series-intro');
   const layout=element('div',null,'at-feature-grid');
   const copy=element('div');
-  copy.append(element('small','FOXIE STUDIO / ORIGINAL EDITIONS'),heading,element('p','Манга · Томов: '+g.volumes.length+' · Глав: '+g.count));
+  copy.append(element('small','ИСТОРИИ FOXIE'),heading,element('p','Манга · Томов: '+g.volumes.length+' · Глав: '+g.count));
   layout.append(cover(g.cover),copy);intro.append(layout);detail.append(back,intro);
   for(const v of g.volumes){
    const section=element('details',null,'fmc-volume');section.dataset.mangaVolume=v.id;
@@ -169,7 +169,7 @@
   if(!ready()||typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return false;
   return api().open(id,{trigger});
  }
- window.foxieMangaCatalog=Object.freeze({active:ready,open:jump});
+ window.foxieMangaCatalog=Object.freeze({active:ready,open:jump,snapshot:()=>({complete:here()&&loaded&&!error&&!cursor,rows:[...rows]})});
  addEventListener('hashchange',enter);
  addEventListener('foxie:manga-public-ready',enter);
  addEventListener('foxie:studio-public-change',()=>{
