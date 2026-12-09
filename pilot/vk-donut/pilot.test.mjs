@@ -72,9 +72,9 @@ function mockLinks(){
 }
 test('binding stores verified VK ID for current FOXIE account only; no Donut call',async()=>{
  const links=mockLinks(), t=setup({links});
- assert.deepEqual(await t.run({action:'status'},t.account),{available:true,bound:false,permissionsChanged:false});
+ assert.deepEqual(await t.run({action:'status'},t.account),{available:true,bound:false,purchaseAvailable:true,permissionsChanged:false});
  const r=await t.run(await t.start('bind'),t.account);
- assert.deepEqual(r,{result:'linked',identityVerified:true,bound:true,permissionsChanged:false});
+ assert.deepEqual(r,{result:'linked',identityVerified:true,bound:true,purchaseAvailable:true,permissionsChanged:false});
  assert.equal(links.rows.get('A'),'55');assert.equal(t.calls.length,2);
  const status=await t.run({action:'status'},t.account);assert.equal(status.bound,true);assert.doesNotMatch(JSON.stringify(status),/55/);
  assert.equal((await t.run({action:'unlink'},t.account)).bound,false);assert.equal(links.rows.size,0);
@@ -94,4 +94,17 @@ test('VK identity cannot be linked to two FOXIE accounts',async()=>{
  const links=mockLinks();links.rows.set('B','55');
  const t=setup({links});await assert.rejects(t.run(await t.start('bind'),t.account),/vk_link_conflict/);
  assert.deepEqual([...links.rows],[['B','55']]);
+});
+test('never infer a tier from amount or assign permissions',async()=>{
+ for(const [level_id,expect] of [[undefined,null],[4151,'BASIC'],['4152','PREMIUM'],[4127,'VIP'],[55,null]]){
+  const t=setup({details:{response:{owner_id:-567,status:'active',level_id,amount:750}}});
+  const result=await t.run(await t.start('check'),t.account);
+  assert.equal(result.knownTier,expect);assert.equal(result.permissionsChanged,false);
+ }
+});
+test('non-pilot signed-in reader can bind, but cannot start Donut purchase verification',async()=>{
+ const links=mockLinks(), t=setup({links}), c={user:'C',session:'session-C'};
+ assert.equal((await t.run({action:'status'},c)).purchaseAvailable,false);
+ await assert.rejects(t.run({action:'start',purpose:'check'},c),/not_allowed/);
+ assert.equal(new URL((await t.run({action:'start',purpose:'bind'},c)).authorizeUrl).origin,'https://id.vk.ru');
 });

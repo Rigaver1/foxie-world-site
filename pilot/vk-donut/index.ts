@@ -30,7 +30,6 @@ Deno.serve(async req => {
     if (auth.status >= 500) return reply({error:"foxie_auth_unavailable"},503);
     if (!auth.ok) return reply({error:"sign_in_required"},401);
     const {id:user} = await auth.json();
-    if (!allowedUsers.has(user)) return reply({error:"pilot_not_allowed"},403);
     const base64 = authorization.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
     const claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(base64),c=>c.charCodeAt(0))));
     if (claims.sub !== user || !/^[\da-f-]{36}$/i.test(claims.session_id ?? "")) return reply({error:"sign_in_required"},401);

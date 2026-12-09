@@ -40,8 +40,10 @@ export function createPilot({ clientId, groupId, redirect, secret, allowedUsers,
     return request(methodRoot + name, { v:'5.199', access_token:token, ...params }, name);
   }
   return async function run({ action, state, code, deviceId, purpose }, { user, session }) {
-    if (!allowedUsers.has(user) || !session) throw new PilotError('pilot_not_allowed', 403);
-    if (action === 'status') return { available:true, bound:!!(await links?.get(user)), permissionsChanged:false };
+    if (!session) throw new PilotError('sign_in_required',401);
+    const purchaseAvailable=allowedUsers.has(user);
+    if (!purchaseAvailable && !links) throw new PilotError('pilot_not_allowed',403);
+    if (action === 'status') return { available:!!links, bound:!!(await links?.get(user)), purchaseAvailable, permissionsChanged:false };
     if (action === 'unlink') {
       if (!links) throw new PilotError('binding_unavailable',503);
       await links.remove(user);
@@ -51,6 +53,7 @@ export function createPilot({ clientId, groupId, redirect, secret, allowedUsers,
     if (action === 'start') {
       const prefix = epoch + '.' + b64(crypto.getRandomValues(new Uint8Array(24)));
       if (purpose != null && !['check','bind'].includes(purpose)) throw new PilotError('invalid_purpose');
+      if (purpose !== 'bind' && !purchaseAvailable) throw new PilotError('pilot_not_allowed',403);
       if (purpose === 'bind' && !links) throw new PilotError('binding_unavailable',503);
       state = prefix + '.' + await sign((purpose === 'bind' ? 'bind:' : 'state:') + bound(user,session,prefix));
       const verifier = await sign('verifier:' + bound(user,session,state));
@@ -66,6 +69,7 @@ export function createPilot({ clientId, groupId, redirect, secret, allowedUsers,
     const material=bound(user,session,ts+'.'+nonce);
     const binding=await verified(signature,'bind:'+material);
     if (!binding && !await verified(signature,'state:'+material)) throw new PilotError('invalid_state');
+    if (!binding && !purchaseAvailable) throw new PilotError('pilot_not_allowed',403);
     if (binding && !links) throw new PilotError('binding_unavailable',503);
     const tokenQuery = new URLSearchParams({grant_type:'authorization_code', client_id:clientId,
       redirect_uri:redirect, code_verifier:await sign('verifier:' + bound(user,session,state)), state, device_id:deviceId});
@@ -78,7 +82,7 @@ export function createPilot({ clientId, groupId, redirect, secret, allowedUsers,
     if (existing && existing!==id) throw new PilotError('different_vk_account',409);
     if (binding) {
       if (!existing && !await links.add(user,id)) throw new PilotError('vk_link_conflict',409);
-      return { result:'linked', identityVerified:true, bound:true, permissionsChanged:false };
+      return { result:'linked', identityVerified:true, bound:true, purchaseAvailable, permissionsChanged:false };
     }
     // Compare the same token's VK API identity against the OAuth identity before interpreting Donut results.
     const legacy = await method('users.get', token.access_token, {});
@@ -89,7 +93,10 @@ export function createPilot({ clientId, groupId, redirect, secret, allowedUsers,
     const ownerMatches = !!data && String(data.owner_id) === ownerId;
     const don = yesNo.response === 1 || yesNo.response === true ? true : yesNo.response === 0 || yesNo.response === false ? false : null;
     const status = ownerMatches && ['active','expiring'].includes(data.status) ? data.status : null;
+    const level=({4151:'BASIC',4152:'PREMIUM',4127:'VIP'})[vkId(data?.level_id)];
+    const knownTier=sameIdentity && don===true && status && level ? level : null;
     return {
+      bound:!!existing, purchaseAvailable, knownTier,
       identityVerified:true, apiIdentityMatches:sameIdentity, permissionsChanged:false,
       result: sameIdentity && don === true && status ? 'active' : sameIdentity && don === false && !data && apiError(details) === 104 ? 'not_subscribed' : 'unconfirmed',
       diagnostics: { usersGetError:apiError(legacy), isDonError:apiError(yesNo), subscriptionError:apiError(details),
