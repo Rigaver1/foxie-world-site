@@ -22,7 +22,7 @@ const signupToggle=document.createElement('button');
 signupToggle.type='button';signupToggle.textContent='Создать аккаунт';signupToggle.hidden=true;login.after(signupToggle);
 const signup=document.createElement('form');
 signup.id='foxie-account-signup';signup.hidden=true;
-signup.innerHTML='<label>Ник<input type="text" name="nickname" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><small>3–24 символа: русские или латинские буквы, цифры, точка, дефис или подчёркивание.</small><label>Пароль<input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" required></label><small>Не меньше 12 символов. Сохрани пароль: восстановить его по почте не получится.</small><button type="submit">Создать аккаунт</button><button type="button" data-signup-back>Вернуться ко входу</button>';
+signup.innerHTML='<label>Ник<input type="text" name="nickname" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><small>3–24 символа: русские или латинские буквы, цифры, точка, дефис или подчёркивание.</small><label>Пароль<input type="password" name="password" autocomplete="new-password" minlength="6" maxlength="72" required></label><small>Не меньше 6 символов. Лучше выбрать длиннее. Сохрани пароль: восстановить его по почте не получится.</small><button type="submit">Создать аккаунт</button><button type="button" data-signup-back>Вернуться ко входу</button>';
 const nickValid=v=>/^([A-Za-z0-9][A-Za-z0-9_.-]{2,23}|[А-Яа-яЁё0-9][А-Яа-яЁё0-9_.-]{2,23})$/.test(v)&&/[a-zа-яё]/i.test(v);
 const nickAuthPath='/functions/v1/foxie-nick-auth';
 const nickAuth=(action,nickname,password)=>request(nickAuthPath,{method:'POST',body:{action,nickname,password}});
@@ -482,7 +482,7 @@ signup.addEventListener('submit',async e=>{
  if(!signupsEnabled||signupBusy||mode!=='signup'||isSignedIn()||restoring)return;
  const nickname=signup.elements.nickname.value.trim().normalize('NFC'),password=signup.elements.password.value;
  if(!nickValid(nickname)){notify('Проверь ник: 3–24 символа, один алфавит и хотя бы одна буква.');signup.elements.nickname.focus();return;}
- if(new TextEncoder().encode(password).length>72||Array.from(password).length<12){notify('Пароль должен содержать не меньше 12 символов и не больше 72 байт.');return;}
+ if(new TextEncoder().encode(password).length>72||Array.from(password).length<6){notify('Пароль должен содержать не меньше 6 символов и не больше 72 байт.');return;}
  signupBusy=true;const ticket=++signupTicket, btn=signup.querySelector('[type=submit]');btn.disabled=true;
  notify('Создаю аккаунт…');
  try{
