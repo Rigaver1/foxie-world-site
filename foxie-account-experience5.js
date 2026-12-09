@@ -29,7 +29,8 @@ const nickAuth=(action,nickname,password)=>request(nickAuthPath,{method:'POST',b
 signupToggle.after(signup);
 const RESUME_KEY='foxie.auth.tab.v1'+(config?'.'+new URL(API).hostname:'');
 const BROWSER_KEY=RESUME_KEY.replace('.tab.v1','.browser.v1');
-const REMEMBER_FOR=30*24*60*60*1000;
+// Legacy open tabs still expect an `until` property. It is not a session limit.
+const LEGACY_NO_LIMIT=8640000000000000;
 let current=null, epoch=0, opener=null, mode='account', refreshTimer, renewal=null;
 let resumeToken='';let restoring=false, recoveryPending=false, rolePending=false;
 const INVALID_REFRESH=new Set(['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired','user_not_found','user_banned','invalid_grant']);
@@ -45,27 +46,26 @@ function browserState(){
   const raw=browserStore?.getItem(BROWSER_KEY);
   if(!raw)return null;
   const row=JSON.parse(raw);
-  if(typeof row.id==='string'&&Number.isFinite(row.until)&&typeof row.refresh==='string')return row;
+  if(typeof row.id==='string'&&typeof row.refresh==='string')return row;
  }catch{}
  return null;
 }
 function readTab(){if(embeddedAccount)return '';try{return sessionStorage.getItem(RESUME_KEY)||'';}catch{return '';}}
 function writeTab(value){if(!embeddedAccount){try{if(value)sessionStorage.setItem(RESUME_KEY,value);else sessionStorage.removeItem(RESUME_KEY);}catch{}}}
 const bootRecord=browserState();
-let generation=bootRecord?.id||null, browserUntil=bootRecord?.until||0;
-resumeToken=bootRecord?(browserUntil>Date.now()?bootRecord.refresh:''):readTab();
+let generation=bootRecord?.id||null;
+resumeToken=bootRecord?bootRecord.refresh:readTab();
 function writeResume(value,fresh=false){
  resumeToken=value||'';
  if(browserStore){
-  const next={id:fresh||!generation||!value?crypto.randomUUID():generation,until:value?(fresh||!browserUntil?Date.now()+REMEMBER_FOR:browserUntil):0,refresh:resumeToken};
+  const next={id:fresh||!generation||!value?crypto.randomUUID():generation,until:value?LEGACY_NO_LIMIT:0,refresh:resumeToken};
   try{
-   browserStore.setItem(BROWSER_KEY,JSON.stringify(next));generation=next.id;browserUntil=next.until;
+   browserStore.setItem(BROWSER_KEY,JSON.stringify(next));generation=next.id;
    writeTab('');return;
-  }catch{browserStore=null;generation=null;browserUntil=0;}
+  }catch{browserStore=null;generation=null;}
  }
  writeTab(resumeToken);
 }
-if(bootRecord?.refresh&&!resumeToken)writeResume('');
 const underRefreshLock=task=>browserStore?navigator.locks.request(BROWSER_KEY,{signal:AbortSignal.timeout(18000)},task):task();
 const admin=()=>!!current&&current.admin&&Date.now()<current.expires;
 /* Keep bearer tokens in this closure. Logical routes are not arbitrary URLs,
@@ -619,8 +619,8 @@ function sessionOf(result){
 function scheduleRefresh(){
  clearTimeout(refreshTimer);
  if(current&&resumeToken){
-  const ttl=current.expires-Date.now(),remember=browserUntil?browserUntil-Date.now():Infinity;
-  refreshTimer=setTimeout(()=>renew(),Math.max(1000,Math.min(remember,ttl-Math.min(60000,ttl/2))));
+  const ttl=current.expires-Date.now();
+  refreshTimer=setTimeout(()=>renew(),Math.max(1000,ttl-Math.min(60000,ttl/2)));
  }
 }
 function scheduleRecovery(){
@@ -636,11 +636,11 @@ function followBrowser(row=browserState()){
  if(!browserStore)return false;
  const next=row?.id||null;
  if(next===generation){
-  if(row?.refresh&&row.until>Date.now())resumeToken=row.refresh;
+  if(row?.refresh)resumeToken=row.refresh;
   return false;
  }
- clear();generation=next;browserUntil=row?.until||0;
- if(row?.refresh&&browserUntil>Date.now()){
+ clear();generation=next;
+ if(row?.refresh){
   resumeToken=row.refresh;restoring=true;paint();sync();
   const ticket=epoch;
   if(renewal)void renewal.finally(()=>{if(ticket===epoch&&resumeToken)void renew(true);});
@@ -664,13 +664,10 @@ function renew(initial=false){
  if(initial||!isSignedIn()){restoring=true;suspendStudio();paint();}
  renewal=(async()=>{
   try{
-   if(!rolePending||!isSignedIn()||(browserUntil&&browserUntil<=Date.now())){
+   if(!rolePending||!isSignedIn()){
     const updated=await underRefreshLock(async()=>{
      if(!refreshExpected(ticket))return false;
      const row=browserState(),seed=row?.refresh||resumeToken;
-     if(browserUntil&&browserUntil<=Date.now()){
-      clear(true);paint('Сеанс закончился. Войди снова.');sync();return false;
-     }
      let next;
      try{next=sessionOf(await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:seed}}));}
      catch(e){
@@ -701,7 +698,7 @@ function renew(initial=false){
  })().finally(()=>{renewal=null;if(pendingBrowserFollow){pendingBrowserFollow=false;followBrowser();}});
  return renewal;
 }
-const retryConnection=()=>{if(followBrowser())return;if(resumeToken&&(recoveryPending||!isSignedIn()||browserUntil&&browserUntil<=Date.now()))void renew();};
+const retryConnection=()=>{if(followBrowser())return;if(resumeToken&&(recoveryPending||!isSignedIn()))void renew();};
 window.addEventListener('storage',e=>{if(browserStore&&e.storageArea===browserStore&&(e.key===BROWSER_KEY||e.key===null))followBrowser();});
 window.addEventListener('online',retryConnection);
 window.addEventListener('focus',retryConnection);
