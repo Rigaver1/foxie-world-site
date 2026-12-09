@@ -15663,6 +15663,12 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
  const root=document.getElementById('app');
  if(!root)return;
  const uid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+ // Keep explicitly retained QA publications intact everywhere except this public storefront.
+ const excludedFromShowcase = new Set([
+  'ee3fcfd6-03f4-4834-b888-1af8cb1f07a1','be2d57c9-8676-4f21-80e9-83c22217e898',
+  '738d17e7-52fa-4f4d-933e-8cd55b3cd246','94b23899-8a2e-4703-ab02-9abeeeaf39c9',
+  '90f31f39-c948-490c-b058-700cb0b3ca40'
+ ]);
  const tiers=['','Basic','Premium','VIP'];
  const slots={arts:'experience.arts',chapters:'experience.chapters',collections:'experience.collections'};
  const artBase='https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/artworks/';
@@ -15691,7 +15697,7 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
    artTask=true;artAt=Date.now();
    try{
     if(!await api.refresh(force))return;
-    arts=api.records().filter(a=>a.studioPublicArt&&a.access==='club'&&uid.test(a.studioArtId)&&!!tiers[a.clubTier]&&Number.isFinite(a.publishedAt)&&a.publishedAt<=Date.now())
+    arts=api.records().filter(a=>a.studioPublicArt&&a.access==='club'&&uid.test(a.studioArtId)&&!excludedFromShowcase.has(a.studioArtId)&&!!tiers[a.clubTier]&&Number.isFinite(a.publishedAt)&&a.publishedAt<=Date.now())
       .sort((a,b)=>b.publishedAt-a.publishedAt).map(a=>({href:'#studio-art-'+a.studioArtId,title:a.title,tier:tiers[a.clubTier],cover:artBase+a.studioArtId+'/teaser',collection:a.collection||''}));
     changed();
    }catch{}finally{artTask=null;}
@@ -15710,7 +15716,7 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
        if(!next||typeof next!=='string'||seen.has(next))break;
        seen.add(next);cursor=next;
      }
-     chapters=model.chapters(rows).filter(a=>a.minimumTier>0&&uid.test(a.chapterId))
+     chapters=model.chapters(rows).filter(a=>a.minimumTier>0&&uid.test(a.chapterId)&&!excludedFromShowcase.has(a.chapterId))
        .map(a=>({href:'#manga-chapter-'+a.chapterId,title:a.title,tier:a.tier,cover:model.coverUrl(a),collection:''}));
      changed();
    }catch{}finally{mangaTask=null;}
