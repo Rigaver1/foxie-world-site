@@ -85,6 +85,9 @@ html body :is(#foxieRoyalSheet#foxieRoyalSheet,#dialog#dialog) .fox-club-detail-
 [data-vk-access],#foxie-vk-panel [data-vk-access-state]{margin:10px 0 0;font:550 14px/1.5 system-ui;color:#e3cfd9}
 [data-vk-access-state=denied],[data-vk-access-state=error],#foxie-vk-panel [data-vk-access-state=denied],#foxie-vk-panel [data-vk-access-state=error]{color:#ffabab}
 [data-vk-access-state=granted],#foxie-vk-panel [data-vk-access-state=granted]{color:#a8f0c1}
+html body :is(#foxieRoyalSheet,#dialog) p.roy-club3-account-note[data-vk-access-state=owned]{display:flex;align-items:center;gap:10px;box-sizing:border-box;min-width:0;max-width:100%;margin-top:12px;padding:12px 14px;border:1px solid #38805b;border-radius:14px;background:#10291e!important;color:#b5f7ce!important;font-weight:700;overflow-wrap:anywhere}
+html body :is(#foxieRoyalSheet,#dialog) p.roy-club3-account-note[data-vk-access-state=owned]>span{flex:0 0 24px;width:24px;height:24px;margin:0;background:#1f4633;color:#b5f7ce;border-color:#76cf9b}
+
 [data-vk-access-state] > span{display:inline-grid;place-items:center;width:20px;height:20px;margin-right:3px;border:1px solid currentColor;border-radius:50%;font-weight:750}
 #foxie-vk-panel pre{white-space:pre-wrap;overflow-wrap:anywhere}
 `;document.head.append(style);
@@ -186,8 +189,8 @@ const waitingForCheck='Проверяем доступ…';
 function clubCheckMessage(node,state,message){
  node.dataset.vkAccessState=state;
  node.replaceChildren();
- if(state==='denied'||state==='error'){
-  const icon=document.createElement('span');icon.setAttribute('aria-hidden','true');icon.textContent='!';
+ if(state==='denied'||state==='error'||state==='owned'){
+  const icon=document.createElement('span');icon.setAttribute('aria-hidden','true');icon.textContent=state==='owned'?'✓':'!';
   node.append(icon,document.createTextNode(' '));
  }
  node.append(document.createTextNode(message));
@@ -287,7 +290,7 @@ async function prepareDetail(host){
  const grantedState=(rank)=>{
   purchase.hidden=true;state.caption.hidden=true;if(verify)verify.hidden=true;
   host.hidden=true;
-  clubCheckMessage(state.feedback,'granted','Доступ открыт · '+ranks[rank]);
+  clubCheckMessage(state.feedback,'owned','Доступ открыт · '+ranks[rank]);
  };
  purchase.textContent='Подключить';
  purchase.hidden=true;state.caption.hidden=true;host.hidden=false;
@@ -312,7 +315,7 @@ async function prepareDetail(host){
   try{rank=await account.clubTier();}catch{}
   if(state.ticket!==ticket||!host.isConnected||!account.isSignedIn())return;
   if(Number.isInteger(rank)&&target>0&&rank>=target&&rank<=3){grantedState(rank);return;}
-  if(state.feedback.dataset.vkAccessState==='loading'||state.feedback.dataset.vkAccessState==='granted'){delete state.feedback.dataset.vkAccessState;state.feedback.textContent='';}
+  if(state.feedback.dataset.vkAccessState==='loading'||state.feedback.dataset.vkAccessState==='granted'||state.feedback.dataset.vkAccessState==='owned'){delete state.feedback.dataset.vkAccessState;state.feedback.textContent='';}
   if(verify)verify.hidden=false;
  }
  const pending=pendingCheckout()?.plan===plan;
