@@ -81,7 +81,7 @@ html body :is(#foxieRoyalSheet#foxieRoyalSheet,#dialog#dialog) .fox-club-detail-
 html body :is(#foxieRoyalSheet#foxieRoyalSheet,#dialog#dialog) .fox-club-detail-actions button[data-vk-detail]:hover{background:#914564!important}
 .fox-club-detail-actions button:focus-visible{outline:2px solid #eba1c4;outline-offset:2px}
 @media(max-width:440px){.fox-club-detail-actions button{flex:1 1 134px}}
-[data-vk-detail][hidden]{display:none!important}
+[data-vk-detail][hidden],.fox-club-detail-actions[hidden]{display:none!important}
 [data-vk-access],#foxie-vk-panel [data-vk-access-state]{margin:10px 0 0;font:550 14px/1.5 system-ui;color:#e3cfd9}
 [data-vk-access-state=denied],[data-vk-access-state=error],#foxie-vk-panel [data-vk-access-state=denied],#foxie-vk-panel [data-vk-access-state=error]{color:#ffabab}
 [data-vk-access-state=granted],#foxie-vk-panel [data-vk-access-state=granted]{color:#a8f0c1}
@@ -278,23 +278,48 @@ function showControl(host,name,label){
  const button=host.querySelector('button[data-vk-detail]:not([data-vk-detail=purchase])');
  if(button){button.dataset.vkDetail=name;button.textContent=label;button.disabled=name==='loading';}
 }
-function prepareDetail(host){
+async function prepareDetail(host){
  if(!host?.isConnected)return;
  const state=stateOf(host),plan=host.dataset.foxClubDetail;
+ const ticket=(state.ticket||0)+1;state.ticket=ticket;
  const purchase=host.querySelector('[data-vk-detail=purchase]');
+ const verify=host.querySelector('button:not([data-vk-detail=purchase])');
+ const grantedState=(rank)=>{
+  purchase.hidden=true;state.caption.hidden=true;if(verify)verify.hidden=true;
+  host.hidden=true;
+  clubCheckMessage(state.feedback,'granted','Доступ открыт · '+ranks[rank]);
+ };
  purchase.textContent='Подключить';
- purchase.hidden=true;state.caption.hidden=true;
+ purchase.hidden=true;state.caption.hidden=true;host.hidden=false;
+ if(verify)verify.hidden=false;
  if(!account.isSignedIn()){
   state.loaded=false;
   showControl(host,'login','Войти в FOXIE');
   return;
  }
  state.loaded=true;
+ let returnOutput;
+ if(clubReturnResult?.plan===plan){returnOutput=clubReturnResult;clubReturnResult=null;}
+ const target=ranks.indexOf(plan);
+ if(returnOutput?.output?.effectiveTier>=target&&target>0&&returnOutput.output.effectiveTier<=3){
+  if(returnOutput.output.result==='active'){confirmedSubscription=true;clearCheckout(plan);track('club_subscription_verified',returnOutput.output.knownTier);}
+  grantedState(returnOutput.output.effectiveTier);return;
+ }
+ if(!returnOutput?.output||!Number.isInteger(returnOutput.output.effectiveTier)){
+  if(verify)verify.hidden=true;
+  if(!state.feedback.dataset.vkAccessState)clubCheckMessage(state.feedback,'loading','Уточняем доступ…');
+  let rank;
+  try{rank=await account.clubTier();}catch{}
+  if(state.ticket!==ticket||!host.isConnected||!account.isSignedIn())return;
+  if(Number.isInteger(rank)&&target>0&&rank>=target&&rank<=3){grantedState(rank);return;}
+  if(state.feedback.dataset.vkAccessState==='loading'||state.feedback.dataset.vkAccessState==='granted'){delete state.feedback.dataset.vkAccessState;state.feedback.textContent='';}
+  if(verify)verify.hidden=false;
+ }
  const pending=pendingCheckout()?.plan===plan;
  purchase.hidden=Boolean(pending||confirmedSubscription);state.caption.hidden=purchase.hidden;
  showControl(host,'verify','Проверить доступ');
- if(clubReturnResult?.plan===plan){
-   const output=clubReturnResult.output;clubReturnResult=null;
+ if(returnOutput){
+   const output=returnOutput.output;
    if(output){
     if(output.result==='active'){confirmedSubscription=true;clearCheckout(plan);}
     if(output.result==='not_subscribed'){confirmedSubscription=false;clearCheckout(plan);}
