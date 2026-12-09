@@ -70,6 +70,14 @@ const placeLabels={
   'club.experience.collections':'Карточка каталога · Коллекции',
   'club.promo':'Общий баннер FOXIE CLUB'
 };
+// Separate the characters landing scene from the individual profile pages.
+const heroPlaceGroups=[
+  ['Витрина героинь',id=>/^characters\.(stage|scene|roster)\./.test(id)],
+  ['Профили героинь',id=>id.startsWith('characters.profile.')],
+  ['Сравнение и тест · ПК',id=>id==='characters.quiz'||id.startsWith('characters.compare.')],
+  ['Рекомендации · телефон',id=>id.startsWith('characters.pick.')],
+  ['Общие изображения',()=>true]
+];
 function interfacePlaces(route){
   const featured=featuredPlaces[route]||[];
   const eligible=Object.entries(slots).filter(([id,p])=>p.route===route&&id!=='club.promo'&&!dormantPlaces.has(id));
@@ -130,11 +138,23 @@ export function mountInterfaceEditor(host, options={}) {
   const state = () => states.get(slot) ?? options.snapshot?.(slot) ?? {revision:0,published:false,rollback:false};
   const status = msg => {if(!destroyed)q('status').textContent=msg;};
   function paintPlaces(){
-    select.replaceChildren(...sectionChoices.map(([id,p])=>{
+    const makeOption=([id,p])=>{
       const option=doc.createElement('option');
       option.value=id;option.textContent=placeLabel(id,p);
       return option;
-    }));
+    };
+    if(section==='characters'){
+      const remaining=new Map(sectionChoices);
+      const groups=[];
+      for(const [label,contains] of heroPlaceGroups){
+        const group=doc.createElement('optgroup');group.label=label;
+        for(const [id,p] of remaining)if(contains(id)){
+          group.append(makeOption([id,p]));remaining.delete(id);
+        }
+        if(group.children.length)groups.push(group);
+      }
+      select.replaceChildren(...groups);
+    }else select.replaceChildren(...sectionChoices.map(makeOption));
     select.value=slot;
   }
   const mark = (btn,label) => {btn.hidden=!options[label];};

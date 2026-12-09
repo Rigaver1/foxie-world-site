@@ -1,5 +1,5 @@
-import {mountInterfaceEditor} from './foxie-interface-editor.mjs?v=section2';
-import {mountStudioWorkflows} from './foxie-studio-workflows.mjs?v=1';
+import {mountInterfaceEditor} from './foxie-interface-editor.mjs?v=hero3';
+import {mountStudioWorkflows} from './foxie-studio-workflows.mjs?v=2';
 import {mountStudioWorkspace} from './foxie-studio-workspace.mjs?v=2';
 import {interfaceTransport} from './foxie-interface-transport.mjs';
 import {applyGalleryAppearance,validateGalleryManifest,interfaceTargets} from './foxie-interface-gallery.mjs?v=fox-loader1';

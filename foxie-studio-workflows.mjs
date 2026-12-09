@@ -18,23 +18,7 @@ function helpers(section){
  if(heading&&labels[category]&&heading.textContent!==labels[category])heading.textContent=labels[category];
  const input=catalog?.querySelector('input[type=search]');
  if(input&&!input.dataset.foxWorkflow){input.dataset.foxWorkflow='';input.placeholder='Поиск по загруженным записям';}
- const area=section.querySelector('[data-fui-studio-entry] [data-fui-slot]');
- if(!area)return;
- let picker=area.closest('label')?.previousElementSibling;
- const old=picker?.querySelector('[data-fox-interface-page]');
- if(!old&&area.closest('label')){
-  picker=make('label','Раздел сайта');const select=make('select');select.dataset.foxInterfacePage='';
-  for(const [i,g] of [...area.querySelectorAll('optgroup')].entries()){const o=make('option',g.label);o.value=String(i);select.append(o);}
-  if(!select.options.length)return;
-  picker.append(select);area.closest('label').before(picker);
-  const groups=()=>[...area.querySelectorAll('optgroup')];
-  function filter(){
-   const i=groups().indexOf(area.selectedOptions[0]?.parentElement);
-   if(i>=0){select.value=String(i);groups().forEach((group,j)=>{group.hidden=j!==i;});}
-  }
-  select.addEventListener('change',()=>{const target=groups()[Number(select.value)]?.querySelector('option');if(target){area.value=target.value;area.dispatchEvent(new Event('change',{bubbles:true}));filter();}});
-  area.addEventListener('change',filter);filter();
- }
+
 }
 function activeStep(d,index){
  if(index===1)return [1,2,3].find(i=>!d.querySelector('[data-wizard-panel="'+i+'"]')?.hidden)??0;
