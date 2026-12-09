@@ -5071,10 +5071,17 @@ function foxClubPendingMatches(id, renew) {
   return S.clubPending?.plan === id && !!S.clubPending.renew === !!renew;
 }
 function foxClubPendingMarkup() { return ''; }
+function foxClubOfferDetail(plan){
+  return `${royaleOfferBody(plan)}<div class="roy-terms"><div><span>${esc(plan.id)} · 30 дней</span><strong>${money(plan.price)}</strong></div><p>Оформление и продление через VK Донат. Условия и итоговую цену покажет ВКонтакте.</p></div>
+  <div class="fox-club-detail-actions" data-fox-club-detail="${esc(plan.id)}">
+    <button type="button" class="btn" data-vk-detail="purchase">Подключить в VK</button>
+    <button type="button" class="btn" data-vk-detail="check">Проверить доступ</button>
+  </div>`;
+}
 function foxClubOpenCheckout(id, renew = false) {
-  if (!foxClubPlans.some(p=>p.id===id)) return;
-  if(window.foxieVkDonut) window.foxieVkDonut.open(document.activeElement,'club','purchase',id);
-  else { go('club'); toast('Обновите страницу, чтобы открыть оформление через ВКонтакте.'); }
+  const plan=foxClubPlans.find(p=>p.id===id);
+  if (!plan) return;
+  foxClubDialog(`<div data-roy-plan="${esc(plan.id)}"><h2>Подписка · ${esc(plan.id)}</h2>${foxClubOfferDetail(plan)}</div>`);
 }
 function foxClubCancel() { window.open('https://vk.ru/miaemi','_blank','noopener,noreferrer'); }
 function foxClubTable() {
@@ -13244,7 +13251,7 @@ const royalePerks=[
  ['bonus','gem','Бонусы участника','Привилегии выбранного уровня.','Приятные дополнения к творчеству','Для клубных уровней предусмотрены разные условия в магазине. Смотрите условия товара перед оформлением.',1],
  ['future','calendar','Новые открытия','Анонсы и клубные активности.','Вдохновение продолжается','Следите за календарём Studio и открывайте новые истории по мере публикации. Следите за подтверждёнными анонсами в клубном календаре.',0]
 ];
-function royalePlans(){return `<div class="roy-plans">${foxClubPlans.map((p,i)=>{const o=royaleOffers[p.id],current=clubActive()&&S.clubTier===p.id;return `<article class="roy-plan roy-tier-${i}" data-vk-tier="${p.id}"><div class="roy-plan-art">${royaleArt(royalePlanArt(p),heroes[p.hero]?.[0]||p.id,false,'plan.'+p.id.toLowerCase())}<span>${I(p.icon)} ${p.id}</span></div><div class="roy-plan-body"><span class="roy-plan-note">${o.theme}</span><h3>${o.title}</h3><p>${o.line}</p><div class="roy-price">${money(p.price)} <small>/ 30 дней</small></div>${foxPrivatePlanPreview(p.id)}<ul>${(i?['Всё из '+foxClubPlans[i-1].id]:[]).concat(royaleFeatures(p).map(x=>x[1]).filter(x=>!x.startsWith('Особый кабинет ·')&&(!i||!['Клубные иллюстрации','Закрытые истории'].includes(x)))).map(b=>`<li>${I('check')}${esc(b)}</li>`).join('')}</ul>${royaleCTA(current?'Перейти в личный кабинет':'Подробнее · '+p.id,current?'profile':'pick',p.id,i===1?'roy-gold':'roy-secondary')}</div></article>`;}).join('')}</div>`;}
+function royalePlans(){return `<div class="roy-plans">${foxClubPlans.map((p,i)=>{const o=royaleOffers[p.id];return `<article class="roy-plan roy-tier-${i}" data-vk-tier="${p.id}"><div class="roy-plan-art">${royaleArt(royalePlanArt(p),heroes[p.hero]?.[0]||p.id,false,'plan.'+p.id.toLowerCase())}<span>${I(p.icon)} ${p.id}</span></div><div class="roy-plan-body"><span class="roy-plan-note">${o.theme}</span><h3>${o.title}</h3><p>${o.line}</p><div class="roy-price">${money(p.price)} <small>/ 30 дней</small></div>${foxPrivatePlanPreview(p.id)}<ul>${(i?['Всё из '+foxClubPlans[i-1].id]:[]).concat(royaleFeatures(p).map(x=>x[1]).filter(x=>!x.startsWith('Особый кабинет ·')&&(!i||!['Клубные иллюстрации','Закрытые истории'].includes(x)))).map(b=>`<li>${I('check')}${esc(b)}</li>`).join('')}</ul>${royaleCTA('Подробнее · '+p.id,'pick',p.id,i===1?'roy-gold':'roy-secondary')}</div></article>`;}).join('')}</div>`;}
 function royaleCompare(){return `<details class="roy-details roy-compare"><summary>Сравнить все привилегии <span>＋</span></summary><div class="roy-table-wrap"><table><thead><tr><th>Возможности</th>${foxClubPlans.map(p=>`<th>${p.id}</th>`).join('')}</tr></thead><tbody>${foxClubRows.map(([icon,name,rank],idx)=>`<tr><th>${esc(name)}</th>${foxClubPlans.map((p,i)=>`<td>${idx===5?p.discount+'%':i<rank?'—':([1,7].includes(idx)?'План':'✓')}</td>`).join('')}</tr>`).join('')}<tr><th>Стиль личного кабинета</th>${foxClubPlans.map(p=>`<td>${esc(foxPrivateLook(p.id).name)}</td>`).join('')}</tr><tr><th>VIP Studio Vault · витрина каталога</th><td>—</td><td>—</td><td>✓</td></tr></tbody></table></div></details>`;}
 function royalePage(mobile=false,adapters={}){
  const cover=foxStudioDesignValid('club.hero',S.studioDesignSlots?.['club.hero'])?S.studioDesignSlots['club.hero']:A.group||A.hero;
@@ -13439,10 +13446,9 @@ function refresh(b){
   if(a)[...document.querySelectorAll('.fc2 [data-fc2]')].find(el=>el.dataset.fc2===a&&el.dataset.key===k)?.focus({preventScroll:true});
 }
 function pick(id,renew,b){
-  if (!plans.some(p=>p.id===id))return;
-  if (dialog?.open)close(()=>window.foxieVkDonut?.open(b,'club','purchase',id));
-  else if(window.foxieVkDonut)window.foxieVkDonut.open(b,'club','purchase',id);
-  else go('club');
+  const plan=plans.find(p=>p.id===id);
+  if(!plan)return;
+  sheet('Подписка · '+plan.id,`<div data-roy-plan="${text(plan.id)}">${foxClubOfferDetail(plan)}</div>`,b);
 }
 const stateStamp=()=>JSON.stringify([clubActive(),S.clubTier||null,S.clubUntil||null,S.clubEndedAt||null]);
 async function saveChange(fn,b,onSuccess){
@@ -15642,4 +15648,4 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
 #app .roy-kicker .foxie-brand-mark{width:30px;height:32px}
 @media(max-width:360px){body>header nav #logo.foxie-brand-wide{width:95px!important}}
 </style>
-<script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script><link rel="stylesheet" href="./foxie-interface-editor.css?v=stage1"><script type="module" src="./foxie-interface-bootstrap.mjs?v=fox-loader3-stage1"></script><script src="./foxie-account-news.js?v=account-vk-club2"></script><script defer src="./vk-donut-pilot/panel.js?v=club3"></script><script src="./foxie-studio-art-news.js?v=content1"></script><link rel="stylesheet" href="./foxie-club-members.css?v=1"><script src="./foxie-club-members.js?v=1"></script><script src="./foxie-gallery-studio.js?v=server-first1"></script><script src="./foxie-living-feed-news.js?v=rank1"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=2"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=content1"></script><script src="./foxie-studio-content.js?v=content1"></script><script src="./foxie-shop-load.js?v=gated2"></script><script src="./foxie-hero-content.js?v=2"></script></body></html>
+<script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script><link rel="stylesheet" href="./foxie-interface-editor.css?v=stage1"><script type="module" src="./foxie-interface-bootstrap.mjs?v=fox-loader3-stage1"></script><script src="./foxie-account-news.js?v=account-vk-club2"></script><script defer src="./vk-donut-pilot/panel.js?v=club4"></script><script src="./foxie-studio-art-news.js?v=content1"></script><link rel="stylesheet" href="./foxie-club-members.css?v=1"><script src="./foxie-club-members.js?v=1"></script><script src="./foxie-gallery-studio.js?v=server-first1"></script><script src="./foxie-living-feed-news.js?v=rank1"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=2"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=content1"></script><script src="./foxie-studio-content.js?v=content1"></script><script src="./foxie-shop-load.js?v=gated2"></script><script src="./foxie-hero-content.js?v=2"></script></body></html>
