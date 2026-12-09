@@ -47,19 +47,52 @@ export async function inspectSource(blob) {
   if(!magic.every((v,i)=>b[i]===v) || blob.type==='image/webp' &&
     ![87,69,66,80].every((v,i)=>b[i+8]===v)) throw new Error('Файл не соответствует указанному формату');
 }
+// The storage registry keeps old IDs for existing manifests and saved drafts.
+// Only current public image placements belong in the picker.
+const interfaceSections=[
+  ['home','Главная'],['feed','Лента'],['gallery','Галерея'],['characters','Героини'],
+  ['manga','Манга'],['shop','Магазин'],['club','FOXIE CLUB']
+];
+const dormantPlaces=new Set(['home.collections','home.manga','home.studio','feed.hero','club.experience.products','club.vault','club.lounge']);
+const sharedPromoRoutes=new Set(['home','feed','gallery','characters','manga','shop']);
+const featuredPlaces={
+  home:['home.hero','home.story','home.library'],
+  feed:['feed.studio'],
+  gallery:['gallery.hero','gallery.filter.mia'],
+  characters:['characters.stage.mia','characters.scene.mia'],
+  club:['club.hero','club.plan.basic','club.plan.premium','club.plan.vip']
+};
+const placeLabels={
+  'home.story':'Карточка манги · если нет рекомендованной главы',
+  'home.library':'Библиотека · запасная иллюстрация на ПК',
+  'club.experience.arts':'Карточка каталога · Иллюстрации',
+  'club.experience.chapters':'Карточка каталога · Манга и комиксы',
+  'club.experience.collections':'Карточка каталога · Коллекции',
+  'club.promo':'Общий баннер FOXIE CLUB'
+};
+function interfacePlaces(route){
+  const featured=featuredPlaces[route]||[];
+  const eligible=Object.entries(slots).filter(([id,p])=>p.route===route&&id!=='club.promo'&&!dormantPlaces.has(id));
+  const places=[...featured.map(id=>[id,slots[id]]),...eligible.filter(([id])=>!featured.includes(id))];
+  if(sharedPromoRoutes.has(route))places.push(['club.promo',slots['club.promo']]);
+  return places;
+}
+const placeLabel=(id,p)=>placeLabels[id]||p.label;
 export function mountInterfaceEditor(host, options={}) {
   if (!host?.ownerDocument) throw new TypeError('Не найден контейнер редактора');
   const doc = host.ownerDocument;
   const abort = new (doc.defaultView?.AbortController ?? AbortController)();
   const listen = (e,k,fn) => e.addEventListener(k,fn,{signal:abort.signal});
-  const groups = [['home','Главная'],['feed','Лента'],['gallery','Галерея'],['characters','Героини'],['shop','Магазин'],['club','FOXIE CLUB'],['manga','Манга']];
-  const picked = options.initialSlot ?? 'gallery.hero';
-  const initialSlot = Object.hasOwn(slots,picked) ? picked : 'gallery.hero';
-  const choices = groups.map(([route,label])=>`<optgroup label="${label}">${Object.entries(slots).filter(([,p])=>p.route===route)
-    .map(([key,p])=>`<option value="${key}"${key===initialSlot?' selected':''}>${p.label}</option>`).join('')}</optgroup>`).join('');
+  const picked = options.initialSlot ?? 'home.hero';
+  const requestedSection=Object.hasOwn(slots,picked)?slots[picked].route:'home';
+  const initialSection=interfaceSections.some(([route])=>route===requestedSection)?requestedSection:'home';
+  const initialChoices=interfacePlaces(initialSection);
+  const initialSlot=initialChoices.some(([id])=>id===picked)?picked:initialChoices[0][0];
   host.innerHTML = `<section class="fui-editor" aria-label="Интерфейс сайта"><h2>Интерфейс</h2>
   <div class="fui-layout"><fieldset><legend>Изображения сайта</legend>
-  <label>Место<select data-fui-slot>${choices}</select></label>
+  <label>Раздел сайта<select data-fui-section aria-label="Раздел сайта">${interfaceSections.map(([route,label])=>`<option value="${route}"${route===initialSection?' selected':''}>${label}</option>`).join('')}</select></label>
+  <label>Место<select data-fui-slot aria-label="Место" aria-describedby="fui-place-note"></select></label>
+  <small id="fui-place-note" data-fui-place-note hidden></small>
   <label>Новое изображение<input type="file" accept="image/png,image/jpeg,image/webp" data-fui-file></label>
   <div role="group" aria-label="Версия сайта"><button type="button" data-fui-device="desktop" aria-pressed="true">ПК</button>
   <button type="button" data-fui-device="mobile" aria-pressed="false">Телефон</button></div></fieldset>
@@ -84,7 +117,9 @@ export function mountInterfaceEditor(host, options={}) {
   <button type="button" data-fui-rollback hidden>Откатить замену</button>
   </div><p data-fui-status role="status" aria-live="polite"></p></div></div></section>`;
   const q = key => host.querySelector('[data-fui-'+key+']');
-  const canvas = q('preview'), zone=q('zone'), widthControl=q('width'), zoom = q('zoom'), file = q('file'), select = q('slot');
+  const canvas = q('preview'), zone=q('zone'), widthControl=q('width'), zoom = q('zoom'), file = q('file'), select = q('slot'), sectionSelect=q('section');
+  let section=initialSection, sectionChoices=initialChoices;
+  const lastPlace=new Map([[section,initialSlot]]);
   let device = 'desktop', slot = initialSlot, loaded = null, pending = false, loading = false;
   let generation = 0, destroyed = false, zoneGesture=null;
   const previewFrame=()=>siteImageFrame(slot,device,Number(widthControl.value));
@@ -94,6 +129,14 @@ export function mountInterfaceEditor(host, options={}) {
   const sessions = new Map(), pointers = new Map(), states = new Map();
   const state = () => states.get(slot) ?? options.snapshot?.(slot) ?? {revision:0,published:false,rollback:false};
   const status = msg => {if(!destroyed)q('status').textContent=msg;};
+  function paintPlaces(){
+    select.replaceChildren(...sectionChoices.map(([id,p])=>{
+      const option=doc.createElement('option');
+      option.value=id;option.textContent=placeLabel(id,p);
+      return option;
+    }));
+    select.value=slot;
+  }
   const mark = (btn,label) => {btn.hidden=!options[label];};
   for (const [k,v] of [['save','save'],['publish','publish'],['revert','restore'],['rollback','rollback']])mark(q(k),v);
   function drawZone(saved,visible,circle){
@@ -127,7 +170,7 @@ export function mountInterfaceEditor(host, options={}) {
     canvas.hidden=!loaded;
     canvas.classList.toggle('fui-circle',isCircle);
     canvas.classList.toggle('fui-phone',device==='mobile');
-    q('label').textContent=slots[slot].label+' · '+(device==='desktop'?'ПК':'Телефон');
+    q('label').textContent=placeLabel(slot,slots[slot])+' · '+(device==='desktop'?'ПК':'Телефон');
     q('note').textContent = loaded ? '' : 'Выберите изображение, чтобы настроить кадр.';
     const view = loaded?.crop.view(device);
     scene.classList.toggle('fui-stage-preview',stage&&!!loaded);
@@ -176,7 +219,11 @@ export function mountInterfaceEditor(host, options={}) {
     q('zone-panel').hidden=!loaded||stage;
     const scale=stage?Math.round(50+12.5*((view?.zoom??4.6)-1)):Math.round(100*(view?.zoom??1));
     q('percent').textContent=scale+'%';
-    file.disabled=select.disabled=pending;
+    const note=q('place-note');
+    const hint=slot==='club.promo'?'Баннер общий: замена появится во всех разделах, где есть приглашение в клуб.':
+      slot.startsWith('club.experience.')?'Карточка видна на сайте, когда в этой категории есть опубликованные материалы.':'';
+    note.hidden=!hint;note.textContent=hint;
+    file.disabled=select.disabled=sectionSelect.disabled=pending;
     zoom.value=stage?scale:view?.zoom??1;
     zoom.disabled=q('reset').disabled=q('center').disabled=q('save').disabled=q('publish').disabled=pending||loading||!loaded;
     q('revert').disabled=pending||loading||!state().published;
@@ -226,7 +273,24 @@ export function mountInterfaceEditor(host, options={}) {
       }
     } catch { if(!destroyed&&stamp===generation)status('Не удалось получить сохранённый кадр.'); }
   }
-  listen(select,'change',()=>{if(!Object.hasOwn(slots,select.value))return;++generation;loading=false;slot=select.value;pointers.clear();zoneGesture=null;loaded=sessions.get(slot)||null;status('');paint();void fetchSlot();});
+  function choosePlace(next,updateList=false){
+    if(pending||!sectionChoices.some(([id])=>id===next))return;
+    ++generation;loading=false;slot=next;lastPlace.set(section,next);
+    pointers.clear();zoneGesture=null;loaded=sessions.get(slot)||null;
+    if(updateList)paintPlaces();
+    status('');paint();void fetchSlot();
+  }
+  listen(sectionSelect,'change',()=>{
+    const next=sectionSelect.value;
+    if(pending||!interfaceSections.some(([route])=>route===next)){sectionSelect.value=section;return;}
+    if(next===section)return;
+    section=next;sectionChoices=interfacePlaces(section);
+    choosePlace(lastPlace.get(section)||sectionChoices[0][0],true);
+  });
+  listen(select,'change',()=>{
+    if(!sectionChoices.some(([id])=>id===select.value)||pending){select.value=slot;return;}
+    if(select.value!==slot)choosePlace(select.value);
+  });
   host.querySelectorAll('[data-fui-device]').forEach(b=>listen(b,'click',()=>{device=b.dataset.fuiDevice;pointers.clear();zoneGesture=null;paint();}));
   listen(zoom,'input',()=>{if(loaded&&!pending){loaded.crop.zoom(device,stageMode()?1+(Number(zoom.value)-50)/12.5:Number(zoom.value));paint();}});
   listen(q('reset'),'click',()=>{loaded?.crop.reset(device);paint();});
@@ -339,6 +403,6 @@ export function mountInterfaceEditor(host, options={}) {
     finally {pending=false;if(!destroyed)paint();}
   }
   for(const [k,v] of [['save','save'],['publish','publish'],['revert','restore'],['rollback','rollback']])listen(q(k),'click',()=>void act(v));
-  paint();void fetchSlot();
+  paintPlaces();paint();void fetchSlot();
   return Object.freeze({load,refreshStageBackdrop(){if(stageMode()&&loaded)paint();},destroy(){destroyed=true;++generation;abort.abort();pointers.clear();for(const val of sessions.values())closeImage(val.image);sessions.clear();host.replaceChildren();}});
 }
