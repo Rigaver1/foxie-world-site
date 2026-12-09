@@ -433,7 +433,19 @@ async function savedMaterial(op,input={}){
  if(op==='set'&&(row?.id!==input.id||row.kind!==input.kind||row.selected!==input.selected))throw Error('Unexpected saved item');
  return row;
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom}),writable:false,configurable:false});
+async function vkDonutPilotRequest(action,input={}){
+ if(location.origin!=='https://miafan.ru'||!['start','finish'].includes(action))throw Error('PILOT_DISABLED');
+ if(!isSignedIn()&&renewal)await renewal;
+ const active=current,ticket=epoch;
+ if(!isSignedIn())throw Error('SESSION_REQUIRED');
+ const body=action==='start'?{action}:{action,state:input.state,code:input.code,deviceId:input.deviceId};
+ const response=await fetch(STUDIO_ORIGIN+'/functions/v1/foxie-vk-donut-pilot',{
+  method:'POST',headers:{Authorization:'Bearer '+active.token,'Content-Type':'application/json'},
+  body:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)});
+ if(ticket!==epoch||active!==current||!isSignedIn())throw Error('SESSION_REQUIRED');
+ return response.json();
+}
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,vkDonutPilotRequest}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function paint(msg=''){
