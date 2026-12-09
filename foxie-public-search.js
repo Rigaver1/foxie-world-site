@@ -19,9 +19,9 @@
  const cfg=()=>window.foxieStudioConfig?.enabled===true;
  function art(row){
   const key=row?.artId,name=clean(row?.title,120);
-  if(!UUID.test(key||'')||!dateOK(row.publishedAt)||!name||!['free','club','paid'].includes(row.access))return null;
+  if(!UUID.test(key||'')||!dateOK(row.publishedAt)||!name)return null;
   const heroines=(Array.isArray(row.heroIds)?row.heroIds:[]).slice(0,5).map(k=>heroineNames[k]||'');
-  return make('art:'+key,'art',name,[...heroines,clean(row.body,900)].filter(Boolean).join(' · '),'studio-art-'+key.toLowerCase());
+  return make('art:'+key.toLowerCase(),'art',name,[...heroines,clean(row.body,900)].filter(Boolean).join(' · '),'studio-art-'+key.toLowerCase());
  }
  function chapter(row){
   const c=window.foxieMangaPublication?.chapter(row);
@@ -34,6 +34,7 @@
  function model(load,map){return {load,map,rows:new Map(),cursor:null,seen:new Set(),phase:'idle',last:0,version:0};}
  const sources={
   art:model(c=>server()?.active()?server().list('gallery',c):null,art),
+  feedArt:model(c=>server()?.active()?server().livingFeed(c):null,art),
   chapter:model(c=>manga()?.active()?manga().list(c):null,chapter),
   // Only live server sets; no demo products or collections enter the results.
   set:model(c=>server()?.shopSetsActive?.()?fetch(base+'shop/sets'+(c?'?'+new URLSearchParams({after:c}):''),{
@@ -42,7 +43,7 @@
  };
  const remoteKeys=Object.keys(sources);
  let value='', filter='all', resultLimit=30, topStamp='', mount=null, pendingEntry=false, reader=null, poll=0;
- const activeKeys=()=>filter==='all'?remoteKeys:remoteKeys.includes(filter)?[filter]:[];
+ const activeKeys=()=>filter==='all'?remoteKeys:filter==='art'?['art','feedArt']:remoteKeys.includes(filter)?[filter]:[];
  const clearCache=s=>{++s.version;s.rows.clear();s.cursor=null;s.seen.clear();s.phase='idle';s.last=0;};
  function loaderKeys(force=false){
   if(!isSearch()||!normalize(value)||!cfg())return;
@@ -87,7 +88,9 @@
  }
  function resultList(){
   const q=normalize(value), tokens=q.split(' ').filter(Boolean);
-  return [...local,...remoteKeys.flatMap(k=>[...sources[k].rows.values()])]
+  const known=new Map(local.map(x=>[x.key,x]));
+  for(const key of remoteKeys)for(const x of sources[key].rows.values())if(!known.has(x.key))known.set(x.key,x);
+  return [...known.values()]
    .filter(x=>filter==='all'||x.kind===filter)
    .map(item=>{
     const n=normalize(item.name),t=normalize(item.text),text=n+' '+t;
@@ -211,7 +214,7 @@
   addEventListener(type,()=>{for(const key of remoteKeys)if(sources[key].phase==='unavailable')sources[key].phase='idle';loaderKeys();});
  }
  for(const type of ['foxie:studio-public-change','foxie:shop-sets-changed']){
-  addEventListener(type,()=>{for(const key of ['art','set'])clearCache(sources[key]);loaderKeys();draw();});
+  addEventListener(type,()=>{for(const key of ['art','feedArt','set'])clearCache(sources[key]);loaderKeys();draw();});
  }
  new MutationObserver(setup).observe(app,{childList:true});
  const css=node('style');css.textContent=`
