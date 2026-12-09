@@ -28,18 +28,45 @@ const nickAuthPath='/functions/v1/foxie-nick-auth';
 const nickAuth=(action,nickname,password)=>request(nickAuthPath,{method:'POST',body:{action,nickname,password}});
 signupToggle.after(signup);
 const RESUME_KEY='foxie.auth.tab.v1'+(config?'.'+new URL(API).hostname:'');
+const BROWSER_KEY=RESUME_KEY.replace('.tab.v1','.browser.v1');
+const REMEMBER_FOR=30*24*60*60*1000;
 let current=null, epoch=0, opener=null, mode='account', refreshTimer, renewal=null;
 let resumeToken='';let restoring=false, recoveryPending=false, rolePending=false;
 const INVALID_REFRESH=new Set(['refresh_token_not_found','refresh_token_already_used','session_not_found','session_expired','user_not_found','user_banned','invalid_grant']);
-// Keep a signed-in preview frame independent of the desktop session.
+// A preview frame remains independent. If the browser does not support a safe
+// same-origin refresh lock or persistent storage, retain the old tab behavior.
 const embeddedAccount=window.self!==window.top;
-function readResume(){if(embeddedAccount)return '';try{return sessionStorage.getItem(RESUME_KEY)||'';}catch{return '';}}
-function writeResume(value){
- resumeToken=value||'';
- if(embeddedAccount)return;
- try{if(resumeToken)sessionStorage.setItem(RESUME_KEY,resumeToken);else sessionStorage.removeItem(RESUME_KEY);}catch{}
+let browserStore=null;
+if(!embeddedAccount&&location.origin==='https://miafan.ru'&&navigator.locks?.request&&typeof crypto.randomUUID==='function'){
+ try{browserStore=window.localStorage;browserStore.getItem(BROWSER_KEY);}catch{browserStore=null;}
 }
-resumeToken=readResume();
+function browserState(){
+ try{
+  const raw=browserStore?.getItem(BROWSER_KEY);
+  if(!raw)return null;
+  const row=JSON.parse(raw);
+  if(typeof row.id==='string'&&Number.isFinite(row.until)&&typeof row.refresh==='string')return row;
+ }catch{}
+ return null;
+}
+function readTab(){if(embeddedAccount)return '';try{return sessionStorage.getItem(RESUME_KEY)||'';}catch{return '';}}
+function writeTab(value){if(!embeddedAccount){try{if(value)sessionStorage.setItem(RESUME_KEY,value);else sessionStorage.removeItem(RESUME_KEY);}catch{}}}
+const bootRecord=browserState();
+let generation=bootRecord?.id||null, browserUntil=bootRecord?.until||0;
+resumeToken=bootRecord?(browserUntil>Date.now()?bootRecord.refresh:''):readTab();
+function writeResume(value,fresh=false){
+ resumeToken=value||'';
+ if(browserStore){
+  const next={id:fresh||!generation||!value?crypto.randomUUID():generation,until:value?(fresh||!browserUntil?Date.now()+REMEMBER_FOR:browserUntil):0,refresh:resumeToken};
+  try{
+   browserStore.setItem(BROWSER_KEY,JSON.stringify(next));generation=next.id;browserUntil=next.until;
+   writeTab('');return;
+  }catch{browserStore=null;generation=null;browserUntil=0;}
+ }
+ writeTab(resumeToken);
+}
+if(bootRecord?.refresh&&!resumeToken)writeResume('');
+const underRefreshLock=task=>browserStore?navigator.locks.request(BROWSER_KEY,{signal:AbortSignal.timeout(18000)},task):task();
 const admin=()=>!!current&&current.admin&&Date.now()<current.expires;
 /* Keep bearer tokens in this closure. Logical routes are not arbitrary URLs,
    and production remote writes require an explicit switch and exact origin. */
@@ -460,7 +487,7 @@ async function vkDonutPilotRequest(action,input={}){
  const response=await fetch(STUDIO_ORIGIN+'/functions/v1/foxie-vk-donut-pilot',{
   method:'POST',headers:{Authorization:'Bearer '+active.token,'Content-Type':'application/json'},
   body:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)});
- if(ticket!==epoch||active!==current||!isSignedIn())throw Error('SESSION_REQUIRED');
+ if(ticket!==epoch||!isSignedIn())throw Error('SESSION_REQUIRED');
  return response.json();
 }
 async function studioLaunchArchive(action,input={}){
@@ -553,8 +580,10 @@ function goHomeIfAdmin(){
  history.replaceState(history.state,'','#home');
  if(typeof render==='function')render();
 }
-function clear(){
- ++epoch;current=null;restoring=false;recoveryPending=false;rolePending=false;writeResume('');clearTimeout(refreshTimer);mode='account';
+function clear(publish=false){
+ ++epoch;current=null;restoring=false;recoveryPending=false;rolePending=false;
+ if(publish)writeResume('');else{resumeToken='';writeTab('');}
+ clearTimeout(refreshTimer);mode='account';
  profileMembership.clear();window.dispatchEvent(new Event('foxie:club-session-cleared'));syncFeedAccount();
  login.reset();draftForm.reset();get('draft-list').replaceChildren();goHomeIfAdmin();syncStudio();syncEntries();
 }
@@ -589,7 +618,10 @@ function sessionOf(result){
 }
 function scheduleRefresh(){
  clearTimeout(refreshTimer);
- if(current&&resumeToken)refreshTimer=setTimeout(()=>renew(),Math.max(1000,current.expires-Date.now()-Math.min(60000,(current.expires-Date.now())/2)));
+ if(current&&resumeToken){
+  const ttl=current.expires-Date.now(),remember=browserUntil?browserUntil-Date.now():Infinity;
+  refreshTimer=setTimeout(()=>renew(),Math.max(1000,Math.min(remember,ttl-Math.min(60000,ttl/2))));
+ }
 }
 function scheduleRecovery(){
  clearTimeout(refreshTimer);recoveryPending=true;
@@ -600,43 +632,89 @@ function suspendStudio(){
  if(mode==='drafts')mode='account';
  sync();
 }
+function followBrowser(row=browserState()){
+ if(!browserStore)return false;
+ const next=row?.id||null;
+ if(next===generation){
+  if(row?.refresh&&row.until>Date.now())resumeToken=row.refresh;
+  return false;
+ }
+ clear();generation=next;browserUntil=row?.until||0;
+ if(row?.refresh&&browserUntil>Date.now()){
+  resumeToken=row.refresh;restoring=true;paint();sync();
+  const ticket=epoch;
+  if(renewal)void renewal.finally(()=>{if(ticket===epoch&&resumeToken)void renew(true);});
+  else void renew(true);
+ }else{paint('Вы вышли из аккаунта.');sync();}
+ return true;
+}
+let pendingBrowserFollow=false;
+function refreshExpected(ticket){
+ if(ticket!==epoch)return false;
+ if(browserStore&&(browserState()?.id||null)!==generation){
+  pendingBrowserFollow=true;
+  return false;
+ }
+ return true;
+}
 function renew(initial=false){
  if(renewal||!resumeToken)return renewal;
  clearTimeout(refreshTimer);
- const ticket=epoch, seed=resumeToken;
+ const ticket=epoch;
  if(initial||!isSignedIn()){restoring=true;suspendStudio();paint();}
  renewal=(async()=>{
   try{
-   if(!rolePending||!isSignedIn()){
-    const next=sessionOf(await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:seed}}));
-    if(ticket!==epoch)return;
-    writeResume(next.refresh);current=next;rolePending=true;
+   if(!rolePending||!isSignedIn()||(browserUntil&&browserUntil<=Date.now())){
+    const updated=await underRefreshLock(async()=>{
+     if(!refreshExpected(ticket))return false;
+     const row=browserState(),seed=row?.refresh||resumeToken;
+     if(browserUntil&&browserUntil<=Date.now()){
+      clear(true);paint('Сеанс закончился. Войди снова.');sync();return false;
+     }
+     let next;
+     try{next=sessionOf(await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:seed}}));}
+     catch(e){
+      if(!refreshExpected(ticket))return false;
+      if(INVALID_REFRESH.has(e.authCode)){clear(true);paint('Сеанс закончился. Войди снова.');sync();return false;}
+      throw e;
+     }
+     if(!refreshExpected(ticket))return false;
+     writeResume(next.refresh);current=next;rolePending=true;
+     return true;
+    });
+    if(!updated)return;
    }
+   if(!refreshExpected(ticket))return;
    restoring=false;
    await confirmRole();
-   if(ticket!==epoch)return;
+   if(!refreshExpected(ticket))return;
    recoveryPending=false;
    if(admin()&&location.hash==='#admin'&&!document.querySelector('#app .foxie-studio-shell')&&typeof render==='function')render();
    paint();sync();scheduleRefresh();
   }catch(e){
-   if(ticket!==epoch)return;
-   if(INVALID_REFRESH.has(e.authCode)){clear();paint('Сеанс закончился. Войдите снова.');return;}
+   if(!refreshExpected(ticket))return;
    if(rolePending&&e.status===401)rolePending=false;
    restoring=!isSignedIn();
-   scheduleRecovery();
-   suspendStudio();
+   scheduleRecovery();suspendStudio();
    paint(restoring?'Связь прервалась. Восстановлю вход, когда сеть появится.':'Вход сохранён. Не удалось перепроверить права Studio, пробую снова.');
   }
- })().finally(()=>{renewal=null;});
+ })().finally(()=>{renewal=null;if(pendingBrowserFollow){pendingBrowserFollow=false;followBrowser();}});
  return renewal;
 }
-const retryConnection=()=>{if(resumeToken&&(recoveryPending||!isSignedIn()))void renew();};
+const retryConnection=()=>{if(followBrowser())return;if(resumeToken&&(recoveryPending||!isSignedIn()||browserUntil&&browserUntil<=Date.now()))void renew();};
+window.addEventListener('storage',e=>{if(browserStore&&e.storageArea===browserStore&&(e.key===BROWSER_KEY||e.key===null))followBrowser();});
 window.addEventListener('online',retryConnection);
 window.addEventListener('focus',retryConnection);
+window.addEventListener('pageshow',retryConnection);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)retryConnection();});
 async function acceptLogin(result,ticket,destination){
  if(ticket!==epoch)return;
-  current=sessionOf(result);writeResume(current.refresh);rolePending=true;
+ const next=sessionOf(result);
+ const accepted=await underRefreshLock(()=>{
+  if(ticket!==epoch||followBrowser())return false;
+  current=next;writeResume(current.refresh,true);rolePending=true;return true;
+ });
+ if(!accepted||ticket!==epoch)return;
   try{await confirmRole();if(ticket!==epoch)return;recoveryPending=false;scheduleRefresh();}
   catch{if(ticket!==epoch)return;suspendStudio();scheduleRecovery();}
   signup.reset();login.reset();
@@ -664,7 +742,8 @@ login.addEventListener('submit',async e=>{
  finally{button.disabled=false;}
 });
 async function signOut(){
- const token=current?.token;clear();paint('Вы вышли из аккаунта.');
+ if(followBrowser())return;
+ const token=current?.token;clear(true);paint('Вы вышли из аккаунта.');
  if(dlg.open)dlg.close();go('home');syncEntries();
  if(token)try{await request('/auth/v1/logout?scope=local',{method:'POST',token});}catch{}
 }
