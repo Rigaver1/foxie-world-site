@@ -5030,7 +5030,7 @@ const foxClubRows = [
   ['image','Клубные иллюстрации',0],
   ['bookmark','Закрытые истории',0],
   ['layers','Расширенные коллекции',1],
-  ['bag','Тестовая скидка в магазине',1],
+  ['bag','Клубная скидка в магазине',1],
   ['award','Особое оформление личного кабинета',0],
   ['star','Закрытые события · в планах',2]
 ];
@@ -5070,114 +5070,20 @@ function foxClubDialog(contents) { modal(contents); }
 function foxClubPendingMatches(id, renew) {
   return S.clubPending?.plan === id && !!S.clubPending.renew === !!renew;
 }
-function foxClubPendingMarkup() {
-  const pending=S.clubPending;
-  return pending&&foxClubPlans.some(plan=>plan.id===pending.plan)
-    ? `Ожидает подтверждения: ${esc(pending.plan)}. <button class="link" onclick="foxClubOpenCheckout('${esc(pending.plan)}',${!!pending.renew})">Продолжить оформление</button>` : '';
-}
-function foxClubRefreshPending() {
-  const target=document.querySelector('[data-club-pending]');
-  if (!target) return;
-  const markup=foxClubPendingMarkup();
-  target.hidden=!markup;
-  if (target.innerHTML!==markup) target.innerHTML=markup;
-}
+function foxClubPendingMarkup() { return ''; }
 function foxClubOpenCheckout(id, renew = false) {
-  const plan = foxClubPlans.find(p => p.id === id);
-  if (!plan) return;
-  if (!renew && clubActive() && S.clubTier === id) { foxOpenPersonalCabinet(); return; }
-  if (renew && (!clubActive() || S.clubTier !== id)) {
-    foxClubDialog(`<h2>Продление уже недоступно</h2><p>Этот тестовый тариф больше не действует. Выберите тариф заново.</p><button class="btn" onclick="closeModal();go('club')">Посмотреть тарифы</button>`);
-    return;
-  }
-  const action = renew ? 'Продление добавит 30 дней к действующему сроку.' : clubActive() ? 'Смена тарифа начнёт новый 30-дневный период без перерасчёта.' : 'Тестовый доступ действует 30 дней.';
-  const pending = foxClubPendingMatches(id, renew);
-  foxClubDialog(`<div class="fc-checkout" data-roy-plan="${id}"><h2>Ваш доступ · ${id}</h2>${royaleOfferBody(plan)}<div class="roy-terms"><div><span>Доступ на 30 дней</span><strong>${money(plan.price)}</strong></div><p>${action} Продление вручную. Деньги не списываются.</p></div>
-    <p id="fc-checkout-status" role="status">${pending?'Ожидает подтверждения. Тариф и доступ пока не изменены.':''}</p><div class="actions">
-    <button class="btn roy-confirm" onclick="foxClubCheckout('${id}', this, ${renew})">Активировать тестовый ${id}</button>
-    <button class="btn outline" onclick="foxClubPending('${id}',this,${renew})">Симулировать ожидание</button>
-    <button class="btn outline" onclick="foxClubStopPending('${id}',this,${renew},true)">Симулировать отказ</button>
-    <button class="btn outline" onclick="foxClubStopPending('${id}',this,${renew})">Отмена</button></div></div>`);
+  if (!foxClubPlans.some(p=>p.id===id)) return;
+  if(window.foxieVkDonut) window.foxieVkDonut.open(document.activeElement,'club','purchase',id);
+  else { go('club'); toast('Обновите страницу, чтобы открыть оформление через ВКонтакте.'); }
 }
-async function foxClubPending(id, button, renew) {
-  if (button.disabled || !foxClubPlans.some(plan => plan.id === id)) return;
-  button.disabled = true;
-  try {
-    const saved = await commitV4(() => { S.clubPending = {plan:id,renew,at:Date.now()}; });
-    if(!foxLayerControlLive(button))return;
-    if(saved)foxClubRefreshPending();
-    const status = document.getElementById('fc-checkout-status');
-    if (status) status.textContent = saved?'Ожидает подтверждения. Тариф и доступ пока не изменены.':'Ожидание не удалось сохранить.';
-  } finally { button.disabled = false; }
-}
-async function foxClubStopPending(id, button, renew, refusal = false) {
-  if (button.disabled) return;
-  button.disabled = true;
-  try {
-    const saved = !foxClubPendingMatches(id, renew) || await commitV4(() => {
-      if (foxClubPendingMatches(id, renew)) delete S.clubPending;
-    });
-    if(!foxLayerControlLive(button))return;
-    const status = document.getElementById('fc-checkout-status');
-    if (!saved) { if(status) status.textContent='Не удалось сохранить отмену.'; return; }
-    const pendingTrigger=document.querySelector('[data-club-pending] button');
-    if(pendingTrigger && !S.clubPending && foxDesktopDialog?.trigger===pendingTrigger)
-      foxDesktopDialog.trigger=document.querySelector('.fc-member-nav [aria-current]');
-    foxClubRefreshPending();
-    if (!refusal) closeModal();
-    else if (status) status.textContent='Тестовая оплата отклонена. Доступ и тариф сохранены. Можно повторить.';
-  } finally { button.disabled = false; }
-}
-async function foxClubCheckout(id, button, renew = false) {
-  const same = clubActive() && S.clubTier === id;
-  if (button.disabled || !foxClubPlans.some(plan => plan.id === id)) return;
-  if (renew && !same || !renew && same) { foxClubOpenCheckout(id, renew); return; }
-  button.disabled = true;
-  try {
-    const now = Date.now(), until = (renew ? Math.max(now, Number(S.clubUntil)||0) : now) + foxClubPeriod;
-    if (await commitV4(() => {
-      S.club = true;
-      S.clubTier = id;
-      S.clubUntil = until;
-      S.clubEndedAt = null;
-      delete S.clubPending;
-      S.clubHistory = [{id:uid(), plan:id, at:now, until, action:renew?'renew':'activation'}, ...(S.clubHistory || [])];
-    })) {
-      if(!foxLayerControlLive(button))return;
-      royaleActivated=id;royaleTrack('demo_activation',id);closeModal();
-      if(renew)foxClubOpenMember(5);else foxOpenPersonalCabinet();
-      toast(renew?'Тестовый тариф продлён':'Тестовый тариф ' + id + ' активирован');
-    } else {
-      if(!foxLayerControlLive(button))return;
-      const status = document.getElementById('fc-checkout-status');
-      if (status) status.textContent = 'Хранилище не подтвердило запись. Тариф сохранён без изменений.';
-    }
-  } finally { button.disabled = false; }
-}
-function foxClubCancel() {
-  if (!clubActive()) return;
-  foxClubDialog(`<h2>Отключить тестовый тариф ${esc(S.clubTier)}?</h2><p>Доступ по подписке завершится сейчас. Отдельно приобретённые материалы останутся в библиотеке.</p><div class="actions"><button class="btn" onclick="foxClubEnd(this)">Отключить тариф</button><button class="btn outline" onclick="closeModal()">Вернуться</button></div>`);
-}
-async function foxClubEnd(button) {
-  if (button.disabled || !clubActive()) return;
-  button.disabled = true;
-  try {
-    if (await commitV4(() => {
-      const now = Date.now();
-      S.clubHistory = [{id:uid(), plan:S.clubTier, at:now, action:'cancel'}, ...(S.clubHistory || [])];
-      S.club = false;
-      S.clubEndedAt = now;
-      delete S.clubPending;
-    })) { if(!foxLayerControlLive(button))return; closeModal(); render(false); document.querySelector('.fc-member-nav [aria-current]')?.focus(); toast('Тестовый тариф отключён'); }
-  } finally { button.disabled = false; }
-}
+function foxClubCancel() { window.open('https://vk.ru/miaemi','_blank','noopener,noreferrer'); }
 function foxClubTable() {
   return `<div class="fc-panel fc-compare"><table aria-label="Сравнение тарифов"><thead><tr><th scope="col">Сравнение тарифов</th>${foxClubPlans.map(p => `<th scope="col">${I(p.icon)}<br>${p.id}</th>`).join('')}</tr></thead><tbody>
     ${foxClubRows.map(([icon,name,rank], row) => `<tr><th scope="row">${I(icon)}${name}</th>${foxClubPlans.map((plan, index) => `<td>${index < rank ? '—' : row === 5 ? plan.discount+'%' : '✓'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function foxClubPlansHtml() {
   return `<section class="fc-section" id="fxPlans" tabindex="-1" data-ref="V7-04">
-    ${foxClubHeading('Тарифы членства','Предварительные цены · тестовый период 30 дней')}
+    ${foxClubHeading('Тарифы членства','Оформление через VK Донат')}
     <div class="fc-plans">${foxClubTable()}${foxClubPlans.map((plan,index) => {
       const current = clubActive() && S.clubTier === plan.id;
       return `<article class="fc-panel fc-plan ${['fc-silver','fc-gold','fc-plum'][index]}">${img(V3['char'+plan.hero])}${index===1?'<span class="fc-rec">★ Рекомендуемый</span>':''}
@@ -5302,8 +5208,8 @@ function foxClubHeroBonus(index) {
   foxClubOpenMember(3,heroes[index][0]);
 }
 const foxClubReviews = [
-  ['Тестовый читатель','PREMIUM','Удобно видеть будущие релизы и доступные главы в одном кабинете.'],
-  ['Тестовый коллекционер','VIP','У каждой героини есть отдельная подборка. Сразу видно, какие материалы открыты.']
+  ['Читатель','PREMIUM','Удобно видеть будущие релизы и доступные главы в одном кабинете.'],
+  ['Коллекционер','VIP','У каждой героини есть отдельная подборка. Сразу видно, какие материалы открыты.']
 ];
 function foxClubReviewsHtml() {
   const [author,level,quote] = foxClubReviews[foxClubReview];
@@ -5324,9 +5230,9 @@ function foxClubReviewChange(delta) { foxClubReviewSet(foxClubReview + delta); }
 function foxClubFaq() {
   const entries = [
     ['Что входит в подписку FOXIE CLUB?', 'BASIC открывает материалы базового уровня. Расширенные коллекции доступны на PREMIUM и VIP. Состав зависит от опубликованного каталога.'],
-    ['В чём разница между тарифами?', foxClubPlans.map(p => p.id+' · '+money(p.price)+(p.discount?' · тестовая скидка '+p.discount+'%':'')).join('; ')+'. Все цены предварительные.'],
-    ['Можно ли отменить подписку?', 'Да. Тестовый доступ отключается сразу. Материалы, приобретённые отдельно, остаются в библиотеке. <button class="link" onclick="foxClubSettings()">Настройки подписки</button>'],
-    ['Как оформить подписку и какие способы оплаты?', 'Выберите тариф и подтвердите тестовое оформление. Банковские данные и реальные платежи не используются.'],
+    ['В чём разница между тарифами?', foxClubPlans.map(p => p.id+' · '+money(p.price)+(p.discount?' · скидка '+p.discount+'%':'')).join('; ')+'. Окончательная цена указана в VK.'],
+    ['Можно ли отменить подписку?', 'Автопродление отключается в VK. Уже оплаченный период не отменяется. Материалы, приобретённые отдельно, остаются в библиотеке. <button class="link" onclick="foxClubSettings()">Настройки подписки</button>'],
+    ['Как оформить подписку и какие способы оплаты?', 'Подписка оформляется в VK Донат. После этого вернитесь в FOXIE и нажмите «Проверить доступ».'],
     ['Когда выходит новый контент?', 'Даты публикует FOXIE Studio. <button class="link" onclick="foxClubCalendarAll()">Открыть календарь релизов</button>']
   ];
   return `<div class="fc-faq">${entries.map(([question, answer]) => `<details class="fc-panel"><summary>${question}</summary><p>${answer}</p></details>`).join('')}</div>`;
@@ -5360,7 +5266,7 @@ function foxClubMemberHome(preview) {
   const previewCards = foxClubCategories.map(([name,detail,,cover]) => [name,detail,cover]);
   return `<div class="fc-member-summary"><div class="fc-member-avatar">${img(A.charMia)}<div><strong>${active?'Привет, '+esc(S.name||'участник')+'!':'Кабинет участника'}</strong>
     <span>${active?esc(plan?.id||'BASIC'):'Предпросмотр для гостя'}</span><small>${active?'Активен до '+foxClubDate(S.clubUntil):'Выберите тариф, чтобы открыть клубные материалы.'}</small></div></div>
-    <div class="fc-panel fc-member-perks"><b>${active?'Ваши привилегии':'Возможности кабинета'}</b><div>${[['lock',active?'Материалы '+records.length:'Доступ'],['image','Иллюстрации'],['bag',active?(plan?.discount||0)+'% в демо-магазине':'Тестовые скидки'],['star','Статус']].map(([icon,name])=>`<span>${I(icon)}${name}</span>`).join('')}</div></div></div>
+    <div class="fc-panel fc-member-perks"><b>${active?'Ваши привилегии':'Возможности кабинета'}</b><div>${[['lock',active?'Материалы '+records.length:'Доступ'],['image','Иллюстрации'],['bag',active?(plan?.discount||0)+'% в магазине':'Клубные условия'],['star','Статус']].map(([icon,name])=>`<span>${I(icon)}${name}</span>`).join('')}</div></div></div>
     <h3>${active?'Доступные материалы':'Примеры разделов'}</h3>${active?(preview?(records.length?foxClubRecommended(records.slice(0,4)):'<p>Для этого уровня пока нет опубликованных материалов.</p>'):foxClubMemberTiles(records.slice(0,4),'Для этого уровня пока нет опубликованных материалов.')):foxClubCards(previewCards,'foxClubCategory')}
     ${preview?'':'<p><button class="btn" onclick="foxClubEnter()">'+(active?'Перейти к управлению':'Выбрать тариф')+'</button></p>'.replace('foxClubEnter()',active?'foxClubSettings()':'foxClubEnter()')}`;
 }
@@ -5373,11 +5279,11 @@ function foxClubMember(preview = false) {
     body = `<div class="fc-cabinet-section-head"><h2>${index===1?'Клубный контент':foxClubHero==='Все'?'Бонусы от героинь':'Бонусы · '+esc(foxClubHero)}</h2><label>Героиня <select data-club-hero-filter onchange="foxClubHeroSelect(this)">${v2Options(['Все', ...heroes.map(h=>h[0])], foxClubHero)}</select></label></div>${foxClubMemberTiles(available)}`;
   }
   if (index === 2) body = `<h2>Коллекции клуба</h2>${foxClubCards(foxClubCollections,'foxClubCollection')}`;
-  if (index === 4) body = `<h2>Клубный магазин</h2><p>${clubActive()?'Тестовая скидка '+(plan?.discount||0)+'%.':'Гостевой доступ.'}</p>${btn('В магазин','shop')}`;
+  if (index === 4) body = `<h2>Клубный магазин</h2><p>${clubActive()?'Клубная скидка '+(plan?.discount||0)+'%.':'Гостевой доступ.'}</p>${btn('В магазин','shop')}`;
   if (index === 5) body = `<h2>Настройки членства</h2><p>Статус: ${foxClubStatus()}${plan?' · '+plan.id:''}${clubActive()?' · до '+foxClubDate(S.clubUntil):''}</p>
-    ${btn('Посмотреть тарифы','club')}${clubActive()&&plan?`<button class="btn outline" onclick="foxClubOpenCheckout('${plan.id}',true)">Продлить тестовый тариф</button><button class="btn outline" onclick="foxClubCancel()">Отключить подписку</button>`:''}
+    ${btn('Посмотреть тарифы','club')}${clubActive()&&plan?`<button class="btn outline" onclick="foxClubOpenCheckout('${plan.id}',true)">Управлять тарифом в VK</button><button class="btn outline" onclick="foxClubCancel()">Открыть сообщество в VK</button>`:''}
     <p data-club-pending ${foxClubPendingMarkup()?'':'hidden'}>${foxClubPendingMarkup()}</p>
-    <h3>История тестовых членств</h3>${(S.clubHistory||[]).length?(S.clubHistory||[]).map(entry => `<p>${foxClubDate(entry.at)} · ${esc(entry.plan)} · ${entry.action==='cancel'?'Отмена':(entry.action==='renew'?'Продление до ':'Активация до ')+foxClubDate(entry.until)}</p>`).join(''):'<p>История пока пуста.</p>'}`;
+    <h3>История доступа</h3>${(S.clubHistory||[]).length?(S.clubHistory||[]).map(entry => `<p>${foxClubDate(entry.at)} · ${esc(entry.plan)} · ${entry.action==='cancel'?'Отмена':(entry.action==='renew'?'Продление до ':'Активация до ')+foxClubDate(entry.until)}</p>`).join(''):'<p>История пока пуста.</p>'}`;
   return `<div class="fc-member-frame ${preview?'fc-member-preview':''}">
     <nav class="fc-member-nav" aria-label="Кабинет клуба"><strong>${I('crown')} FOXIE <em>CLUB</em></strong>
     ${foxClubTabs.map((name,i) => `<button ${i===index?'aria-current="page"':''} onclick="foxClubMemberTab(${i})">${I(['home','image','layers','star','bag','user'][i])} ${name}</button>`).join('')}</nav>
@@ -5386,8 +5292,8 @@ function foxClubMember(preview = false) {
 function foxClubPage() { return royalePage(false); }
 
 function foxClubPaymentPanels() {
-  return `<div class="fc-payment">${[['bag','Тестовая оплата','Демо-оформление'],['history','Продление','Только вручную'],['check','Отмена в любое время','В кабинете'],['lock','Конфиденциальность','Локальные данные']].map(([icon,label,detail]) => `${icon==='lock'?'<a class="fc-panel" href="#info-privacy">':'<div class="fc-panel">'}${I(icon)}<b>${label}</b><small>${detail}</small>${icon==='lock'?'</a>':'</div>'}`).join('')}</div>
-    <div class="fc-payment-note">Тестовая оплата · провайдер подключим позже</div>`;
+  return `<div class="fc-payment">${[['bag','Оплата','VK Донат'],['history','Продление','Условия в VK'],['check','Отмена подписки','Управление в VK'],['lock','Конфиденциальность','Банковские данные только в VK']].map(([icon,label,detail]) => `${icon==='lock'?'<a class="fc-panel" href="#info-privacy">':'<div class="fc-panel">'}${I(icon)}<b>${label}</b><small>${detail}</small>${icon==='lock'?'</a>':'</div>'}`).join('')}</div>
+    <div class="fc-payment-note">Оплата проходит во ВКонтакте</div>`;
 }
 
 const foxClubPolls = () => (S.clubPolls || []).filter(poll => !poll.archived);
@@ -13326,7 +13232,7 @@ function royalePlanArt(p){const h=heroes[p.hero];return (h&&A[h[3]])||V3['char'+
 function royaleFeatures(p){const rank=foxClubPlans.indexOf(p);return [
  ['image','Клубные иллюстрации','Опубликованные изображения соответствующего уровня'],['book','Закрытые истории','Клубные главы и истории по уровню доступа'],
  ['award','Особый кабинет · '+foxPrivateLook(p.id).name,foxPrivateLook(p.id).desc],
- ...(rank>=1?[['layers','Расширенные коллекции','Материалы BASIC и PREMIUM'],['bag','Скидка '+p.discount+'%','В тестовом магазине']]:[]),
+ ...(rank>=1?[['layers','Расширенные коллекции','Материалы BASIC и PREMIUM'],['bag','Скидка '+p.discount+'%','В магазине']]:[]),
  ...(rank===2?[['gem','VIP-материалы','Все опубликованные клубные уровни'],['sparkles','VIP Studio Vault','Особая витрина VIP-работ: откройте её после вступления']]:[])
  ];}
 function royaleOfferBody(p){const o=royaleOffers[p.id];return `<div class="roy-offer-copy"><span class="roy-sheet-eyebrow">${o.theme}</span><h3>${o.title}</h3><p>${o.lead}</p>${foxPrivatePlanPreview(p.id)}<div class="roy-offer-features">${royaleFeatures(p).map(([ic,t,d])=>`<div>${I(ic)}<span><b>${esc(t)}</b><small>${esc(d)}</small></span></div>`).join('')}</div><p class="roy-offer-note">${o.detail}</p></div>`;}
@@ -13335,26 +13241,26 @@ const royalePerks=[
  ['chapters','book','Закрытые истории','Новые страницы мира FOXIE.','История продолжается','Знакомьтесь с закрытыми главами и дополнительными историями. Каждая публикация раскрывает художественный мир FOXIE и характеры героинь.',0],
  ['collections','layers','Премиальные коллекции','Целые художественные серии.','Отдельные миры в одной коллекции','Тематические подборки соединяют образы и настроение. Смотрите опубликованные серии и выбирайте уровень, открывающий интересующие материалы.',1],
  ['status','award','Клубный статус','Ваше личное пространство.','Ваше место в FOXIE','Клубный уровень отражается в кабинете. Там можно изучать доступные материалы, историю членства и управлять сроком доступа.',1],
- ['bonus','gem','Бонусы участника','Привилегии выбранного уровня.','Приятные дополнения к творчеству','В тестовом магазине PREMIUM даёт скидку 10%, VIP — 20%. Размер скидки зависит от активного тарифа; реальной оплаты в сборке нет.',1],
- ['future','calendar','Новые открытия','Анонсы и клубные активности.','Вдохновение продолжается','Следите за календарём Studio и открывайте новые истории по мере публикации. В демонстрации можно изучить сценарии раннего доступа и клубных событий.',0]
+ ['bonus','gem','Бонусы участника','Привилегии выбранного уровня.','Приятные дополнения к творчеству','Для клубных уровней предусмотрены разные условия в магазине. Смотрите условия товара перед оформлением.',1],
+ ['future','calendar','Новые открытия','Анонсы и клубные активности.','Вдохновение продолжается','Следите за календарём Studio и открывайте новые истории по мере публикации. Следите за подтверждёнными анонсами в клубном календаре.',0]
 ];
-function royalePlans(){return `<div class="roy-plans">${foxClubPlans.map((p,i)=>{const o=royaleOffers[p.id],current=clubActive()&&S.clubTier===p.id;return `<article class="roy-plan roy-tier-${i}"><div class="roy-plan-art">${royaleArt(royalePlanArt(p),heroes[p.hero]?.[0]||p.id,false,'plan.'+p.id.toLowerCase())}<span>${I(p.icon)} ${p.id}</span></div><div class="roy-plan-body"><span class="roy-plan-note">${o.theme}</span><h3>${o.title}</h3><p>${o.line}</p><div class="roy-price">${money(p.price)} <small>/ 30 дней</small></div>${foxPrivatePlanPreview(p.id)}<ul>${(i?['Всё из '+foxClubPlans[i-1].id]:[]).concat(royaleFeatures(p).map(x=>x[1]).filter(x=>!x.startsWith('Особый кабинет ·')&&(!i||!['Клубные иллюстрации','Закрытые истории'].includes(x)))).map(b=>`<li>${I('check')}${esc(b)}</li>`).join('')}</ul>${royaleCTA(current?'Перейти в личный кабинет':'Подробнее · '+p.id,current?'profile':'pick',p.id,i===1?'roy-gold':'roy-secondary')}</div></article>`;}).join('')}</div>`;}
+function royalePlans(){return `<div class="roy-plans">${foxClubPlans.map((p,i)=>{const o=royaleOffers[p.id],current=clubActive()&&S.clubTier===p.id;return `<article class="roy-plan roy-tier-${i}" data-vk-tier="${p.id}"><div class="roy-plan-art">${royaleArt(royalePlanArt(p),heroes[p.hero]?.[0]||p.id,false,'plan.'+p.id.toLowerCase())}<span>${I(p.icon)} ${p.id}</span></div><div class="roy-plan-body"><span class="roy-plan-note">${o.theme}</span><h3>${o.title}</h3><p>${o.line}</p><div class="roy-price">${money(p.price)} <small>/ 30 дней</small></div>${foxPrivatePlanPreview(p.id)}<ul>${(i?['Всё из '+foxClubPlans[i-1].id]:[]).concat(royaleFeatures(p).map(x=>x[1]).filter(x=>!x.startsWith('Особый кабинет ·')&&(!i||!['Клубные иллюстрации','Закрытые истории'].includes(x)))).map(b=>`<li>${I('check')}${esc(b)}</li>`).join('')}</ul>${royaleCTA(current?'Перейти в личный кабинет':'Подробнее · '+p.id,current?'profile':'pick',p.id,i===1?'roy-gold':'roy-secondary')}</div></article>`;}).join('')}</div>`;}
 function royaleCompare(){return `<details class="roy-details roy-compare"><summary>Сравнить все привилегии <span>＋</span></summary><div class="roy-table-wrap"><table><thead><tr><th>Возможности</th>${foxClubPlans.map(p=>`<th>${p.id}</th>`).join('')}</tr></thead><tbody>${foxClubRows.map(([icon,name,rank],idx)=>`<tr><th>${esc(name)}</th>${foxClubPlans.map((p,i)=>`<td>${idx===5?p.discount+'%':i<rank?'—':([1,7].includes(idx)?'План':'✓')}</td>`).join('')}</tr>`).join('')}<tr><th>Стиль личного кабинета</th>${foxClubPlans.map(p=>`<td>${esc(foxPrivateLook(p.id).name)}</td>`).join('')}</tr><tr><th>VIP Studio Vault · витрина каталога</th><td>—</td><td>—</td><td>✓</td></tr></tbody></table></div></details>`;}
 function royalePage(mobile=false,adapters={}){
  const cover=foxStudioDesignValid('club.hero',S.studioDesignSlots?.['club.hero'])?S.studioDesignSlots['club.hero']:A.group||A.hero;
  const experiences=[['01','FOXIE ART','Иллюстрации','Новые образы, эмоции и выразительные детали.',V3.char0,'arts'],['02','FOXIE STORIES','Манга и комиксы','Продолжения приключений, закрытые главы и дополнительные истории.',V3.chapter,'chapters'],['03','FOXIE COLLECTIONS','Коллекции','Отдельные художественные миры, собранные в серии.',V3.gallery6,'collections'],['04','FOXIE STUDIO','FOXIE Studio','Авторские скетчи, идеи и творческие эксперименты.',A.shop2,'products']];
- const faq=[['Что открывает подписка?','Иллюстрации, главы манги, комиксы и коллекции опубликованного клубного каталога на выбранном уровне и ниже. Превью и условия доступны до оформления.'],['Как долго действует доступ?','30 дней. Продление вручную, автоматического списания нет.'],['Что происходит после оформления?','В этой сборке активируется локальный тестовый тариф. Настоящие деньги не списываются.'],['Можно ли отменить доступ?','Да, из кабинета участника. Отдельно приобретённые материалы остаются в библиотеке.'],['Когда будут новые работы?','Подтверждённые даты публикует Studio. Запланированные привилегии не являются гарантией конкретной даты.']];
+ const faq=[['Что открывает подписка?','Иллюстрации, главы манги, комиксы и коллекции опубликованного клубного каталога на выбранном уровне и ниже. Превью и условия доступны до оформления.'],['Как долго действует доступ?','Срок и условия продления показывает VK при оформлении.'],['Что происходит после оформления?','VK принимает оплату. Вернитесь в FOXIE и нажмите «Проверить доступ». Уровень пока не начисляется автоматически.'],['Можно ли отменить доступ?','Да, в настройках подписки VK Донат. Отдельно приобретённые материалы остаются в библиотеке.'],['Когда будут новые работы?','Подтверждённые даты публикует Studio. Запланированные привилегии не являются гарантией конкретной даты.']];
  return `<div class="${mobile?'fc2':'fc'} royale-host"><div class="royale" aria-label="FOXIE CLUB Obsidian Royale">
- <section class="roy-hero">${royaleArt(cover,'FOXIE Studio — мир героинь',true,'hero')}<div class="roy-hero-shade"></div><div class="roy-intro"><span class="roy-kicker"><span class="foxie-brand-mark" aria-hidden="true"></span> FOXIE STUDIO × MIDNIGHT</span><h1>FOXIE <em>CLUB</em></h1><h2>Ближе к любимым<br>героиням</h2><div class="roy-actions">${royaleCTA(clubActive()?'Перейти в личный кабинет':'Выбрать уровень доступа',clubActive()?'profile':'jump','fxPlans','roy-gold')}${royaleCTA('Посмотреть преимущества','jump','roy-explore','roy-secondary')}</div><span class="roy-demo">${clubActive()?`Ваш тестовый доступ: ${esc(S.clubTier)} · до ${foxClubDate(S.clubUntil)}`:'Демонстрационная версия · без реальных платежей'}</span></div></section>
+ <section class="roy-hero">${royaleArt(cover,'FOXIE Studio — мир героинь',true,'hero')}<div class="roy-hero-shade"></div><div class="roy-intro"><span class="roy-kicker"><span class="foxie-brand-mark" aria-hidden="true"></span> FOXIE STUDIO × MIDNIGHT</span><h1>FOXIE <em>CLUB</em></h1><h2>Ближе к любимым<br>героиням</h2><div class="roy-actions">${royaleCTA(clubActive()?'Перейти в личный кабинет':'Выбрать уровень доступа',clubActive()?'profile':'jump','fxPlans','roy-gold')}${royaleCTA('Посмотреть преимущества','jump','roy-explore','roy-secondary')}</div><span class="roy-demo">${clubActive()?`Ваш доступ: ${esc(S.clubTier)} · до ${foxClubDate(S.clubUntil)}`:'Подписка через VK Донат'}</span></div></section>
  <section class="roy-section" id="roy-explore" tabindex="-1">${royaleHead('01 / ОТКРОЙТЕ БОЛЬШЕ','Что ждёт внутри FOXIE CLUB','Четыре грани одной вселенной: от выразительного кадра до целой истории. Исследуйте иллюстрации, мангу, авторские коллекции и творчество Studio.') }<div class="roy-experiences">${experiences.map(([n,k,t,d,im,key])=>`<button class="roy-experience" type="button" data-roy="category" data-key="${key}">${royaleArt(im,'',false,'experience.'+key)}<span class="roy-exp-copy"><small>${k}</small><b>${t}</b><span>${d}</span><span class="roy-arrow">Исследовать →</span></span></button>`).join('')}</div></section>
  
  <section class="roy-section" id="roy-perks">${royaleHead('02 / ПРИВИЛЕГИИ','Искусство, которое остаётся с вами','Каждый уровень открывает свой круг возможностей. Узнайте, какие истории, образы и коллекции станут частью вашего мира FOXIE.')}<div class="roy-perks">${royalePerks.map(([key,i,t,d])=>`<button type="button" class="roy-perk" data-roy="perk" data-key="${key}" aria-haspopup="dialog">${I(i)}<b>${t}</b><small>${d}</small><span class="roy-perk-link">Подробнее <span aria-hidden="true">→</span></span></button>`).join('')}</div></section>
- <section class="roy-section" id="fxPlans" tabindex="-1">${royaleHead('03 / ВАШ УРОВЕНЬ','Выберите свой мир FOXIE','От первого знакомства до полного клубного каталога. Выберите объём доступа, который подходит именно вам. 30 дней, продление вручную.')}${adapters.pending?adapters.pending():foxClubPendingMarkup()}${royalePlans()}${royaleCompare()}</section>
+ <section class="roy-section" id="fxPlans" tabindex="-1">${royaleHead('03 / ВАШ УРОВЕНЬ','Выберите свой мир FOXIE','От первого знакомства до полного клубного каталога. Выберите свой уровень. Оформление и продление подписки проходят во ВКонтакте.')}${adapters.pending?adapters.pending():foxClubPendingMarkup()}${royalePlans()}${royaleCompare()}</section>
  <section class="roy-vault roy-vault-signature">${royaleArt(A.shop2,'',false,'vault')}<div><span class="roy-kicker">${I('gem')} VIP / STUDIO VAULT</span><span class="roy-vip-tag">ТОЛЬКО ДЛЯ VIP</span><h2>За гранью привычного</h2><p>Есть открытия, которые хочется оставить за закрытой дверью. VIP Studio Vault — отдельная витрина эксклюзивов FOXIE. Загляните внутрь после вступления и исследуйте опубликованные VIP-материалы в своём темпе.</p>${royaleCTA(clubActive()&&S.clubTier==='VIP'?'Открыть мою сокровищницу':'Узнать больше о VIP','vault','','roy-gold')}</div></section>
- <section class="roy-section" id="fc2-calendar" tabindex="-1">${royaleHead('04 / ВПЕРЕДИ НОВОЕ','Истории продолжаются','FOXIE CLUB живёт за счёт новых работ, коллекций и событий. Здесь видно, ради чего стоит возвращаться снова.') }<div class="roy-glass roy-calendar">${adapters.calendar?adapters.calendar():foxClubCalendar()}</div><div class="roy-actions">${royaleCTA('События и голосования','events','','roy-secondary')}${!mobile?royaleCTA('Весь календарь','calendar-all','','roy-secondary'):''}${royaleCTA('Релизы и клубные активности','future','','roy-secondary')}</div></section>
+ <section class="roy-section" id="fc2-calendar" tabindex="-1">${royaleHead('04 / ВПЕРЕДИ НОВОЕ','Истории продолжаются','FOXIE CLUB живёт за счёт новых работ, коллекций и событий. Здесь видно, ради чего стоит возвращаться снова.') }<div class="roy-glass roy-calendar">${adapters.calendar?adapters.calendar():foxClubCalendar()}</div><div class="roy-actions">${!mobile?royaleCTA('Весь календарь','calendar-all','','roy-secondary'):''}</div></section>
  <section class="roy-section">${royaleHead('05 / ЛИЧНОЕ ПРОСТРАНСТВО','Ваш мир внутри FOXIE','Ваши коллекции, открытые истории и привилегии — в одном личном пространстве. Возвращайтесь к любимому творчеству в любое время действия доступа.') }<div class="roy-member-card">${royaleArt(A.hero,'',false,'lounge')}<div><span class="roy-kicker">MEMBER LOUNGE</span><h3>${clubActive()?'С возвращением в клуб':'Знакомство с кабинетом'}</h3><p>${clubActive()?'Ваш уровень: '+esc(S.clubTier):'Предпросмотр для гостя. Вы можете изучить интерфейс до оформления.'}</p>${royaleCTA(clubActive()?'Перейти в личный кабинет':'Предпросмотр клуба',clubActive()?'profile':'member','','roy-gold')}</div></div></section>
- <section class="roy-section">${royaleHead('06 / БЕЗ СОМНЕНИЙ','Всё прозрачно и понятно','Вы знаете, какие материалы открывает ваш уровень, сколько стоит доступ и как им управлять.') }<div class="roy-trust"><span>${I('check')} Понятная цена</span><span>${I('history')} Ручное продление</span><span>${I('lock')} Без ввода банковских данных в демо</span></div>${faq.map(([q,a])=>`<details class="roy-details"><summary>${q}<span>＋</span></summary><p>${a}</p></details>`).join('')}<a class="roy-policy" href="#info-privacy">Политика и конфиденциальность →</a></section>
- <section class="roy-final"><span class="roy-kicker">${I('crown')} FOXIE CLUB</span><h2>Есть прекрасное,<br>которое стоит открыть.</h2><p>Каждая история — маленькое путешествие. Каждый арт — новый взгляд на знакомую героиню. Найдите коллекции, которые хочется рассматривать снова, и откройте своё личное пространство вдохновения в FOXIE CLUB.</p>${royaleCTA(clubActive()?'Перейти в личный кабинет':'Выбрать свой уровень',clubActive()?'profile':'jump','fxPlans','roy-gold')}<small>Тестовая версия · состав доступа зависит от тарифа</small></section></div></div>`;
+ <section class="roy-section">${royaleHead('06 / БЕЗ СОМНЕНИЙ','Всё прозрачно и понятно','Вы знаете, какие материалы открывает ваш уровень, сколько стоит доступ и как им управлять.') }<div class="roy-trust"><span>${I('check')} Понятная цена</span><span>${I('history')} Управление в VK</span><span>${I('lock')} Оплата на стороне VK</span></div>${faq.map(([q,a])=>`<details class="roy-details"><summary>${q}<span>＋</span></summary><p>${a}</p></details>`).join('')}<a class="roy-policy" href="#info-privacy">Политика и конфиденциальность →</a></section>
+ <section class="roy-final"><span class="roy-kicker">${I('crown')} FOXIE CLUB</span><h2>Есть прекрасное,<br>которое стоит открыть.</h2><p>Каждая история — маленькое путешествие. Каждый арт — новый взгляд на знакомую героиню. Найдите коллекции, которые хочется рассматривать снова, и откройте своё личное пространство вдохновения в FOXIE CLUB.</p>${royaleCTA(clubActive()?'Перейти в личный кабинет':'Выбрать свой уровень',clubActive()?'profile':'jump','fxPlans','roy-gold')}<small>Состав доступа зависит от уровня подписки</small></section></div></div>`;
 }
 function royaleDialog(title,body){
  const label=String(title||'FOXIE CLUB'), raw=String(body||''), probe=(label+' '+raw).toLowerCase();
@@ -13362,8 +13268,8 @@ function royaleDialog(title,body){
  let points=['Реальные опубликованные материалы','Уровень доступа указан заранее','Примеры можно изучить до оформления'];
  let kind='collection';
  if(/будущ|ранний доступ|голосован/.test(probe)){
-  kind='future';lead='Здесь собраны демонстрации функций, которые рассматриваются для будущих выпусков FOXIE. Это концепция, а не действующая привилегия.';
-  points=['Демонстрационный сценарий','Без фиктивных дат релиза','Будущие функции не включены в текущие права'];
+  kind='future';lead='Это планы для будущих выпусков FOXIE, а не действующие привилегии.';
+  points=['Планы FOXIE','Без фиктивных дат релиза','Будущие функции не включены в текущие права'];
  }else if(/vault|сокровищниц|vip/.test(probe)){
   kind='vault';lead='Отдельное пространство для опубликованных VIP-работ. Самое интересное — исследовать каталог самостоятельно.';
   points=['Доступ только на уровне VIP','Особые материалы клубного каталога','Состав обновляется публикациями Studio'];
@@ -13418,15 +13324,15 @@ const bill=plan=>`${money(plan.price)} / 30 дней`;
 const membershipLabel=()=>foxClubStatus()+(clubActive()&&S.clubTier?' · '+S.clubTier:'');
 const until=()=>S.clubUntil?foxClubDate(S.clubUntil):'без указанной даты';
 function banner(){return clubActive()?link('Перейти в личный кабинет','profile'):btn('Выбрать тариф','scroll','fc2-plans');}
-const perks=[['image','Эксклюзивные иллюстрации','Закрытые иллюстрации и скетчи'],['book','Ранний доступ к главам','В планах'],['lock','Закрытые истории','Главы по тарифу'],['layers','Премиальные коллекции','Подборки и наборы'],['gem','Скидки и бонусы','До '+Math.max(...plans.map(p=>p.discount))+'% в тестовом магазине'],['star','Особый статус','Уровень в профиле'],['award','Клубные события','Опросы FOXIE Studio']];
+const perks=[['image','Эксклюзивные иллюстрации','Закрытые иллюстрации и скетчи'],['book','Ранний доступ к главам','В планах'],['lock','Закрытые истории','Главы по тарифу'],['layers','Премиальные коллекции','Подборки и наборы'],['gem','Скидки и бонусы','До '+Math.max(...plans.map(p=>p.discount))+'% в магазине'],['star','Особый статус','Уровень в профиле'],['award','Клубные события','Опросы FOXIE Studio']];
 function planCards(){
   return plans.map((p,i)=>{
     const current=clubActive()&&S.clubTier===p.id;
-    return `<article class="fc2-plan ${i===1?'fc2-premium':''}" data-mg-tier="${text(p.id)}">${photo(V3['char'+p.hero])}<div>${i===1?'<small>★ Рекомендуемый</small>':''}<h3>${I(p.icon)} ${p.id}</h3><p>${text(p.title)}</p><strong>${bill(p)}</strong><p>Тестовая скидка: ${p.discount}%</p><ul>${rows.filter(([, ,min])=>min<=i).map(([,name])=>`<li>${text(name)}</li>`).join('')}</ul>${current?link('Личный кабинет','profile'):btn(clubActive()?'Сменить на '+p.id:'Выбрать '+p.id,'pick',p.id)}</div></article>`;
+    return `<article class="fc2-plan ${i===1?'fc2-premium':''}" data-mg-tier="${text(p.id)}">${photo(V3['char'+p.hero])}<div>${i===1?'<small>★ Рекомендуемый</small>':''}<h3>${I(p.icon)} ${p.id}</h3><p>${text(p.title)}</p><strong>${bill(p)}</strong><p>Клубная скидка: ${p.discount}%</p><ul>${rows.filter(([, ,min])=>min<=i).map(([,name])=>`<li>${text(name)}</li>`).join('')}</ul>${current?link('Личный кабинет','profile'):btn(clubActive()?'Сменить на '+p.id:'Выбрать '+p.id,'pick',p.id)}</div></article>`;
   }).join('');
 }
 function compare(){
-  return shell(`<header class="fc2-compare-head"><span>FOXIE CLUB</span><h1 tabindex="-1">Сравнение тарифов</h1><p>Все цены тестовые. Продление только вручную.</p></header>`+`<div class="fc2-bar">${link('← FOXIE CLUB','club')}</div>`+panel('Что входит',`<table class="fc2-compare"><thead><tr><th scope="col">Возможности</th>${plans.map(p=>`<th scope="col">${p.id}</th>`).join('')}</tr></thead><tbody><tr><th scope="row">Цена / 30 дней</th>${plans.map(p=>`<td>${money(p.price)}</td>`).join('')}</tr>${rows.map(([icon,label,min],idx)=>`<tr><th scope="row">${I(icon)} ${text(label)}</th>${plans.map((p,i)=>`<td>${idx===5?p.discount+'%':i<min?'—':'✓'}</td>`).join('')}</tr>`).join('')}</tbody></table>`));
+  return shell(`<header class="fc2-compare-head"><span>FOXIE CLUB</span><h1 tabindex="-1">Сравнение тарифов</h1><p>Подписка оформляется в VK Донат.</p></header>`+`<div class="fc2-bar">${link('← FOXIE CLUB','club')}</div>`+panel('Что входит',`<table class="fc2-compare"><thead><tr><th scope="col">Возможности</th>${plans.map(p=>`<th scope="col">${p.id}</th>`).join('')}</tr></thead><tbody><tr><th scope="row">Цена / 30 дней</th>${plans.map(p=>`<td>${money(p.price)}</td>`).join('')}</tr>${rows.map(([icon,label,min],idx)=>`<tr><th scope="row">${I(icon)} ${text(label)}</th>${plans.map((p,i)=>`<td>${idx===5?p.discount+'%':i<min?'—':'✓'}</td>`).join('')}</tr>`).join('')}</tbody></table>`));
 }
 const releaseId=i=>i.id;
 const releases=()=>[...new Map(foxClubReleases().map(i=>[releaseId(i),i])).values()];
@@ -13458,16 +13364,13 @@ function bonusLinks(){
 function faq(){
   return [
   ['Что входит в клуб?','Материалы согласно выбранному тарифу. Состав меняется вместе с каталогом FOXIE Studio.'],
-  ['Как происходит оплата?','Это локальный тест. Деньги не списываются, банковские карты не нужны.'],
-  ['Подписка сама продлевается?','Нет. Продление только вручную из кабинета.'],
-  ['Что будет при отмене?','Клубные права прекращаются. Материалы, отдельно приобретённые в тестовом магазине, остаются в библиотеке.'],
+  ['Как происходит оплата?','Оплата проходит во ВКонтакте. FOXIE не запрашивает банковские данные.'],
+  ['Подписка сама продлевается?','Условия продления указаны при оформлении в VK.'],
+  ['Что будет при отмене?','Управляйте подпиской в VK. Отдельно приобретённые материалы остаются в библиотеке.'],
   ['Когда выходит новый контент?','Подтверждённые даты появляются в календаре после публикации в FOXIE Studio.']
   ].map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('');
 }
-function pending(){
-  const p=S.clubPending;
-  return p&&plans.some(x=>x.id===p.plan)?`<p>Ожидает подтверждения: ${text(p.plan)}.</p>${btn('Продолжить оформление',p.renew?'renew':'pick',p.plan)}`:'';
-}
+function pending(){return '';}
 function page(){return royalePage(true,{calendar,pending});}
 
 function collectionLinks(){
@@ -13483,8 +13386,8 @@ function member(){
     body=panel(tab===1?'Контент клуба':'Бонусы героинь',`<label>Героиня <select data-fc2-change="hero">${['Все',...heroes.map(i=>i[0])].map(v=>`<option${v===hero?' selected':''}>${text(v)}</option>`).join('')}</select></label>${materials(visible.filter(i=>!h||foxHeroLinked(i,h)))}`);
   }
   if(tab===2)body=panel('Коллекции клуба',collectionLinks()+(collection?`<h3>${text(collection)}</h3>${materials(visible.filter(i=>i.collections?.includes(collection)))}`:''));
-  if(tab===4)body=panel('Клубный магазин',`<p>${registered?'Тестовая скидка '+(p?.discount||0)+'%.':'Гостевой доступ. Скидка появится после активации подходящего тарифа.'}</p>${link('В магазин','shop')}`);
-  if(tab===5)body=panel('Настройки членства',`<p>${text(membershipLabel())}${registered?' · до '+until():''}</p>${registered&&p?`${btn('Продлить тестовый тариф','renew',p.id)}${btn('Отключить подписку','cancel')}`:''}${link('Посмотреть тарифы','club')}${pending()}<h3>История тестовых членств</h3>${history?`<ul>${history}</ul>`:'<p>История пока пуста.</p>'}`);
+  if(tab===4)body=panel('Клубный магазин',`<p>${registered?'Клубная скидка '+(p?.discount||0)+'%.':'Гостевой доступ. Скидка появится после активации подходящего тарифа.'}</p>${link('В магазин','shop')}`);
+  if(tab===5)body=panel('Настройки членства',`<p>${text(membershipLabel())}${registered?' · до '+until():''}</p>${registered&&p?`${btn('Управлять тарифом в VK','renew',p.id)}${btn('Открыть сообщество в VK','cancel')}`:''}${link('Посмотреть тарифы','club')}${pending()}<h3>История доступа</h3>${history?`<ul>${history}</ul>`:'<p>История пока пуста.</p>'}`);
   return shell(h('Управление FOXIE CLUB',registered?text(membershipLabel()):'Гостевой доступ',cabinetCover())
     +`<div class="fc2-bar">${link('← FOXIE CLUB','club')}${registered?link('Личный кабинет','profile'):''}</div><nav class="fc2-tabs" aria-label="Кабинет клуба">${foxClubTabs.map((name,i)=>btn(name,'tab',String(i),i===tab?'aria-current="page"':'')).join('')}</nav><div data-fc2-member>${body}</div>`);
 }
@@ -13536,14 +13439,10 @@ function refresh(b){
   if(a)[...document.querySelectorAll('.fc2 [data-fc2]')].find(el=>el.dataset.fc2===a&&el.dataset.key===k)?.focus({preventScroll:true});
 }
 function pick(id,renew,b){
-  const p=plans.find(x=>x.id===id);if(!p)return;
-  const snapshot=stateStamp(), old=clubActive()?S.clubTier:null;
-  if(renew&&old!==id){sheet('Продление недоступно','<p>Текущий тариф изменился или истёк. Выберите тариф заново.</p>',b);return;}
-  if(!renew&&old===id){foxOpenPersonalCabinet();return;}
-  const action=renew?'Продление добавит 30 дней к действующему сроку.':old?'Смена '+old+' → '+p.id+'. Новый период 30 дней без перерасчёта.':'Тестовый доступ на 30 дней.';
-  sheet('Ваш доступ · '+id,`${royaleOfferBody(p)}<div class="roy-terms"><div><span>Доступ на 30 дней</span><strong>${money(p.price)}</strong></div><p>${text(action)} Продление вручную. Деньги не списываются.</p>${foxClubPendingMatches(id,renew)?'<p>Ожидает подтверждения. Права пока не изменены.</p>':''}</div>
-    ${btn('Активировать тестовый '+id,'confirm',id)}<details class="roy-test-options"><summary>Тестовые сценарии</summary>${btn('Симулировать ожидание','pending',id)}${btn('Симулировать отказ','refuse',id)}</details>${btn('Отмена','abandon',id)}`,b);
-  dialog.dataset.renew=String(renew);dialog.dataset.stamp=snapshot;
+  if (!plans.some(p=>p.id===id))return;
+  if (dialog?.open)close(()=>window.foxieVkDonut?.open(b,'club','purchase',id));
+  else if(window.foxieVkDonut)window.foxieVkDonut.open(b,'club','purchase',id);
+  else go('club');
 }
 const stateStamp=()=>JSON.stringify([clubActive(),S.clubTier||null,S.clubUntil||null,S.clubEndedAt||null]);
 async function saveChange(fn,b,onSuccess){
@@ -13552,26 +13451,6 @@ async function saveChange(fn,b,onSuccess){
   try{if(await commitV4(fn)){if(dialog?.open&&b.isConnected)onSuccess();}else notice('Изменение не сохранено. Предыдущий доступ сохранён.');}
   finally{flight=false;if(b.isConnected)b.disabled=false;}
 }
-function membership(a,id,b){
-  const renew=dialog.dataset.renew==='true', now=Date.now();
-  if(dialog.dataset.stamp!==stateStamp()){notice('Доступ изменился. Откройте оформление заново.');return;}
-  if(a==='confirm'){
-    const old=clubActive()?S.clubTier:null;
-    if(!plans.some(p=>p.id===id)||(renew?old!==id:old===id))return;
-    const end=(renew?Math.max(now,Number(S.clubUntil)||0):now)+foxClubPeriod;
-    saveChange(()=>{S.club=true;S.clubTier=id;S.clubUntil=end;S.clubEndedAt=null;delete S.clubPending;S.clubHistory=[{id:uid(),plan:id,at:now,until:end,action:renew?'renew':'activation'},...(S.clubHistory||[])];},b,()=>{
-      royaleActivated=id;royaleTrack('demo_activation',id);tab=renew?5:0;close(()=>{if(!renew)foxOpenPersonalCabinet();else if(route()==='club-member')refresh();else go('club-member');});
-    });
-  }
-  if(a==='pending')saveChange(()=>{S.clubPending={plan:id,renew,at:now};},b,()=>{refresh();notice('Ожидает подтверждения. Доступ не изменён.');});
-  if(a==='refuse'||a==='abandon'){
-    const next=()=>{refresh();if(a==='refuse')notice('Тестовая оплата отклонена. Доступ не изменён.');else close();};
-    if(foxClubPendingMatches(id,renew))saveChange(()=>{delete S.clubPending;},b,next);else next();
-  }
-  if(a==='finish-cancel'&&clubActive()){
-    saveChange(()=>{S.clubHistory=[{id:uid(),plan:S.clubTier,at:now,action:'cancel'},...(S.clubHistory||[])];S.club=false;S.clubEndedAt=now;delete S.clubPending;},b,()=>close(()=>refresh()));
-  }
-}
 function openMaterial(id){
   const i=byId(id);if(!i||!foxPublic(i))return;
   const k=recordKind(i);
@@ -13579,7 +13458,7 @@ function openMaterial(id){
 }
 function eventSheet(b){
   const polls=foxClubPolls(), live=clubActive();
-  sheet('События и голосования',`<div class="roy-sheet-marketing"><span class="roy-sheet-eyebrow">FOXIE CLUB COMMUNITY</span><p class="roy-sheet-lead">Ещё больше вовлечения в мир FOXIE: события, активности и демонстрация того, как может выглядеть живой клубный опыт.</p></div><p>Виден только ваш локальный выбор. Общей статистики нет.</p>${polls.map(p=>`<form data-fc2-poll="${text(p.id)}"><fieldset ${live?'':'disabled'}><legend>${text(p.title)}</legend>${p.options.map((o,i)=>`<label class="fc2-option"><input type="radio" required name="vote" value="${i}" ${S.clubVotes?.[p.id]===i?'checked':''}> ${text(o)}</label>`).join('')}<button class="fc2-button" type="submit">Сохранить выбор</button>${S.clubVotes?.[p.id]!=null?btn('Убрать голос','unvote',p.id):''}</fieldset></form>`).join('')||'<p>Открытых голосований пока нет.</p>'}${live?'':'<p>Голосование доступно участникам клуба.</p>'}`,b);
+  sheet('События и голосования',`<div class="roy-sheet-marketing"><span class="roy-sheet-eyebrow">FOXIE CLUB COMMUNITY</span><p class="roy-sheet-lead">Анонсы событий и клубных активностей FOXIE.</p></div><p>Виден только ваш локальный выбор. Общей статистики нет.</p>${polls.map(p=>`<form data-fc2-poll="${text(p.id)}"><fieldset ${live?'':'disabled'}><legend>${text(p.title)}</legend>${p.options.map((o,i)=>`<label class="fc2-option"><input type="radio" required name="vote" value="${i}" ${S.clubVotes?.[p.id]===i?'checked':''}> ${text(o)}</label>`).join('')}<button class="fc2-button" type="submit">Сохранить выбор</button>${S.clubVotes?.[p.id]!=null?btn('Убрать голос','unvote',p.id):''}</fieldset></form>`).join('')||'<p>Открытых голосований пока нет.</p>'}${live?'':'<p>Голосование доступно участникам клуба.</p>'}`,b);
 }
 function vote(id,n,b){
   const poll=foxClubPolls().find(p=>p.id===id);
@@ -13620,10 +13499,7 @@ document.addEventListener('click',e=>{
     }
   }else if(a==='month'){month+=Number(key);period='month';refresh(b);}
   else if(a==='pick'||a==='renew')pick(key,a==='renew',b);
-  else if(a==='cancel'&&clubActive()){
-    sheet('Отключить тестовый тариф?',`<div class="roy-sheet-marketing"><span class="roy-sheet-eyebrow">УПРАВЛЕНИЕ ДОСТУПОМ</span><p class="roy-sheet-lead">Вы всегда контролируете свой доступ. Если отключить тариф, подписочный доступ завершится, а отдельно приобретённые материалы сохранятся.</p></div><p>Доступ по подписке завершится сейчас. Отдельные покупки сохранятся.</p>${btn('Отключить тариф','finish-cancel')}`,b);
-    dialog.dataset.stamp=stateStamp();
-  }else if(['confirm','pending','refuse','abandon','finish-cancel'].includes(a))membership(a,key,b);
+  else if(a==='cancel')foxClubCancel();
   else if(a==='material'){if(dialog?.open)close(()=>openMaterial(key));else openMaterial(key);}
   else if(a==='events')eventSheet(b);
   else if(a==='unvote')vote(key,null,b);
@@ -15766,4 +15642,4 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
 #app .roy-kicker .foxie-brand-mark{width:30px;height:32px}
 @media(max-width:360px){body>header nav #logo.foxie-brand-wide{width:95px!important}}
 </style>
-<script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script><link rel="stylesheet" href="./foxie-interface-editor.css?v=stage1"><script type="module" src="./foxie-interface-bootstrap.mjs?v=fox-loader3-stage1"></script><script src="./foxie-account-news.js?v=account-vk-club2"></script><script defer src="./vk-donut-pilot/panel.js?v=club2"></script><script src="./foxie-studio-art-news.js?v=content1"></script><link rel="stylesheet" href="./foxie-club-members.css?v=1"><script src="./foxie-club-members.js?v=1"></script><script src="./foxie-gallery-studio.js?v=server-first1"></script><script src="./foxie-living-feed-news.js?v=rank1"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=2"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=content1"></script><script src="./foxie-studio-content.js?v=content1"></script><script src="./foxie-shop-load.js?v=gated2"></script><script src="./foxie-hero-content.js?v=2"></script></body></html>
+<script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script><link rel="stylesheet" href="./foxie-interface-editor.css?v=stage1"><script type="module" src="./foxie-interface-bootstrap.mjs?v=fox-loader3-stage1"></script><script src="./foxie-account-news.js?v=account-vk-club2"></script><script defer src="./vk-donut-pilot/panel.js?v=club3"></script><script src="./foxie-studio-art-news.js?v=content1"></script><link rel="stylesheet" href="./foxie-club-members.css?v=1"><script src="./foxie-club-members.js?v=1"></script><script src="./foxie-gallery-studio.js?v=server-first1"></script><script src="./foxie-living-feed-news.js?v=rank1"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=2"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=content1"></script><script src="./foxie-studio-content.js?v=content1"></script><script src="./foxie-shop-load.js?v=gated2"></script><script src="./foxie-hero-content.js?v=2"></script></body></html>
