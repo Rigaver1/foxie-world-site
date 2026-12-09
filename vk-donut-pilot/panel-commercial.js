@@ -25,6 +25,9 @@ function offerUrl(plan){
  const u=new URL(community);u.searchParams.set('w','donut_payment-240755451');u.searchParams.set('levelId',String(offerIds[plan]));return u.href;
 }
 const labels={
+ vk_cancelled:'Подтверждение в VK отменено. Можно попробовать ещё раз.',
+ vk_binding_required:'Сначала подключи VK ID к аккаунту FOXIE.',
+ vk_check_unavailable:'VK Донат не ответил. Попробуй проверить ещё раз.',
  active:'ВК подтвердил действующую подписку, но не вернул точный уровень. Доступ пока не изменён.',
  not_subscribed:'Действующая подписка на наше сообщество не найдена.',
  unconfirmed:'ВК не подтвердил подписку этим способом. Это не значит, что её нет.',
@@ -45,6 +48,7 @@ const labels={
  TimeoutError:'Сервер не ответил вовремя. Попробуй ещё раз.',
  foxie_auth_unavailable:'Сервер входа временно недоступен. Попробуй ещё раз.'
 };
+let clubReturnResult=null;
 let callback,savedUi,epoch=0,available=false,bound=false,eligible=false,confirmedSubscription=false;
 const track=(name,plan)=>window.royaleTrack?.(name,plan);
 addEventListener('foxie:feed-account-change',()=>{confirmedSubscription=false;if(!account.isSignedIn())hideBindingSuccess();});
@@ -76,6 +80,7 @@ html body :is(#foxieRoyalSheet#foxieRoyalSheet,#dialog#dialog) .fox-club-detail-
 html body :is(#foxieRoyalSheet#foxieRoyalSheet,#dialog#dialog) .fox-club-detail-actions button[data-vk-detail]:hover{background:#914564!important}
 .fox-club-detail-actions button:focus-visible{outline:2px solid #eba1c4;outline-offset:2px}
 @media(max-width:440px){.fox-club-detail-actions button{flex:1 1 134px}}
+[data-vk-detail][hidden]{display:none!important}
 [data-vk-access],#foxie-vk-panel [data-vk-access-state]{margin:10px 0 0;font:550 14px/1.5 system-ui;color:#e3cfd9}
 [data-vk-access-state=denied],[data-vk-access-state=error],#foxie-vk-panel [data-vk-access-state=denied],#foxie-vk-panel [data-vk-access-state=error]{color:#ffabab}
 [data-vk-access-state=granted],#foxie-vk-panel [data-vk-access-state=granted]{color:#a8f0c1}
@@ -113,9 +118,16 @@ async function run(action,payload,initial='Связываемся с FOXIE…',q
    if(returnToProfile)url.hash=returnHash;
    returnToProfile=false;
    history.replaceState(history.state,'',url);
+   if(source==='club'&&tier)restoreClubDetail(tier,null);
    if(source==='profile')window.dispatchEvent(new HashChangeEvent('hashchange'));
    if(dlg.open)dlg.close();
    showBindingSuccess();
+   return;
+  }
+  if(action==='finish'&&quietReturn&&source==='club'&&tier&&mode==='diagnostic'){
+   const url=new URL(location.href);url.searchParams.delete('vk-pilot');
+   history.replaceState(history.state,'',url);
+   restoreClubDetail(tier,result);
    return;
   }
   if(quietReturn&&!dlg.open)dlg.showModal();
@@ -139,12 +151,20 @@ function open(from,area='club',intent='check',requestedTier=null,forced=false){
  if(!forced&&!account.isSignedIn()){account.openLogin(from);return;}
  opener=from;source=area==='profile'?'profile':'club';
  if(!forced&&source==='profile')returnHash=from?.closest('[data-foxie-profile-vk-overview]')?'#profile':'#profile-settings';
- mode=['purchase','bind','check'].includes(intent)?intent:'check';
+ mode=['purchase','bind','check','diagnostic'].includes(intent)?intent:'check';
  tier=Object.hasOwn(offerIds,requestedTier)?requestedTier:null;
  available=bound=eligible=false;paint();
  const quietReturn=callback&&!callback.cancelled&&Date.now()-callback.at<120000;
  if(!quietReturn&&!dlg.open)dlg.showModal();
- if(callback?.cancelled){callback=null;void run('status');return;}
+ if(callback?.cancelled){
+  callback=null;
+  if(source==='club'&&tier&&mode==='diagnostic'){
+   const url=new URL(location.href);url.searchParams.delete('vk-pilot');history.replaceState(history.state,'',url);
+   if(dlg.open)dlg.close();
+   restoreClubDetail(tier,{result:'vk_cancelled'});
+  }else void run('status');
+  return;
+ }
  if(callback&&Date.now()-callback.at<120000){const payload=callback;callback=null;void run('finish',payload,'Подтверждаем возврат из VK…',true);return;}
  callback=null;void run('status');
 }
@@ -234,13 +254,101 @@ async function startPurchase(button,host,plan){
  finally{button.disabled=false;}
 }
 addEventListener('pageshow',()=>{document.querySelectorAll('[data-vk-purchase-status]').forEach(n=>{if(n.textContent==='Открываем оформление…')n.textContent='';});});
-document.addEventListener('click',event=>{
+const planControls=new WeakMap();
+const detailSelector='[data-fox-club-detail]';
+function stateOf(host){
+ let state=planControls.get(host);
+ if(!state){
+  const feedback=host.nextElementSibling;
+  state={pending:false,busy:false,loaded:false,feedback};
+  planControls.set(host,state);
+ }
+ return state;
+}
+function showControl(host,name,label){
+ const button=host.querySelector('button[data-vk-detail]:not([data-vk-detail=purchase])');
+ if(button){button.dataset.vkDetail=name;button.textContent=label;button.disabled=name==='loading';}
+}
+async function prepareDetail(host){
+ if(!host?.isConnected)return;
+ const state=stateOf(host);
+ if(state.pending)return;
+ state.pending=true;state.loaded=false;state.bound=false;state.canBuy=false;
+ const purchase=host.querySelector('[data-vk-detail=purchase]');
+ purchase.hidden=true;
+ showControl(host,'loading','Проверяем VK ID…');
+ try{
+  if(!account.isSignedIn()){
+   showControl(host,'login','Войти в FOXIE');return;
+  }
+  const link=await account.vkDonutPilotRequest('status');
+  if(!host.isConnected||!account.isSignedIn())return;
+  if(link?.available!==true||typeof link.bound!=='boolean'||link.error)throw Error('Binding unavailable');
+  state.loaded=true;state.bound=link.bound;state.canBuy=link.purchaseAvailable===true;
+  showControl(host,link.bound?'verify':'bind',link.bound?'Проверить доступ':'Подключить VK ID');
+  if(clubReturnResult?.plan===host.dataset.foxClubDetail){
+   const output=clubReturnResult.output;clubReturnResult=null;
+   if(output){
+    if(output.result==='active')confirmedSubscription=true;
+    if(output.result==='not_subscribed')confirmedSubscription=false;
+    const known=Object.hasOwn(offerIds,output.knownTier)?output.knownTier:null;
+    const resultText=known&&output.result==='active'?'VK подтвердил подписку '+known+'. Доступ FOXIE пока не изменён.':labels[output.result||output.error]||'Проверку завершить не удалось. Попробуй ещё раз.';
+    clubCheckMessage(state.feedback,output.result==='active'?'granted':output.result==='not_subscribed'?'denied':'error',resultText);
+    if(output.result==='active')track('club_subscription_verified',known);
+    purchase.hidden=!(output.result==='not_subscribed'&&state.canBuy);
+   }else clubCheckMessage(state.feedback,'granted','VK ID подключён. Теперь можно проверить доступ.');
+  }else if(!state.feedback.dataset.vkAccessState){
+   state.feedback.textContent=link.bound?'Проверим действующую подписку в VK. Деньги не спишутся.':'Подключи свой VK ID. После привязки мы проверим подписку автоматически.';
+  }
+ }catch{
+  showControl(host,'retry','Повторить');
+  clubCheckMessage(state.feedback,'error','Не удалось проверить привязку VK ID.');
+ }finally{state.pending=false;}
+}
+function restoreClubDetail(plan,output){
+ clubReturnResult={plan,output};
+ let tries=0;
+ const attempt=()=>{
+  const existing=[...document.querySelectorAll(detailSelector)].find(x=>x.dataset.foxClubDetail===plan&&x.getClientRects().length);
+  if(existing){if(!stateOf(existing).pending)void prepareDetail(existing);return;}
+  const trigger=[...document.querySelectorAll('[data-fc2=pick]')].find(x=>x.dataset.key===plan&&x.getClientRects().length);
+  if(trigger){trigger.click();return;}
+  if(++tries<26)setTimeout(attempt,75);
+  else if(typeof window.foxClubOpenCheckout==='function')window.foxClubOpenCheckout(plan);
+ };
+ setTimeout(attempt,0);
+}
+const detailsObserver=new MutationObserver(records=>{
+ for(const record of records)for(const node of record.addedNodes)if(node.nodeType===1){
+  if(node.matches(detailSelector))void prepareDetail(node);
+  for(const host of node.querySelectorAll(detailSelector))void prepareDetail(host);
+ }
+});
+detailsObserver.observe(document.body,{childList:true,subtree:true});
+document.querySelectorAll(detailSelector).forEach(host=>void prepareDetail(host));
+addEventListener('foxie:feed-account-change',()=>document.querySelectorAll(detailSelector).forEach(host=>{if(!account.isSignedIn()||!stateOf(host).loaded)void prepareDetail(host);}));
+document.addEventListener('click',async event=>{
  const button=event.target.closest('button[data-vk-detail]');
- const host=button?.closest('[data-fox-club-detail]');
- if(!host||!Object.hasOwn(offerIds,host.dataset.foxClubDetail))return;
+ const host=button?.closest(detailSelector),plan=host?.dataset.foxClubDetail;
+ if(!host||!Object.hasOwn(offerIds,plan))return;
  const intent=button.dataset.vkDetail;
- if(intent==='check'){void verifyClubAccess(button,host,host.dataset.foxClubDetail);return;}
- if(intent==='purchase')void startPurchase(button,host,host.dataset.foxClubDetail);
+ if(intent==='login'){account.openLogin(button);return;}
+ if(intent==='retry'){delete stateOf(host).feedback.dataset.vkAccessState;void prepareDetail(host);return;}
+ const state=stateOf(host);
+ if(intent==='purchase'){if(!button.hidden&&state.canBuy)void startPurchase(button,host,plan);return;}
+ if(!['bind','verify'].includes(intent)||state.busy||!state.loaded||!account.isSignedIn())return;
+ state.busy=true;button.disabled=true;
+ try{
+  if(intent==='verify')track('club_access_check',plan);
+  const result=await account.vkDonutPilotRequest('start',{purpose:intent==='bind'?'bind_check':'linked_check'});
+  if(!host.isConnected||!account.isSignedIn())return;
+  if(!result?.authorizeUrl){clubCheckMessage(state.feedback,'error',labels[result?.error]||'Не удалось открыть VK. Попробуй ещё раз.');return;}
+  const url=new URL(result.authorizeUrl);
+  if(url.origin!=='https://id.vk.ru'||url.pathname!=='/authorize')throw Error('Invalid VK URL');
+  sessionStorage.setItem(uiKey,JSON.stringify({source:'club',mode:'diagnostic',tier:plan,at:Date.now()}));
+  location.assign(url);
+ }catch{clubCheckMessage(state.feedback,'error','Не удалось открыть VK. Попробуй ещё раз.');}
+ finally{state.busy=false;button.disabled=false;}
 });
 if(callback||new URLSearchParams(location.search).get('vk-pilot')==='1'){
  if(savedUi&&Date.now()-savedUi.at<600000){
@@ -368,3 +476,4 @@ if(callback||new URLSearchParams(location.search).get('vk-pilot')==='1'){
  window.addEventListener('pageshow',event=>{if(event.persisted)recheck();});
  mount();
 })();
+
