@@ -48,6 +48,12 @@ const style=document.createElement('style'); style.textContent=`
 [data-vk-card-actions] button:hover,#foxie-vk-panel a[data-pay]:hover{background:#914564!important}
 [data-vk-card-actions] button:focus-visible,#foxie-vk-panel a[data-pay]:focus-visible{outline:2px solid #eba1c4;outline-offset:2px}
 #foxie-vk-panel a[data-pay]{align-self:flex-start;margin:0 0 14px}
+.fox-club-detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+html body :is(#foxieRoyalSheet#foxieRoyalSheet,#dialog#dialog) .fox-club-detail-actions button[data-vk-detail]{font:600 14px/1.3 system-ui;min-height:44px;background:#342131!important;color:#ffe9f5!important;border:1px solid #bb789b80!important;border-radius:12px;padding:8px 13px;box-shadow:none!important;text-decoration:none}
+html body :is(#foxieRoyalSheet#foxieRoyalSheet,#dialog#dialog) .fox-club-detail-actions button[data-vk-detail=purchase]{background:#75334f!important;color:#fff4f9!important}
+html body :is(#foxieRoyalSheet#foxieRoyalSheet,#dialog#dialog) .fox-club-detail-actions button[data-vk-detail]:hover{background:#914564!important}
+.fox-club-detail-actions button:focus-visible{outline:2px solid #eba1c4;outline-offset:2px}
+@media(max-width:440px){.fox-club-detail-actions button{flex:1 1 134px}}
 #foxie-vk-panel pre{white-space:pre-wrap;overflow-wrap:anywhere}
 `;document.head.append(style);
 const dlg=document.createElement('dialog');dlg.id='foxie-vk-panel';
@@ -108,27 +114,13 @@ check.onclick=()=>run('start',{purpose:'check'},'Подготавливаем в
 bind.onclick=()=>run('start',{purpose:'bind'},'Подготавливаем привязку VK ID…');
 unlink.onclick=()=>{if(window.confirm('Отвязать VK ID от этого аккаунта FOXIE?'))void run('unlink');};
 Object.defineProperty(window,'foxieVkDonut',{value:Object.freeze({open:(from,area,mode,tier)=>open(from,area,mode,tier)}),writable:false});
-function mount(){
- const plans=document.querySelector('#app #fxPlans');
- if(!plans)return;
- for(const card of plans.querySelectorAll('[data-vk-tier]')){
-  const id=card.dataset.vkTier, host=card.querySelector('.roy-plan-body');
-  if(!Object.hasOwn(offerIds,id)||!host||host.querySelector('[data-vk-card-actions]'))continue;
-  const actions=document.createElement('div');actions.dataset.vkCardActions='';
-  actions.innerHTML='<button data-vk-connect type="button">Подключить в VK</button><button data-vk-check type="button">Проверить доступ</button>';
-  actions.querySelector('[data-vk-connect]').onclick=e=>open(e.currentTarget,'club','purchase',id);
-  actions.querySelector('[data-vk-check]').onclick=e=>open(e.currentTarget,'club','check',id);
-  host.append(actions);
- }
- if(plans.querySelector('#foxie-vk-entry'))return;
- const box=document.createElement('aside'); box.id='foxie-vk-entry';box.setAttribute('aria-label','VK Донат');
- box.innerHTML='<strong>Уже подписан в VK Донат?</strong><p>Привяжи VK ID к FOXIE или проверь действующую подписку. Оплата и управление подпиской проходят во ВКонтакте.</p><div class="vk-actions"><button type="button">VK ID и подписка</button> <a href="'+community+'" target="_blank" rel="noopener noreferrer">Сообщество в VK ↗</a></div>';
- box.querySelector('button').onclick=e=>open(e.currentTarget);
- const before=plans.querySelector('.roy-plans');if(before)before.before(box);else plans.append(box);
-}
-const app=document.getElementById('app');
-if(app)new MutationObserver(mount).observe(app,{childList:true,subtree:true});
-mount();
+document.addEventListener('click',event=>{
+ const button=event.target.closest('button[data-vk-detail]');
+ const host=button?.closest('[data-fox-club-detail]');
+ if(!host||!Object.hasOwn(offerIds,host.dataset.foxClubDetail))return;
+ const intent=button.dataset.vkDetail;
+ if(intent==='purchase'||intent==='check')open(button,'club',intent,host.dataset.foxClubDetail);
+});
 if(callback||new URLSearchParams(location.search).get('vk-pilot')==='1'){
  if(savedUi&&Date.now()-savedUi.at<600000){
   returnToProfile=savedUi.source==='profile';
