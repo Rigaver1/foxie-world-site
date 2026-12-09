@@ -125,6 +125,7 @@ async function run(action,payload,initial='Связываемся с FOXIE…',q
    return;
   }
   if(action==='finish'&&quietReturn&&source==='club'&&tier&&mode==='diagnostic'){
+   if(result?.permissionsChanged===true)window.dispatchEvent(new Event('foxie:feed-account-change'));
    const url=new URL(location.href);url.searchParams.delete('vk-pilot');
    history.replaceState(history.state,'',url);
    restoreClubDetail(tier,result);
@@ -292,10 +293,18 @@ async function prepareDetail(host){
     if(output.result==='active')confirmedSubscription=true;
     if(output.result==='not_subscribed')confirmedSubscription=false;
     const known=Object.hasOwn(offerIds,output.knownTier)?output.knownTier:null;
-    const resultText=known&&output.result==='active'?'VK подтвердил подписку '+known+'. Доступ FOXIE пока не изменён.':labels[output.result||output.error]||'Проверку завершить не удалось. Попробуй ещё раз.';
-    clubCheckMessage(state.feedback,output.result==='active'?'granted':output.result==='not_subscribed'?'denied':'error',resultText);
+    const effective=Number.isInteger(output.effectiveTier)?ranks[output.effectiveTier]:null;
+    const requested=ranks.indexOf(host.dataset.foxClubDetail);
+    const granted=!!effective&&output.effectiveTier>=requested;
+    const resultText=granted?'Доступ открыт · '+effective:
+     effective?'У тебя открыт '+effective+'. Для этого уровня нужен '+host.dataset.foxClubDetail+'.':
+     output.grantError?'Подписка подтверждена, но доступ пока не сохранился. Попробуй ещё раз.':
+     output.result==='active'&&output.vkTier===0?'Подписка активна, но её сумма вне диапазонов. Доступ можно уточнить у поддержки.':
+     known&&output.result==='active'?'VK подтвердил подписку '+known+'. Доступ FOXIE пока не изменён.':
+     labels[output.result||output.error]||'Проверку завершить не удалось. Попробуй ещё раз.';
+    clubCheckMessage(state.feedback,granted?'granted':output.grantError?'error':output.result==='not_subscribed'||effective?'denied':output.result==='active'?'granted':'error',resultText);
     if(output.result==='active')track('club_subscription_verified',known);
-    purchase.hidden=!(output.result==='not_subscribed'&&state.canBuy);
+    purchase.hidden=!(output.result==='not_subscribed'&&!effective&&state.canBuy);
    }else clubCheckMessage(state.feedback,'granted','VK ID подключён. Теперь можно проверить доступ.');
   }else if(!state.feedback.dataset.vkAccessState){
    state.feedback.textContent=link.bound?'Проверим действующую подписку в VK. Деньги не спишутся.':'Подключи свой VK ID. После привязки мы проверим подписку автоматически.';
