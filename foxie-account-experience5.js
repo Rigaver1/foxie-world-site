@@ -483,17 +483,27 @@ signup.addEventListener('submit',async e=>{
  const nickname=signup.elements.nickname.value.trim().normalize('NFC'),password=signup.elements.password.value;
  if(!nickValid(nickname)){notify('Проверь ник: 3–24 символа, один алфавит и хотя бы одна буква.');signup.elements.nickname.focus();return;}
  if(new TextEncoder().encode(password).length>72||Array.from(password).length<6){notify('Пароль должен содержать не меньше 6 символов и не больше 72 байт.');return;}
- signupBusy=true;const ticket=++signupTicket, btn=signup.querySelector('[type=submit]');btn.disabled=true;
+ signupBusy=true;const ticket=++signupTicket, authEpoch=epoch, btn=signup.querySelector('[type=submit]');btn.disabled=true;
+ const stillOpen=()=>ticket===signupTicket&&authEpoch===epoch&&mode==='signup'&&dlg.open;
+ let created=false;
  notify('Создаю аккаунт…');
  try{
   const result=await nickAuth('signup',nickname,password);
-  if(ticket!==signupTicket||mode!=='signup')return;
+  if(!stillOpen())return;
   if(result?.created!==true)throw new Error('Registration not confirmed');
-  login.elements.email.value=nickname;signup.reset();mode='account';
-  paint('Аккаунт создан. Войди со своим ником и паролем.');
-  login.elements.password.focus();
+  created=true;
+  signup.elements.password.value='';
+  notify('Аккаунт создан. Вхожу…');
+  const session=await nickAuth('login',nickname,password);
+  if(!stillOpen())return;
+  await acceptLogin(session,authEpoch,'profile');
  }catch(err){
-  if(ticket===signupTicket&&mode==='signup')notify(err.status===429?'Слишком много попыток. Попробуй чуть позже.':err.status===409?'Этот ник недоступен. Выбери другой.':err.authCode==='weak_password'?'Выбери более надёжный пароль.':'Не удалось подтвердить создание аккаунта. Если уже отправлял запрос, попробуй войти с этим ником.');
+  if(!stillOpen())return;
+  if(created){
+   login.elements.email.value=nickname;signup.reset();mode='account';
+   paint('Аккаунт создан, но автоматически войти не удалось. Войди с ником и паролем.');
+   login.elements.password.focus();
+  }else notify(err.status===429?'Слишком много попыток. Попробуй чуть позже.':err.status===409?'Этот ник недоступен. Выбери другой.':err.authCode==='weak_password'?'Выбери более надёжный пароль.':'Не удалось подтвердить создание аккаунта. Если уже отправлял запрос, попробуй войти с этим ником.');
  }finally{if(ticket===signupTicket){btn.disabled=false;signupBusy=false;}}
 });
 function paint(msg=''){
@@ -592,6 +602,20 @@ const retryConnection=()=>{if(resumeToken&&(recoveryPending||!isSignedIn()))void
 window.addEventListener('online',retryConnection);
 window.addEventListener('focus',retryConnection);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)retryConnection();});
+async function acceptLogin(result,ticket,destination){
+ if(ticket!==epoch)return;
+  current=sessionOf(result);writeResume(current.refresh);rolePending=true;
+  try{await confirmRole();if(ticket!==epoch)return;recoveryPending=false;scheduleRefresh();}
+  catch{if(ticket!==epoch)return;suspendStudio();scheduleRecovery();}
+  signup.reset();login.reset();
+  // Stay at the already-open Club offer when its own action asked for sign-in.
+  // Never save or follow a destination supplied by the URL or initiate payment.
+  const offer=opener?.closest('[data-fox-club-detail]');
+  const continueClub=location.hash==='#club'&&dlg.open&&opener?.isConnected&&opener.getClientRects().length>0&&
+   opener.matches('button[data-vk-detail="check"],button[data-vk-detail="purchase"]')&&
+   ['BASIC','PREMIUM','VIP'].includes(offer?.dataset.foxClubDetail);
+  mode='account';paint();if(dlg.open)dlg.close();if(!continueClub)go(destination);sync();
+}
 login.addEventListener('submit',async e=>{
  e.preventDefault();const button=login.querySelector('button');if(button.disabled||restoring)return;
  button.disabled=true;const values=new FormData(login);const ticket=++epoch;
@@ -603,17 +627,7 @@ login.addEventListener('submit',async e=>{
   const result=byNick?await nickAuth('login',identity,password):
    await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:identity,password}});
   if(ticket!==epoch)return;
-  current=sessionOf(result);writeResume(current.refresh);rolePending=true;
-  try{await confirmRole();if(ticket!==epoch)return;recoveryPending=false;scheduleRefresh();}
-  catch{if(ticket!==epoch)return;suspendStudio();scheduleRecovery();}
-  login.reset();
-  // Stay at the already-open Club offer when its own action asked for sign-in.
-  // Never save or follow a destination supplied by the URL or initiate payment.
-  const offer=opener?.closest('[data-fox-club-detail]');
-  const continueClub=location.hash==='#club'&&dlg.open&&opener?.isConnected&&opener.getClientRects().length>0&&
-   opener.matches('button[data-vk-detail="check"],button[data-vk-detail="purchase"]')&&
-   ['BASIC','PREMIUM','VIP'].includes(offer?.dataset.foxClubDetail);
-  mode='account';paint();if(dlg.open)dlg.close();if(!continueClub)go('home');sync();
+  await acceptLogin(result,ticket,'home');
  }catch(e){if(ticket===epoch){clear();login.elements.email.value=String(values.get('email')).trim();login.elements.password.focus();paint(e.status===400||e.status===401?(signupsEnabled?'Не удалось войти. Проверь ник или почту и пароль.':'Не удалось войти. Проверь почту и пароль.'):e.status===429?'Слишком много попыток. Попробуй чуть позже.':'Не удалось проверить вход. Попробуй ещё раз.');}}
  finally{button.disabled=false;}
 });
