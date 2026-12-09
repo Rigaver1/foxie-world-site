@@ -1296,9 +1296,6 @@ function mount(){
  if(location.hash==='#feed'){
   for(const post of app.querySelectorAll('#lf2 [data-studio-feed-id]'))control(post.querySelector('.lf-copy,.lf-body')||post,'feed',post.dataset.studioFeedId);
  }
- if(location.hash==='#gallery'){
-  for(const art of app.querySelectorAll('[data-g-card^=studio-]'))control(art,'art',art.dataset.gCard.slice(7),true);
- }
  const viewer=document.querySelector('dialog.fm3-view-dialog[open]'), key=viewer?.querySelector('.fm3-film [aria-current=true]')?.dataset.id;
  if(key?.startsWith('studio-'))control(viewer.querySelector('.fm3-v-actions'),'art',key.slice(7));
  const direct=app.querySelector('#fsap-view[data-art]');
