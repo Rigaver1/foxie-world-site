@@ -48,7 +48,16 @@ Deno.serve(async req => {
     try { input=JSON.parse(body+decoder.decode()); }
     catch { return reply({error:"invalid_request"},400); }
     if (!input || typeof input !== "object" || Array.isArray(input)) return reply({error:"invalid_request"},400);
-    return reply(await pilot(input,{user,session:claims.session_id}));
+    const result = await pilot(input,{user,session:claims.session_id});
+    if (input.action === "finish" && allowedUsers.has(user) && "result" in result) {
+      // Operational outcomes only, never trace credentials, identifiers, payment amounts, or raw VK data.
+      const level = "knownTier" in result ? result.knownTier : null;
+      console.info("foxie_vk_pilot_outcome " + JSON.stringify({
+        result:result.result, knownTier:level,
+        fields:"diagnostics" in result ? result.diagnostics?.fieldNames ?? [] : [],
+      }));
+    }
+    return reply(result);
   } catch (e) {
     if (e instanceof Error && "http" in e && typeof e.http === "number") return reply({error:e.message},e.http);
     return reply({error:"pilot_unavailable"},503);
