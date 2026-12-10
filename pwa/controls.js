@@ -80,3 +80,13 @@
  accountUpdate();
  if('serviceWorker' in navigator)navigator.serviceWorker.register('/foxie-sw.js',{scope:'/'}).catch(()=>{});
 })();
+
+;(()=>{
+ 'use strict';
+ if(location.origin!=='https://miafan.ru'||self!==top)return;
+ function mount(){
+  if(window.foxieAccount?.isAdmin?.()!==true||document.querySelector('script[data-fox-push-pilot]'))return;
+  const script=document.createElement('script');script.dataset.foxPushPilot='';script.src='/pwa/push-pilot.js?v=1';document.head.append(script);
+ }
+ addEventListener('foxie:feed-account-change',mount);addEventListener('hashchange',mount);mount();
+})();

@@ -490,6 +490,16 @@ async function vkDonutPilotRequest(action,input={}){
  if(ticket!==epoch||!isSignedIn())throw Error('SESSION_REQUIRED');
  return response.json();
 }
+async function pushPilotRequest(action,subscription){
+ if(location.origin!=='https://miafan.ru'||!admin()||!['key','send_self'].includes(action))throw Error('Push pilot disabled');
+ const ticket=epoch,authorization='Bearer '+current.token;
+ const response=await fetch(STUDIO_ORIGIN+'/functions/v1/foxie-push-pilot',{
+  method:'POST',headers:{Authorization:authorization,'Content-Type':'application/json'},
+  body:JSON.stringify({action,...(action==='send_self'?{subscription}:{})}),credentials:'omit',cache:'no-store',redirect:'error',keepalive:true,signal:AbortSignal.timeout(24000)
+ });
+ if(ticket!==epoch||!admin())throw Error('Session changed');
+ return response.json();
+}
 async function studioLaunchArchive(action,input={}){
  if(location.origin!=='https://miafan.ru'||location.hash!=='#admin'||!admin())throw Error('Studio required');
  const kinds=['art','manga','shop','news'];
@@ -522,7 +532,7 @@ async function studioLaunchArchive(action,input={}){
  }
  return row;
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest}),writable:false,configurable:false});
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function openRegistration(el){
