@@ -18,9 +18,11 @@
   const section=mk('section','');section.className='fox-pwa-ui';section.style.marginBlock='12px';
   const status=mk('p','');status.setAttribute('role','status');
   const send=mk('button','Отправить тестовый пуш');send.type='button';send.disabled=true;
+  const permissionBtn=mk('button','Разрешить уведомления');permissionBtn.type='button';permissionBtn.hidden=true;
+  const permissionState=mk('p','');permissionState.setAttribute('role','status');
   const localTest=mk('button','Проверить показ на телефоне');localTest.type='button';localTest.hidden=true;
   const remove=mk('button','Отключить на этом устройстве');remove.type='button';remove.hidden=true;
-  section.append(mk('h2','Уведомления FOXIE'),status,send,localTest,remove);host.after(section);
+  section.append(mk('h2','Уведомления FOXIE'),permissionState,permissionBtn,status,send,localTest,remove);host.after(section);
   const local=state={element:section};
   const alive=()=>state===local&&section.isConnected&&window.foxieAccount?.isAdmin?.()===true;
   (async()=>{
@@ -32,6 +34,25 @@
     if(res?.error==='admin_only'){section.hidden=true;return;}
     if(!/^[A-Za-z0-9_-]{87}$/.test(res?.publicKey??''))throw Error('not_ready');
     const key=bytes(res.publicKey);
+    function showPermission(value=Notification.permission){
+     if(!alive())return;
+     permissionBtn.hidden=value==='granted';
+     permissionState.textContent=value==='granted'?'Уведомления для FOXIE разрешены.':
+       value==='denied'?'Браузер заблокировал запрос. Открой разрешения miafan.ru и включи уведомления.':
+       'Нажми «Разрешить уведомления»: FOXIE откроет системный запрос.';
+    }
+    showPermission();
+    permissionBtn.onclick=async()=>{
+     permissionBtn.disabled=true;
+     try{
+      // Must be called directly from the click, not after loading anything.
+      const result=await Notification.requestPermission();
+      showPermission(result);
+      if(result==='default'&&alive())permissionState.textContent='Разрешение не получено: окно закрыли или браузер не показал запрос.';
+     }catch{if(alive())permissionState.textContent='Браузер не открыл окно разрешения.';}
+     finally{permissionBtn.disabled=false;}
+    };
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)showPermission();});
     let device=await reg.pushManager.getSubscription();
     if(!alive())return;
     remove.hidden=!device;
@@ -41,6 +62,7 @@
      localTest.disabled=true;
      try{
       const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+      showPermission(permission);
       if(permission!=='granted'){status.textContent='Телефон не разрешил уведомления для FOXIE.';return;}
       await reg.showNotification('FOXIE: проверка телефона',{body:'Проверяем показ на устройстве. Сервер не участвовал.',icon:'/pwa/fox-white-192.png',tag:'foxie-local-test',data:{path:'/#manga'}});
       status.textContent='Телефон принял локальное уведомление. Проверь шторку. Это ещё не серверная доставка.';
