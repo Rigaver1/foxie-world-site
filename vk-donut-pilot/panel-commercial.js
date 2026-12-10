@@ -136,7 +136,7 @@ async function run(action,payload,initial='Связываемся с FOXIE…',q
    if(result?.autoState==='ready'){
     if(dlg.open)dlg.close();
     window.dispatchEvent(new Event('foxie:vk-link-changed'));
-    if(result.permissionsChanged)window.dispatchEvent(new Event('foxie:feed-account-change'));
+    if(result.permissionsChanged){window.dispatchEvent(new Event('foxie:feed-account-change'));window.dispatchEvent(new Event('foxie:club-access-changed'));}
     showBindingSuccess('Автопроверка подписки включена');
    }else{
     if(!dlg.open)dlg.showModal();
@@ -146,7 +146,7 @@ async function run(action,payload,initial='Связываемся с FOXIE…',q
    return;
   }
   if(action==='finish'&&quietReturn&&source==='club' &&tier&&mode==='diagnostic'){
-   if(result?.permissionsChanged===true)window.dispatchEvent(new Event('foxie:feed-account-change'));
+   if(result?.permissionsChanged===true){window.dispatchEvent(new Event('foxie:feed-account-change'));window.dispatchEvent(new Event('foxie:club-access-changed'));}
    const url=new URL(location.href);url.searchParams.delete('vk-pilot');
    history.replaceState(history.state,'',url);
    restoreClubDetail(tier,result);
@@ -232,7 +232,7 @@ async function verifyClubAccess(button,host,plan){
  clubCheckMessage(feedback,'loading',waitingForCheck);
  track('club_access_check',plan);
  try{
-  const rank=await account.clubTier();
+  const rank=await account.clubTier({fresh:true});
   if(!usable())return;
   if(![0,1,2,3].includes(rank))throw Error('Unconfirmed access');
   if(rank>0&&rank>=Math.max(1,ranks.indexOf(plan))){
