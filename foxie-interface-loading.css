@@ -15,17 +15,6 @@
  background-color:#08080b!important;
 }
 
-/* Only the installed app gets this first-paint screen. No delay is added. */
-@media (display-mode: standalone) {
- html:not([data-fox-pwa-ready])::after {
-  content:"";
-  position:fixed;inset:0;z-index:2147483640;pointer-events:none;
-  background:#08080b url("/pwa/white-fox.svg") center / 84px 84px no-repeat;
-  animation:foxie-pwa-fail-open 7s step-end forwards;
- }
-}
-@keyframes foxie-pwa-fail-open { to { visibility:hidden; } }
-
 #app img[data-fui-image-error]:not([data-fui-image-ready]) { background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cg%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M9%2010l15%2010a24%2024%200%200%201%2016%200L55%2010l-2%2023c-3%2015-13%2018-21%2023C24%2051%2014%2048%2011%2033z%22%2F%3E%3Cpath%20fill%3D%22%23101013%22%20d%3D%22M15%2017l3%2013%206-7zm34%200-3%2013-6-7zM20%2033q7-1%209%205-6%202-9-5zm24%200q-7-1-9%205%206%202%209-5zM28%2045q4-3%208%200l-4%204z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")!important; }
 
 /* A blank managed slot remains a black FOXIE placeholder, never a stock photo. */
