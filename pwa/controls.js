@@ -1,0 +1,67 @@
+(()=>{
+ 'use strict';
+ const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||installed;
+ const iphone=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const hintKey='foxie.install.hint.v1';
+ let installed=false,lastSigned=false,shownThisPage=false,pending=false;
+ const mk=(tag,copy,cls)=>{let n=document.createElement(tag);if(copy)n.textContent=copy;if(cls)n.className=cls;return n;};
+ const style=mk('style');
+ style.textContent=`
+ .fox-pwa-ui{font:550 14px/1.5 system-ui;color:#f8e9f4;background:#211624;border:1px solid #aa728b77;border-radius:20px;box-sizing:border-box;padding:16px;max-width:calc(100vw - 28px)}
+ .fox-pwa-ui::backdrop{background:#100a12bb}.fox-pwa-ui h2{color:#fff3fa;font-size:19px;margin:0 0 8px}.fox-pwa-ui p{margin:0 0 12px;color:#e5cbdc}
+ .fox-pwa-ui button,.fox-pwa-action{border:1px solid #bc829a80!important;border-radius:12px;background:#64354f!important;color:#fff4fb!important;min-height:44px;padding:8px 13px;font:650 14px/1.25 system-ui;cursor:pointer}
+ .fox-pwa-ui button+button{margin-inline-start:8px}.fox-pwa-ui button:focus-visible,.fox-pwa-action:focus-visible{outline:2px solid #f0aed1;outline-offset:2px}
+ #fox-pwa-install-hint{position:fixed;z-index:190;inset:auto 12px calc(88px + env(safe-area-inset-bottom)) auto;width:320px;box-shadow:0 12px 35px #0009}
+ #fox-pwa-install-hint[hidden],.fox-pwa-action[hidden]{display:none!important}
+ #fm2-menu .fox-pwa-action{max-width:100%;white-space:normal} #fox-pwa-help{width:420px}
+ @media(min-width:941px){#fox-pwa-install-hint{bottom:22px;right:22px}}
+ `;
+ document.head.append(style);
+ const dialog=mk('dialog','', 'fox-pwa-ui');dialog.id='fox-pwa-help';dialog.setAttribute('aria-labelledby','fox-pwa-title');
+ const title=mk('h2','Установить FOXIE');title.id='fox-pwa-title';
+ const instructions=mk('p');instructions.textContent=iphone?'Открой miafan.ru в Safari, нажми «Поделиться» и выбери «На экран „Домой“». Если увидишь «Открывать как веб-приложение», оставь это включённым.':'Открой меню Chrome или Edge и выбери «Установить приложение» или «Добавить на главный экран». Если такого пункта нет, открой miafan.ru в Chrome или Edge, а не внутри другого приложения.';
+ const close=mk('button','Понятно');close.type='button';close.onclick=()=>dialog.close();
+ dialog.append(title,instructions,close);
+ const hint=mk('aside','', 'fox-pwa-ui');hint.id='fox-pwa-install-hint';hint.hidden=true;hint.setAttribute('aria-label','Установка FOXIE');
+ const installBtn=mk('button','Установить FOXIE'),later=mk('button','Не сейчас');
+ for(const b of [installBtn,later])b.type='button';
+ hint.append(mk('h2','FOXIE на главном экране'),mk('p','Открывай мангу и галерею прямо с иконки.'),installBtn,later);
+ function hideHint(){hint.hidden=true;shownThisPage=true;try{localStorage.setItem(hintKey,'1')}catch{}}
+ function seen(){try{return localStorage.getItem(hintKey)==='1'}catch{return shownThisPage;}}
+ async function install(){
+  if(standalone())return;
+  hideHint();
+  try{const result=await window.foxiePwaPrompt?.();if(result)return;}catch{}
+  if(!dialog.open)dialog.showModal();
+ }
+ installBtn.onclick=install;later.onclick=hideHint;
+ document.body.append(dialog,hint);
+ function draw(){
+  pending=false;
+  const hosts=[document.querySelector('#fm2-menu .fm2-menu-utils')];
+  if(!hosts[0])hosts.push(document.getElementById('navlinks'));
+  for(const host of hosts.filter(Boolean)){
+   let b=host.querySelector(':scope > [data-fox-pwa-install]');
+   if(!b){b=mk('button','Установить FOXIE','fox-pwa-action');b.type='button';b.dataset.foxPwaInstall='';b.onclick=install;host.append(b);}
+   b.hidden=standalone();
+  }
+ }
+ function update(){if(!pending){pending=true;requestAnimationFrame(draw);}}
+ function accountUpdate(){
+  const signed=window.foxieAccount?.isSignedIn?.()===true;
+  if(signed&&!lastSigned&&!standalone()&&!seen()&&!shownThisPage&&!location.hash.startsWith('#admin')){
+   shownThisPage=true;hint.hidden=false;
+  }
+  if(!signed||standalone())hint.hidden=true;
+  lastSigned=signed;
+  update();
+ }
+ new MutationObserver(update).observe(document.body,{childList:true,subtree:true});
+ window.addEventListener('appinstalled',()=>{installed=true;hideHint();update();});
+ window.addEventListener('foxie:feed-account-change',accountUpdate);
+ window.addEventListener('pageshow',accountUpdate);
+ window.addEventListener('foxie:pwa-install-ready',update);
+ window.matchMedia('(display-mode: standalone)').addEventListener('change',()=>{accountUpdate();update();});
+ accountUpdate();
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('/foxie-sw.js',{scope:'/'}).catch(()=>{});
+})();

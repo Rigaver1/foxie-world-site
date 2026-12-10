@@ -233,3 +233,24 @@
  if(isSearch()&&!app.querySelector('[data-fox-public-search]'))render(false);
  setup();
 })();
+;(()=>{
+ 'use strict';
+ if(location.origin!=='https://miafan.ru'||self!==top)return;
+ if(!document.querySelector('link[rel=manifest]')){
+   const link=document.createElement('link');link.rel='manifest';link.href='/manifest.webmanifest';document.head.append(link);
+ }
+ const touch=document.querySelector('link[rel="apple-touch-icon"]');
+ if(touch)touch.href='/pwa/icon-192.png';
+ let prompt=null;
+ window.addEventListener('beforeinstallprompt',event=>{
+   event.preventDefault();prompt=event;
+   window.dispatchEvent(new Event('foxie:pwa-install-ready'));
+ });
+ window.foxiePwaPrompt=async()=>{
+   if(!prompt)return null;
+   const event=prompt;prompt=null;
+   try{await event.prompt();return (await event.userChoice).outcome;}
+   finally{window.dispatchEvent(new Event('foxie:pwa-install-ready'));}
+ };
+ const script=document.createElement('script');script.defer=true;script.src='/pwa/controls.js?v=1';document.head.append(script);
+})();
