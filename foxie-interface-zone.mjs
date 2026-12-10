@@ -45,3 +45,22 @@ export function imageBox(width,height,canvasWidth,canvasHeight) {
 export function frameCenter(rect) {
  return {x:rect.x+rect.width/2,y:rect.y+rect.height/2};
 }
+
+export function outputFrame(slot, device, preset) {
+ const frame=siteImageFrame(slot,device,1348);
+ return frame ? {...preset,height:Math.round(preset.width/frame.ratio),frame:2} : {...preset,frame:1};
+}
+export function publishedFrame(slot,device,preset,frame) {
+ return frame===2?outputFrame(slot,device,preset):preset;
+}
+export function normalizeFrameView(source,target,value={}) {
+ const {width:w,height:h}=source, ratio=target.width/target.height;
+ const finite=(v,f)=>v===undefined?f:typeof v==='number'&&Number.isFinite(v)?v:NaN;
+ if(!Number.isInteger(w)||!Number.isInteger(h)||Math.min(w,h)<1||Math.max(w,h)>8192||w*h>40_000_000)throw new RangeError('Invalid source');
+ const zoom=clamp(finite(value.zoom,1),1,10);
+ const width=Math.min(1,h*ratio/w)/zoom,height=Math.min(1,w/ratio/h)/zoom;
+ const x=clamp(finite(value.x,.5),width/2,1-width/2);
+ const y=clamp(finite(value.y,target.focusY),height/2,1-height/2);
+ if(![x,y,zoom,width,height].every(Number.isFinite)||width<=0||height<=0)throw new TypeError('Invalid frame');
+ return {x,y,zoom,rect:{x:x-width/2,y:y-height/2,width,height}};
+}
