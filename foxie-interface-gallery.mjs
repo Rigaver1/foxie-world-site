@@ -63,7 +63,7 @@ async function decode(url) {
   let timer;
   try {
     img.src=url;
-    await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Image timed out')),5200);})]);
+    await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Image timed out')),22000);})]);
   } finally {clearTimeout(timer);}
 }
 const urlFromCss=value=>{

@@ -15,3 +15,41 @@ html body :is(a[href="#admin"],[onclick*="go('admin')"],[onclick*="fx49FeedOpenS
 #fm2-menu .fm2-menu-items > button[data-foxie-account-entry]{text-align:left}
 #foxie-account-profile-tools{margin:1rem 0;padding:1rem;border:1px solid #73526c;border-radius:15px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#251c30;color:#f8edf7}
 #foxie-account-profile-tools p{margin:0;flex:1 1 11rem}
+
+/* Private World: bring the original medallion back above the current profile menu. */
+#app .fx5-profile .fx5-profile-shell .fx5-profile-head[data-foxie-profile-crest]{
+ position:relative;grid-template-columns:minmax(0,1fr);justify-items:center;gap:8px;
+ padding:15px 44px 15px!important;border-radius:16px;text-align:center;
+ background:radial-gradient(ellipse at 50% 20%,var(--pw-surface),var(--pw-deep) 68%,#131217)!important;
+ border:1px solid var(--pw-line)!important
+}
+#app .fx5-profile .fx5-profile-head[data-foxie-profile-crest] h1{
+ white-space:normal;overflow-wrap:anywhere;margin:0 0 5px;
+}
+#app .fx5-profile .fx5-profile-head[data-foxie-profile-crest]>a{
+ position:absolute;top:3px;right:3px;justify-self:auto
+}
+#app .fx5-profile .fx5-profile-head[data-foxie-profile-crest] .fx5-profile-orbit{
+ width:min(100%,180px);height:124px;margin-inline:auto;max-width:100%;
+}
+#app .fx5-profile .fx5-profile-head[data-foxie-profile-crest] .fx5-avatar{
+ width:92px;height:92px;box-sizing:border-box;overflow:hidden;
+ border:2px solid var(--pw-accent);background:var(--pw-deep);color:var(--pw-accent);
+ box-shadow:0 0 0 5px var(--pw-line);
+}
+#app .fx5-profile .fx5-profile-head[data-foxie-profile-crest] .fx5-avatar img:not([hidden]){
+ display:block;position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:cover
+}
+#app .fx5-profile .fx5-profile-head[data-foxie-profile-crest] .fx5-avatar img[hidden]{display:none!important}
+#app .fx5-profile .fx5-profile-head[data-foxie-profile-crest=basic] .fx5-avatar{border:3px double var(--pw-accent)}
+#app .fx5-profile .fx5-profile-head[data-foxie-profile-crest=premium] .fx5-avatar{border-radius:29%}
+#app .fx5-profile .fx5-profile-head[data-foxie-profile-crest=premium] .fx5-avatar .pw-avatar-img{border-radius:25%!important}
+#app .fx5-profile .fx5-profile-head[data-foxie-profile-crest=vip] .fx5-avatar{box-shadow:0 0 0 5px var(--pw-line),0 0 26px #d8b67a36}
+#app .fx5-profile .fx5-profile-head[data-foxie-profile-crest] .pw-tier-seal{bottom:1px;width:28px;height:28px}
+#app .fx5-profile .fx5-profile-head[data-foxie-profile-crest] .fx5-profile-tier{
+ color:var(--pw-accent);border-color:var(--pw-line);background:#15131a
+}
+@media(min-width:950px){
+ #app .fx5-profile .fx5-profile-head[data-foxie-profile-crest] .fx5-profile-orbit{height:142px}
+ #app .fx5-profile .fx5-profile-head[data-foxie-profile-crest] .fx5-avatar{width:107px;height:107px}
+}

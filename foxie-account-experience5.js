@@ -992,6 +992,27 @@ const profileMembership=(()=>{
  let state='idle',rank=0,request=0,checkTimer=0,entered=false,painted=new WeakMap();
  window.foxPrivateTier=()=>tiers[state==='ready'&&isSignedIn()?rank:0];
  const make=(tag,label)=>{const n=document.createElement(tag);n.textContent=label;return n;};
+ // Restore the old Private World medallion within the current profile header.
+ function restoreCrest(root,tier){
+  const head=root.querySelector('.fx5-profile-head'),avatar=head?.querySelector('.fx5-avatar');
+  if(!avatar)return;
+  const orbit=head.querySelector(':scope > .fx5-profile-orbit');
+  if(tier==='free'){
+   if(orbit){orbit.replaceWith(avatar);head.removeAttribute('data-foxie-profile-crest');}
+   return;
+  }
+  if(orbit&&head.dataset.foxieProfileCrest===tier)return;
+  const next=orbit||make('div','');
+  next.className='pw-orbit fx5-profile-orbit';
+  if(!orbit){avatar.before(next);next.append(avatar);}
+  const seal=next.querySelector('.pw-tier-seal')||make('span','');
+  seal.className='pw-tier-seal';
+  seal.setAttribute('aria-hidden','true');
+  const icon={basic:'award',premium:'gem',vip:'crown'}[tier];
+  if(icon&&typeof I==='function')seal.innerHTML=I(icon);
+  if(!seal.isConnected)next.append(seal);
+  head.dataset.foxieProfileCrest=tier;
+ }
  function draws(){
   const root=ui();
   if(!onProfile()||!root)return;
@@ -1001,6 +1022,7 @@ const profileMembership=(()=>{
    render(false);
    if(ui()!==root)return draws();
   }
+  restoreCrest(root,root.dataset.pwTier===tier?tier:'free');
   const stamp=state+':'+tier+':'+isSignedIn();
   if(painted.get(root)===stamp)return;
   painted.set(root,stamp);

@@ -18,7 +18,7 @@ function start(){
   requestTime=Date.now();
   const device=desktop()?'desktop':'mobile';
   const url=navigator.serviceWorker?.controller?manifestUrl+'?foxie_device='+device:manifestUrl;
-  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),6000);
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),28000);
   inflight=fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal})
     .then(async r=>{if(!r.ok)throw Error('Manifest unavailable');const data=await r.json();if(data?.schema!==1||!Array.isArray(data.slots)||data.slots.length>100)throw Error('Invalid manifest');const next=validateGalleryManifest(data,origin),key=JSON.stringify([...next].sort(([a],[b])=>a.localeCompare(b)));clearTimeout(retryTimer);failures=0;if(key!==signature){manifest=next;signature=key;mounted?.refreshStageBackdrop();queue();}})
     .catch(()=>{clearTimeout(retryTimer);if(navigator.onLine!==false&&failures<2){const delay=[3500,12000][failures++];retryTimer=setTimeout(()=>{requestTime=0;queue();},delay);}}).finally(()=>{clearTimeout(timeout);inflight=null;});
@@ -69,6 +69,12 @@ function start(){
  }
  if(document.readyState==='complete')warmPublic();else window.addEventListener('load',warmPublic,{once:true});
  window.addEventListener('online',warmPublic);
+ window.addEventListener('foxie:studio-published',e=>{
+  if(location.hash!=='#admin'||e.detail?.kind!=='interface')return;
+  navigator.serviceWorker?.controller?.postMessage({type:'foxie-refresh-appearance'});
+  requestTime=0;
+  if(inflight)void inflight.finally(()=>{requestTime=0;setTimeout(queue,100);});else setTimeout(queue,100);
+ });
  navigator.serviceWorker?.addEventListener('controllerchange',warmPublic);
  navigator.serviceWorker?.addEventListener('controllerchange',()=>{requestTime=0;setTimeout(queue,250);});
  navigator.serviceWorker?.addEventListener('message',e=>{
