@@ -86,7 +86,8 @@ export async function applyGalleryAppearance(root, manifest, device, preload=dec
     if(previous?.url===intended&&previous.override===!!override)return;
     const job={url:intended,override:!!override};
     requested.set(node,job);
-    publicLoadState(node,false);
+    // A fully displayed crop stays visible while its replacement is decoded.
+    if(!node.hasAttribute?.('data-fui-image-ready'))publicLoadState(node,false);
     const isCurrent=()=>requested.get(node)===job&&node.isConnected&&findTargets(root,slot).includes(node);
     if(!intended){restore(node,before);publicLoadState(node,true);return;}
     let tries=0;

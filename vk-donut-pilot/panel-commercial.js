@@ -28,7 +28,7 @@ const labels={
  vk_cancelled:'Подтверждение в VK отменено. Можно попробовать ещё раз.',
  vk_binding_required:'Сначала подключи VK ID к аккаунту FOXIE.',
  vk_check_unavailable:'VK Донат не ответил. Попробуй проверить ещё раз.',
- active:'ВК подтвердил действующую подписку, но не вернул точный уровень. Доступ пока не изменён.',
+ active:'Подписка активна.',
  not_subscribed:'Действующая подписка на наше сообщество не найдена.',
  unconfirmed:'ВК не подтвердил подписку этим способом. Это не значит, что её нет.',
  linked:'VK ID привязан к твоему аккаунту FOXIE. Теперь можно проверить подписку.',
@@ -164,7 +164,7 @@ async function run(action,payload,initial='Связываемся с FOXIE…',q
    const detected=result.knownTier;
   if(action==='finish'&&result.result==='active'){confirmedSubscription=true;track('club_subscription_verified',detected);}
   if(result.result==='unlinked'||result.result==='not_subscribed')confirmedSubscription=false;
-  status.textContent=result.result==='active'&&Object.hasOwn(offerIds,detected)?('VK подтвердил подписку '+detected+'. Доступ FOXIE пока не изменён.'):action==='status'&&result.available?(bound?'VK ID привязан.':eligible?'VK ID ещё не привязан. Можно привязать его или проверить действующую подписку.':'VK ID ещё не привязан.'):labels[result.result||result.error]||'Проверку завершить не удалось. Попробуй ещё раз.';
+  status.textContent=result.result==='active'?(Number.isInteger(result.effectiveTier)&&result.effectiveTier>=1&&result.effectiveTier<=3?'Доступ открыт · '+ranks[result.effectiveTier]:labels.active):action==='status'&&result.available?(bound?'VK ID привязан.':eligible?'VK ID ещё не привязан. Можно привязать его или проверить действующую подписку.':'VK ID ещё не привязан.'):labels[result.result||result.error]||'Проверку завершить не удалось. Попробуй ещё раз.';
  }catch(e){if(ticket===epoch&&quietReturn&&!dlg.open)dlg.showModal();if(ticket===epoch&&dlg.open)status.textContent=labels[e.name]||labels[e.message]||'Нет ответа от сервера. Попробуй ещё раз.';}
  finally{if(ticket===epoch){check.disabled=bind.disabled=unlink.disabled=false;paint();if(action==='unlink'&&!bound)void run('status');}}
 }
@@ -295,12 +295,8 @@ function stateOf(host){
   const caption=document.createElement('p');
   caption.textContent='Уже есть подписка VK Донат?';caption.className='vk-existing-caption';caption.hidden=true;
   const verify=host.querySelector('button:not([data-vk-detail=purchase])');
-  const autoNotice=document.createElement('p');
-  autoNotice.className='vk-existing-caption';
-  autoNotice.textContent='При проверке FOXIE подключит автоматическую сверку подписки с VK, если ты её не отключил. Управлять ей можно в настройках профиля.';
-  autoNotice.hidden=true;
-  if(verify)verify.before(caption,autoNotice);
-  state={busy:false,loaded:false,feedback,caption,autoNotice};
+  if(verify)verify.before(caption);
+  state={busy:false,loaded:false,feedback,caption};
   planControls.set(host,state);
  }
  return state;
@@ -316,12 +312,12 @@ async function prepareDetail(host){
  const purchase=host.querySelector('[data-vk-detail=purchase]');
  const verify=host.querySelector('button:not([data-vk-detail=purchase])');
  const grantedState=(rank)=>{
-  purchase.hidden=true;state.caption.hidden=true;state.autoNotice.hidden=true;if(verify)verify.hidden=true;
+  purchase.hidden=true;state.caption.hidden=true;if(verify)verify.hidden=true;
   host.hidden=true;
   clubCheckMessage(state.feedback,'owned','Доступ открыт · '+ranks[rank]);
  };
  purchase.textContent='Подключить';
- purchase.hidden=true;state.caption.hidden=true;state.autoNotice.hidden=true;host.hidden=false;
+ purchase.hidden=true;state.caption.hidden=true;host.hidden=false;
  if(verify)verify.hidden=false;
  if(!account.isSignedIn()){
   state.loaded=false;
@@ -349,7 +345,6 @@ async function prepareDetail(host){
  const pending=pendingCheckout()?.plan===plan;
  purchase.hidden=Boolean(pending||confirmedSubscription);state.caption.hidden=purchase.hidden;
  showControl(host,'verify','Проверить доступ');
- state.autoNotice.hidden=false;
  if(returnOutput){
    const output=returnOutput.output;
    if(output){
@@ -362,10 +357,9 @@ async function prepareDetail(host){
     const resultText=granted?'Доступ открыт · '+effective:
      effective?'У тебя открыт '+effective+'. Для этого уровня нужен '+plan+'.':
      output.grantError?'Подписка подтверждена, но доступ пока не сохранился. Попробуй ещё раз.':
-     output.result==='active'&&output.vkTier===0?'Подписка активна, но её сумма вне диапазонов. Доступ можно уточнить у поддержки.':
-     known&&output.result==='active'?'VK подтвердил подписку '+known+'. Доступ FOXIE пока не изменён.':
+     output.result==='active'?labels.active:
      labels[output.result||output.error]||'Проверку завершить не удалось. Попробуй ещё раз.';
-    clubCheckMessage(state.feedback,granted?'granted':output.grantError?'error':output.result==='not_subscribed'||effective?'denied':output.result==='active'?'granted':'error',resultText);
+    clubCheckMessage(state.feedback,granted?'granted':output.grantError?'error':output.result==='not_subscribed'||effective?'denied':output.result==='active'?'active':'error',resultText);
     if(output.result==='active')track('club_subscription_verified',known);
     purchase.hidden=!(output.result==='not_subscribed'&&!effective);state.caption.hidden=purchase.hidden;
    }else if(!state.feedback.dataset.vkAccessState)state.feedback.textContent='Если ты уже оформил подписку в VK, нажми «Проверить доступ».';

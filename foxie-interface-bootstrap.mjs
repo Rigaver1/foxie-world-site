@@ -14,7 +14,9 @@ function start(){
  function refresh(){
   if(inflight||Date.now()-requestTime<15_000)return;
   requestTime=Date.now();
-  inflight=fetch(manifestUrl,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(6000)})
+  const device=desktop()?'desktop':'mobile';
+  const url=navigator.serviceWorker?.controller?manifestUrl+'?foxie_device='+device:manifestUrl;
+  inflight=fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(6000)})
     .then(async r=>{if(!r.ok)throw Error('Manifest unavailable');const data=await r.json();if(data?.schema!==1||!Array.isArray(data.slots)||data.slots.length>100)throw Error('Invalid manifest');const next=validateGalleryManifest(data,origin),key=JSON.stringify([...next].sort(([a],[b])=>a.localeCompare(b)));if(key!==signature){manifest=next;signature=key;mounted?.refreshStageBackdrop();queue();}})
     .catch(()=>{clearTimeout(retryTimer);retryTimer=setTimeout(()=>{requestTime=0;queue();},manifest?15000:2200);}).finally(()=>{inflight=null;});
  }
@@ -55,5 +57,20 @@ function start(){
  function bind(){mountStudioWorkspace();mountStudioWorkflows();app=document.getElementById('app');if(!app)return;observer=new MutationObserver(queue);observer.observe(app,{childList:true,subtree:true});queue();}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
  window.addEventListener('hashchange',queue);window.addEventListener('resize',queue);window.addEventListener('foxie:account',queue);
+ let warmTimer;
+ function warmPublic(){
+  clearTimeout(warmTimer);
+  if(location.hash==='#admin'||location.search||navigator.onLine===false||navigator.connection?.saveData)return;
+  warmTimer=setTimeout(()=>navigator.serviceWorker?.controller?.postMessage({type:'foxie-warm-public-screens'}),2200);
+ }
+ if(document.readyState==='complete')warmPublic();else window.addEventListener('load',warmPublic,{once:true});
+ window.addEventListener('online',warmPublic);
+ navigator.serviceWorker?.addEventListener('controllerchange',warmPublic);
+ navigator.serviceWorker?.addEventListener('controllerchange',()=>{requestTime=0;setTimeout(queue,250);});
+ navigator.serviceWorker?.addEventListener('message',e=>{
+  if(e.source!==navigator.serviceWorker.controller||e.data?.type!=='foxie-appearance-updated'||e.data.device!==(desktop()?'desktop':'mobile'))return;
+  requestTime=0;if(inflight)void inflight.finally(queue);else queue();
+ });
+ navigator.serviceWorker?.startMessages?.();
  for(const e of ['focus','online'])window.addEventListener(e,()=>{requestTime=0;queue();});
 }
