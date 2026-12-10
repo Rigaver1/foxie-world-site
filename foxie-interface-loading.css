@@ -14,3 +14,14 @@
  --quiz-cover:var(--foxie-banner-loading-mark)!important;
  background-color:#08080b!important;
 }
+
+/* Only the installed app gets this first-paint screen. No delay is added. */
+@media (display-mode: standalone) {
+ html:not([data-fox-pwa-ready])::after {
+  content:"";
+  position:fixed;inset:0;z-index:2147483640;pointer-events:none;
+  background:#08080b url("/pwa/white-fox.svg") center / 84px 84px no-repeat;
+  animation:foxie-pwa-fail-open 7s step-end forwards;
+ }
+}
+@keyframes foxie-pwa-fail-open { to { visibility:hidden; } }

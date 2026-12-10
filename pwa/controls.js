@@ -4,7 +4,7 @@
  const iphone=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const android=/Android/.test(navigator.userAgent);
  const hintKey='foxie.install.hint.v1';
- let installed=false,lastSigned=false,shownThisPage=false,pending=false;
+ let installed=false,lastSigned=false,shownThisPage=false,pending=false,installing=false;
  const mk=(tag,copy,cls)=>{let n=document.createElement(tag);if(copy)n.textContent=copy;if(cls)n.className=cls;return n;};
  const style=mk('style');
  style.textContent=`
@@ -35,10 +35,19 @@
  function hideHint(){hint.hidden=true;shownThisPage=true;try{localStorage.setItem(hintKey,'1')}catch{}}
  function seen(){try{return localStorage.getItem(hintKey)==='1'}catch{return shownThisPage;}}
  async function install(){
-  if(standalone())return;
-  hideHint();
-  try{const result=await window.foxiePwaPrompt?.();if(result)return;}catch{}
-  if(!dialog.open)dialog.showModal();
+  if(standalone()||installing)return;
+  installing=true;
+  const buttons=[installBtn,...document.querySelectorAll('[data-fox-pwa-install]')];
+  for(const button of buttons){button.disabled=true;button.textContent='Открываем установку…';}
+  try{
+   const result=await window.foxiePwaPrompt?.();
+   hideHint();
+   if(!result&&!dialog.open)dialog.showModal();
+  }catch{hideHint();if(!dialog.open)dialog.showModal();}
+  finally{
+   installing=false;
+   for(const button of buttons){button.disabled=false;button.textContent='Установить FOXIE';}
+  }
  }
  installBtn.onclick=install;later.onclick=hideHint;
  document.body.append(dialog,hint);

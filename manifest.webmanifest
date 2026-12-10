@@ -7,11 +7,11 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#130e17",
-  "theme_color": "#130e17",
+  "background_color": "#08080b",
+  "theme_color": "#08080b",
   "icons": [
-    {"src":"/pwa/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
-    {"src":"/pwa/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
-    {"src":"/pwa/icon-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+    {"src":"/pwa/fox-white-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"/pwa/fox-white-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"/pwa/fox-white-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
   ]
 }

@@ -240,7 +240,7 @@
    const link=document.createElement('link');link.rel='manifest';link.href='/manifest.webmanifest';document.head.append(link);
  }
  const touch=document.querySelector('link[rel="apple-touch-icon"]');
- if(touch)touch.href='/pwa/icon-192.png';
+ if(touch)touch.href='/pwa/fox-white-192.png';
  let prompt=null;
  window.addEventListener('beforeinstallprompt',event=>{
    event.preventDefault();prompt=event;
@@ -258,5 +258,8 @@
    }
    return null;
  };
- const script=document.createElement('script');script.defer=true;script.src='/pwa/controls.js?v=2';document.head.append(script);
+ const dismissSplash=()=>document.documentElement.setAttribute('data-fox-pwa-ready','');
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',dismissSplash,{once:true});
+ else dismissSplash();
+ const script=document.createElement('script');script.defer=true;script.src='/pwa/controls.js?v=3';document.head.append(script);
 })();
