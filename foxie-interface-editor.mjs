@@ -1,5 +1,5 @@
-import {slots, getPreset, normalizeView, dragView, zoomView, pixelRect} from './foxie-interface-crop.mjs';
-import {siteImageFrame,centeredCover,projectBox,imageBox,frameCenter} from './foxie-interface-zone.mjs?v=frame2';
+import {slots, getPreset, normalizeView, pixelRect} from './foxie-interface-crop.mjs';
+import {siteImageFrame,centeredCover,projectBox,imageBox,frameCenter,outputFrame,normalizeFrameView} from './foxie-interface-zone.mjs?v=max1';
 
 import {isStageSlot,makeStageSession,checkStageSource,drawStage} from './foxie-interface-stage.mjs?v=1';
 
@@ -8,18 +8,33 @@ export const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
 const supported = new Set(['image/png','image/jpeg','image/webp']);
 export function makeCropSession(slot, width, height, saved={}) {
   const size = Object.freeze({width,height});
-  const initial = device => normalizeView(size,slot,device,saved[device]||{});
-  const views = {desktop:initial('desktop'), mobile:initial('mobile')};
-  const get = d => {getPreset(slot,d);return views[d];};
-  const set = (d, v) => {getPreset(slot,d);views[d]=v;return snapshot(d);};
-  const snapshot = d => {const {x,y,zoom,rect}=get(d);return {x,y,zoom,rect:{...rect}};};
+  const target=d=>outputFrame(slot,d,getPreset(slot,d));
+  const norm=(d,v={})=>target(d).frame===2?normalizeFrameView(size,target(d),v):normalizeView(size,slot,d,v);
+  const initial = d => {
+    const old=saved?.[d];
+    if(!old||target(d).frame!==2||old.frame===2)return norm(d,old);
+    const previous=normalizeView(size,slot,d,old),p=target(d);
+    const visible=centeredCover(previous.rect,size,p.width/p.height),c=frameCenter(visible);
+    // Translate old drafts without changing their visible composition.
+    return norm(d,{...c,zoom:norm(d).rect.width/visible.width});
+  };
+  const views=Object.fromEntries(devices.map(d=>[d,initial(d)]));
+  const get=d=>{getPreset(slot,d);return views[d];};
+  const snapshot=d=>({...get(d),rect:{...get(d).rect}});
+  const set=(d,v)=>{views[d]=v;return snapshot(d);};
   return Object.freeze({
-    size, view:snapshot,
-    position:(d,x,y,zoom=get(d).zoom)=>set(d,normalizeView(size,slot,d,{x,y,zoom})),
-    reset:d=>set(d,normalizeView(size,slot,d)),
-    drag:(d,dx,dy,w,h)=>set(d,dragView(size,slot,d,get(d),dx,dy,w,h)),
-    zoom:(d,scale,ax,ay)=>set(d,zoomView(size,slot,d,get(d),scale,ax,ay)),
-    save:()=>Object.fromEntries(devices.map(d=>{const {x,y,zoom}=snapshot(d);return [d,{x,y,zoom}];}))
+    size,view:snapshot,
+    position:(d,x,y,zoom=get(d).zoom)=>set(d,norm(d,{x,y,zoom})),
+    reset:d=>set(d,norm(d)),
+    drag:(d,dx,dy,w,h,visible=get(d).rect)=>{
+      const v=get(d);
+      return set(d,norm(d,{x:v.x-dx/w*visible.width,y:v.y-dy/h*visible.height,zoom:v.zoom}));
+    },
+    zoom:(d,scale,ax=.5,ay=.5)=>{
+      const v=get(d),next=norm(d,{...v,zoom:scale});
+      return set(d,norm(d,{x:v.x+(ax-.5)*(v.rect.width-next.rect.width),y:v.y+(ay-.5)*(v.rect.height-next.rect.height),zoom:next.zoom}));
+    },
+    save:()=>Object.fromEntries(devices.map(d=>{const {x,y,zoom}=get(d);return [d,{x,y,zoom,...(target(d).frame===2?{frame:2}:{})}];}))
   });
 }
 const canvasBlob = (canvas,mime,quality) => new Promise((resolve,reject) => {
@@ -106,18 +121,18 @@ export function mountInterfaceEditor(host, options={}) {
   <button type="button" data-fui-device="mobile" aria-pressed="false">Телефон</button></div></fieldset>
   <div class="fui-workspace"><p class="fui-title" data-fui-label></p>
   <div class="fui-zone-panel" data-fui-zone-panel hidden><strong>Зона на исходном изображении</strong>
-    <p>Передвигай рамку, тяни за угол для масштаба или коснись нужной точки. Розовая рамка показывает видимую часть.</p>
+    <p>Двигай рамку по исходнику или выбери точку касанием. Потяни за угол, чтобы приблизить или отдалить. Розовая рамка показывает, что видно на сайте.</p>
     <canvas tabindex="0" data-fui-zone width="800" height="510" aria-label="Выбор зоны. Стрелки двигают рамку, плюс и минус меняют масштаб."></canvas>
   </div>
   <div class="fui-preview-panel"><strong data-fui-preview-title>Предпросмотр кадра</strong>
     <label data-fui-width-field hidden>Ширина окна ПК <output data-fui-width-value>1348 px</output>
       <input data-fui-width type="range" min="960" max="1920" step="4" value="1348"></label>
     <div data-fui-scene-preview><canvas tabindex="0" data-fui-preview aria-label="Кадр изображения. Стрелки перемещают, плюс и минус приближают." hidden></canvas></div>
-    <p data-fui-note></p>
+    <p data-fui-frame-info hidden></p><p data-fui-note></p>
   </div>
   <div class="fui-crop-controls">
     <label>Приближение <output data-fui-percent>100%</output><input data-fui-zoom type="range" min="1" max="5" step="0.05" value="1" disabled></label>
-    <div class="fui-actions"><button type="button" data-fui-center disabled>По центру</button><button type="button" data-fui-reset disabled>Сбросить кадр</button></div>
+    <div class="fui-actions"><button type="button" data-fui-center disabled>По центру</button><button type="button" data-fui-reset disabled>Максимум изображения</button></div><div class="fui-actions" data-fui-pan role="group" aria-label="Сдвинуть рамку"><button type="button" data-pan="-1,0" aria-label="Сдвинуть рамку влево">←</button><button type="button" data-pan="0,-1" aria-label="Сдвинуть рамку вверх">↑</button><button type="button" data-pan="0,1" aria-label="Сдвинуть рамку вниз">↓</button><button type="button" data-pan="1,0" aria-label="Сдвинуть рамку вправо">→</button></div>
   </div><div class="fui-actions fui-publish-actions">
   <button type="button" data-fui-save hidden>Сохранить черновик</button>
   <button type="button" data-fui-publish hidden>Опубликовать</button>
@@ -132,6 +147,7 @@ export function mountInterfaceEditor(host, options={}) {
   let generation = 0, destroyed = false, zoneGesture=null;
   const previewFrame=()=>siteImageFrame(slot,device,Number(widthControl.value));
   const scene=q('scene-preview');
+  const visibleRect=(view,frame=previewFrame())=>frame?centeredCover(view.rect,loaded.crop.size,frame.ratio):view.rect;
   const stageMode=()=>isStageSlot(slot);
   let sceneKey='';
   const sessions = new Map(), pointers = new Map(), states = new Map();
@@ -162,7 +178,10 @@ export function mountInterfaceEditor(host, options={}) {
   function drawZone(saved,visible,circle){
     const c=zone.getContext('2d',{alpha:true});
     if(!c||typeof c.fillRect!=='function')return;
-    const source=loaded.crop.size, box=imageBox(source.width,source.height,zone.width,zone.height);
+    const source=loaded.crop.size;
+    const zoneHeight=Math.round(zone.width/Math.min(1.75,Math.max(.92,source.width/source.height)));
+    if(zone.height!==zoneHeight)zone.height=zoneHeight;
+    const box=imageBox(source.width,source.height,zone.width,zone.height);
     const crop=projectBox(saved,box), target=projectBox(visible,box);
     c.clearRect(0,0,zone.width,zone.height);
     c.drawImage(loaded.image,box.x,box.y,box.width,box.height);
@@ -196,7 +215,7 @@ export function mountInterfaceEditor(host, options={}) {
     scene.classList.toggle('fui-stage-preview',stage&&!!loaded);
     scene.dataset.device=device;
     file.accept=stage?'image/png,image/webp':'image/png,image/jpeg,image/webp';
-    zoom.min=stage?'50':'1';zoom.max=stage?'100':'5';zoom.step=stage?'1':'0.05';
+    zoom.min=stage?'50':'1';zoom.max=stage?'100':outputFrame(slot,device,p).frame===2?'10':'5';zoom.step=stage?'1':'0.05';
     if(stage&&loaded&&view){
       const look=options.stageBackdrop?.(slot,device);
       const key=slot+'|'+device+'|'+(look?.url||'');
@@ -219,7 +238,7 @@ export function mountInterfaceEditor(host, options={}) {
       const w=Math.min(900,p.width), h=Math.max(1,Math.round(w/ratio));
       if(canvas.width!==w)canvas.width=w;
       if(canvas.height!==h)canvas.height=h;
-      const visible=frame?centeredCover(view.rect,loaded.crop.size,ratio):view.rect;
+      const visible=visibleRect(view,frame);
       draw(canvas,loaded.image,loaded.crop.size,{rect:visible});
       canvas.classList.toggle('fui-home-pc',frame?.kind==='home-desktop');
       q('preview-title').textContent=frame?'Как кадр ляжет на сайт':'Предпросмотр выбранного кадра';
@@ -236,6 +255,16 @@ export function mountInterfaceEditor(host, options={}) {
       q('preview-title').textContent=stage?'Фигура на сцене':'Предпросмотр выбранного кадра';
       if(stage)q('note').textContent='Загрузи PNG или WebP с прозрачным фоном. Задник сцены останется прежним.';
     }
+    const info=q('frame-info');
+    info.hidden=!loaded||stage;
+    if(loaded&&!stage&&view){
+      const size=loaded.crop.size,preset=outputFrame(slot,device,p),r=visibleRect(view);
+      info.textContent='Исходник: '+size.width+' × '+size.height+' · Файл для '+(device==='mobile'?'телефона':'ПК')+': '+preset.width+' × '+preset.height+' · Видно '+Math.round(r.width*r.height*100)+'% исходника.';
+    }
+    q('reset').textContent=stage?'Сбросить положение':'Максимум изображения';
+    const pan=q('pan');pan.hidden=!loaded||stage;
+    if(pan.hidden)pan.style.display='none';else pan.style.removeProperty('display');
+    for(const button of pan.querySelectorAll('button'))button.disabled=pending||loading||!loaded;
     q('zone-panel').hidden=!loaded||stage;
     const scale=stage?Math.round(50+12.5*((view?.zoom??4.6)-1)):Math.round(100*(view?.zoom??1));
     q('percent').textContent=scale+'%';
@@ -315,6 +344,7 @@ export function mountInterfaceEditor(host, options={}) {
   listen(zoom,'input',()=>{if(loaded&&!pending){loaded.crop.zoom(device,stageMode()?1+(Number(zoom.value)-50)/12.5:Number(zoom.value));paint();}});
   listen(q('reset'),'click',()=>{loaded?.crop.reset(device);paint();});
   listen(widthControl,'input',()=>{zoneGesture=null;paint();});
+  listen(q('pan'),'click',e=>{const step=e.target.closest('[data-pan]')?.dataset.pan?.split(',').map(Number);if(!step||!loaded||pending||stageMode())return;const v=loaded.crop.view(device);loaded.crop.position(device,v.x+step[0]*.025,v.y+step[1]*.025);paint();});
   listen(q('center'),'click',()=>{if(!loaded||pending)return;loaded.crop.position(device,.5,.5);paint();});
   const zonePoint=e=>{
     const rect=zone.getBoundingClientRect();
@@ -325,9 +355,10 @@ export function mountInterfaceEditor(host, options={}) {
     const at=zonePoint(e);if(!at)return;
     const src=loaded.crop.size, box=imageBox(src.width,src.height,zone.width,zone.height);
     if(at.x<box.x||at.x>box.x+box.width||at.y<box.y||at.y>box.y+box.height)return;
-    const view=loaded.crop.view(device),frame=previewFrame(),visible=frame?centeredCover(view.rect,src,frame.ratio):view.rect;
+    const view=loaded.crop.view(device),visible=visibleRect(view);
     const v=projectBox(visible,box),center=frameCenter(v);
-    const near=([v.x,v.x+v.width].some(x=>Math.abs(x-at.x)<24)&&[v.y,v.y+v.height].some(y=>Math.abs(y-at.y)<24));
+    const hit=zone.width/Math.max(1,zone.getBoundingClientRect().width)*13;
+    const near=([v.x,v.x+v.width].some(x=>Math.abs(x-at.x)<hit)&&[v.y,v.y+v.height].some(y=>Math.abs(y-at.y)<hit));
     const inside=at.x>=v.x&&at.x<=v.x+v.width&&at.y>=v.y&&at.y<=v.y+v.height;
     if(!near&&!inside)loaded.crop.position(device,(at.x-box.x)/box.width,(at.y-box.y)/box.height);
     const current=loaded.crop.view(device);
@@ -362,7 +393,7 @@ export function mountInterfaceEditor(host, options={}) {
   });
   function shift(dx,dy,rect=canvas.getBoundingClientRect()) {
     if(loaded&&!pending&&rect.width>0&&rect.height>0){
-      loaded.crop.drag(device,dx,dy,rect.width,rect.height);paint();
+      loaded.crop.drag(device,dx,dy,rect.width,rect.height,stageMode()?undefined:visibleRect(loaded.crop.view(device)));paint();
     }
   }
   listen(canvas,'keydown',e=>{
@@ -405,7 +436,7 @@ export function mountInterfaceEditor(host, options={}) {
       if(key==='publish'){
         request.variants={};
         for(const d of devices) {
-          const p=getPreset(slot,d), c=doc.createElement('canvas');
+          const p=outputFrame(slot,d,getPreset(slot,d)), c=doc.createElement('canvas');
           c.width=p.width;c.height=p.height;
           if(stageMode())drawStage(c,loaded.image,loaded.crop.view(d));
           else draw(c,loaded.image,loaded.crop.size,loaded.crop.view(d));
