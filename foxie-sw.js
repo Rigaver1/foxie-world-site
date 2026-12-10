@@ -22,3 +22,21 @@ self.addEventListener('notificationclick',event=>{
     await self.clients.openWindow(dest);
   })());
 });
+
+// For a cold launch, use the normal origin first. Only the launch document gets
+// a local retry screen if the browser cannot reach the server. No data are cached.
+self.addEventListener('fetch',event=>{
+  const url=new URL(event.request.url);
+  if(event.request.mode!=='navigate'||url.origin!==self.location.origin||url.pathname!=='/'||
+     url.search||event.request.method!=='GET')return;
+  event.respondWith((async()=>{
+    try {
+      const response=await fetch(event.request);
+      if(response.status < 500)return response;
+    } catch {}
+    return new Response(`<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FOXIE WORLD</title><style>body{background:#130e17;color:#fff4fb;font:16px system-ui;margin:0;padding:24px;min-height:80vh;display:grid;place-items:center}main{max-width:28rem}a{display:inline-block;background:#64354f;color:white;padding:13px 15px;border-radius:12px}</style><main><h1>Не удалось открыть FOXIE</h1><p>Проверь подключение к интернету и попробуй снова.</p><a href="/">Повторить</a></main></html>`,{status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}});
+  })());
+});
+
+self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
+self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));

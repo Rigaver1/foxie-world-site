@@ -2,6 +2,7 @@
  'use strict';
  const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||installed;
  const iphone=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const android=/Android/.test(navigator.userAgent);
  const hintKey='foxie.install.hint.v1';
  let installed=false,lastSigned=false,shownThisPage=false,pending=false;
  const mk=(tag,copy,cls)=>{let n=document.createElement(tag);if(copy)n.textContent=copy;if(cls)n.className=cls;return n;};
@@ -19,9 +20,14 @@
  document.head.append(style);
  const dialog=mk('dialog','', 'fox-pwa-ui');dialog.id='fox-pwa-help';dialog.setAttribute('aria-labelledby','fox-pwa-title');
  const title=mk('h2','Установить FOXIE');title.id='fox-pwa-title';
- const instructions=mk('p');instructions.textContent=iphone?'Открой miafan.ru в Safari, нажми «Поделиться» и выбери «На экран „Домой“». Если увидишь «Открывать как веб-приложение», оставь это включённым.':'Открой меню Chrome или Edge и выбери «Установить приложение» или «Добавить на главный экран». Если такого пункта нет, открой miafan.ru в Chrome или Edge, а не внутри другого приложения.';
+ const instructions=mk('p');instructions.textContent=iphone?'Открой miafan.ru в Safari, нажми «Поделиться» и выбери «На экран „Домой“». Если увидишь «Открывать как веб-приложение», оставь это включённым.':android?'Если системное окно не открылось, открой miafan.ru напрямую в Chrome. В меню ⋮ выбери «Добавить на главный экран» → «Установить». Вариант «Создать ярлык» не устанавливает приложение.':'Открой меню Chrome или Edge и выбери «Установить приложение».';
  const close=mk('button','Понятно');close.type='button';close.onclick=()=>dialog.close();
  dialog.append(title,instructions,close);
+ if(android){
+  const chrome=mk('button','Открыть в Chrome');chrome.type='button';
+  chrome.onclick=()=>{location.href='intent://miafan.ru/#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=https%3A%2F%2Fmiafan.ru%2F;end';};
+  dialog.insertBefore(chrome,close);
+ }
  const hint=mk('aside','', 'fox-pwa-ui');hint.id='fox-pwa-install-hint';hint.hidden=true;hint.setAttribute('aria-label','Установка FOXIE');
  const installBtn=mk('button','Установить FOXIE'),later=mk('button','Не сейчас');
  for(const b of [installBtn,later])b.type='button';

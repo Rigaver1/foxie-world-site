@@ -4,7 +4,7 @@
   "short_name": "FOXIE",
   "description": "Авторская манга и иллюстрации FOXIE",
   "lang": "ru",
-  "start_url": "/#home",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#130e17",

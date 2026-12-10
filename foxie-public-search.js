@@ -247,10 +247,16 @@
    window.dispatchEvent(new Event('foxie:pwa-install-ready'));
  });
  window.foxiePwaPrompt=async()=>{
-   if(!prompt)return null;
-   const event=prompt;prompt=null;
-   try{await event.prompt();return (await event.userChoice).outcome;}
-   finally{window.dispatchEvent(new Event('foxie:pwa-install-ready'));}
+   if(prompt){
+     const event=prompt;prompt=null;
+     try{await event.prompt();return (await event.userChoice).outcome;}
+     finally{window.dispatchEvent(new Event('foxie:pwa-install-ready'));}
+   }
+   if(typeof navigator.install==='function'){
+     try{await navigator.install();return 'accepted';}
+     catch(error){if(error?.name==='AbortError')return 'dismissed';}
+   }
+   return null;
  };
- const script=document.createElement('script');script.defer=true;script.src='/pwa/controls.js?v=1';document.head.append(script);
+ const script=document.createElement('script');script.defer=true;script.src='/pwa/controls.js?v=2';document.head.append(script);
 })();
