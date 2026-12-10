@@ -15,8 +15,6 @@ function start(){
  function refresh(){
   if(inflight||Date.now()-requestTime<15_000)return;
   requestTime=Date.now();
-  const device=desktop()?'desktop':'mobile';
-  const url=navigator.serviceWorker?.controller?manifestUrl+'?foxie_device='+device:manifestUrl;
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),28000);
   const pick=async (target,direct)=>{
    const r=await fetch(target,{cache:direct?'no-cache':'no-store',credentials:'omit',redirect:'error',signal:direct?AbortSignal.timeout(2300):controller.signal});
@@ -26,8 +24,8 @@ function start(){
    if(direct&&(next.size!==data.slots.length||[...next.values()].some(v=>[v.desktop,v.mobile].some(u=>!u.startsWith(directManifest.replace('manifest.json','published/'))))))throw Error('Invalid direct manifest');
    return next;
   };
-  inflight=(navigator.serviceWorker?.controller?pick(url,false):pick(directManifest,true).catch(()=>pick(url,false)))
-    .then(next=>{const key=JSON.stringify([...next].sort(([a],[b])=>a.localeCompare(b)));clearTimeout(retryTimer);failures=0;if(key!==signature){manifest=next;signature=key;mounted?.refreshStageBackdrop();queue();}})
+  inflight=pick(directManifest,true).catch(()=>pick(manifestUrl,false))
+    .then(next=>{const key=JSON.stringify([...next].sort(([a],[b])=>a.localeCompare(b)));clearTimeout(retryTimer);failures=0;window.dispatchEvent(new CustomEvent('foxie:startup-appearance',{detail:{slots:[...next.keys()]}}));if(key!==signature){manifest=next;signature=key;mounted?.refreshStageBackdrop();queue();}})
     .catch(()=>{clearTimeout(retryTimer);if(navigator.onLine!==false&&failures<2){const delay=[3500,12000][failures++];retryTimer=setTimeout(()=>{requestTime=0;queue();},delay);}}).finally(()=>{clearTimeout(timeout);inflight=null;});
  }
  function repaint(){
@@ -68,26 +66,10 @@ function start(){
  function bind(){mountStudioWorkspace();mountStudioWorkflows();app=document.getElementById('app');if(!app)return;observer=new MutationObserver(queue);observer.observe(app,{childList:true,subtree:true});queue();}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
  window.addEventListener('hashchange',queue);window.addEventListener('resize',queue);window.addEventListener('foxie:account',queue);
- let warmTimer;
- function warmPublic(){
-  clearTimeout(warmTimer);
-  if(location.hash==='#admin'||location.search||navigator.onLine===false||navigator.connection?.saveData)return;
-  warmTimer=setTimeout(()=>navigator.serviceWorker?.controller?.postMessage({type:'foxie-warm-public-screens'}),2200);
- }
- if(document.readyState==='complete')warmPublic();else window.addEventListener('load',warmPublic,{once:true});
- window.addEventListener('online',warmPublic);
  window.addEventListener('foxie:studio-published',e=>{
   if(location.hash!=='#admin'||e.detail?.kind!=='interface')return;
-  navigator.serviceWorker?.controller?.postMessage({type:'foxie-refresh-appearance'});
   requestTime=0;
   if(inflight)void inflight.finally(()=>{requestTime=0;setTimeout(queue,100);});else setTimeout(queue,100);
  });
- navigator.serviceWorker?.addEventListener('controllerchange',warmPublic);
- navigator.serviceWorker?.addEventListener('controllerchange',()=>{requestTime=0;setTimeout(queue,250);});
- navigator.serviceWorker?.addEventListener('message',e=>{
-  if(e.source!==navigator.serviceWorker.controller||e.data?.type!=='foxie-appearance-updated'||e.data.device!==(desktop()?'desktop':'mobile'))return;
-  requestTime=0;if(inflight)void inflight.finally(queue);else queue();
- });
- navigator.serviceWorker?.startMessages?.();
  for(const e of ['focus','online'])window.addEventListener(e,()=>{requestTime=0;failures=0;recheck++;queue();});
 }
