@@ -10,17 +10,19 @@ const api=()=>window.foxieStudioPublic;
 const refresh=()=>window.foxieLivingFeed?.serverRefresh();
 const text=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const engagement=new Map(), engageBusy=new Set(), engageVersion=new Map(), summaryAsked=new Set(), commentRetries=new Map();
-let engageDialog=null,engagePost='',engageTrigger=null,engagePage=null,engageSeen=new Set(),engageReadBusy=false,engagePostBusy=false,engageRead=0,engageAccount=0;
+let engageDialog=null,engagePost='',engageTrigger=null,engagePage=null,engageSeen=new Set(),engageReadBusy=false,engagePostBusy=false,engageRead=0,engageAccount=0,engageOpening=0;
 const account=()=>window.foxieAccount;
 const engageRequest=(op,args)=>account().feedEngagementRequest(op,args);
 const currentVersion=id=>engageVersion.get(id)||0;
 const makeElement=(tag,className,value)=>{const n=document.createElement(tag);if(className)n.className=className;if(value!=null)n.textContent=value;return n;};
 const makeButton=(label,action)=>{const n=makeElement('button','',label);n.type='button';n.dataset.feedEngage=action;return n;};
+const iconHeart='<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 20.25 4.7 13a4.85 4.85 0 0 1 6.85-6.85l.45.45.45-.45A4.85 4.85 0 0 1 19.3 13Z"/></svg>';
+const iconComment='<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M20.5 11.6a8.6 8.6 0 0 1-8.8 8.35 9.2 9.2 0 0 1-3-.49l-4.9 1.27 1.36-4.4a7.85 7.85 0 0 1-1.66-4.73 8.6 8.6 0 0 1 8.8-8.35 8.1 8.1 0 0 1 8.2 8.35Z"/><path d="M8.5 11.75h7"/></svg>';
 function actionMarkup(id){
  if(!account()?.feedEngagementRequest)return '';
  return `<div class="lf-actions lf-engage-actions" data-feed-engage-post="${text(id)}">
-  <button type="button" class="lf-engage-like" data-feed-engage="like" aria-label="Нравится" aria-pressed="false"><span aria-hidden="true">♡</span> <span class="lf-engage-count">—</span></button>
-  <button type="button" class="lf-engage-comments" data-feed-engage="comments">Комментарии <span class="lf-engage-count">—</span></button>
+  <button type="button" class="lf-engage-like" data-feed-engage="like" aria-label="Нравится" aria-pressed="false">${iconHeart}<span class="lf-engage-count" aria-hidden="true">—</span></button>
+  <button type="button" class="lf-engage-comments" data-feed-engage="comments" aria-label="Комментарии" aria-haspopup="dialog">${iconComment}<span class="lf-engage-label">Комментарии</span><span class="lf-engage-count" aria-hidden="true">—</span></button>
   <small class="lf-engage-post-status" role="status" hidden></small></div>`;
 }
 function validSummary(s,id){
@@ -39,7 +41,13 @@ function paintOneActions(root){
  like.disabled=engageBusy.has(id);
  like.setAttribute('aria-pressed',String(liked));
  like.setAttribute('aria-label',(liked?'Убрать отметку «Нравится»':'Нравится')+(s?' · '+s.likes:''));
- setText(like.querySelector('[aria-hidden]'),liked?'♥':'♡');
+ like.setAttribute('aria-busy',String(engageBusy.has(id)));
+ view.setAttribute('aria-label','Комментарии'+(s?' · '+s.comments:''));
+ if(liked&&!like.dataset.wasLiked&&engageBusy.has(id)){
+  const icon=like.querySelector('svg');
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)icon?.animate([{transform:'scale(.86)'},{transform:'scale(1.24)',offset:.52},{transform:'scale(1)'}],{duration:270,easing:'ease-out'});
+ }
+ if(liked)like.dataset.wasLiked='true';else delete like.dataset.wasLiked;
  setText(like.querySelector('.lf-engage-count'),s?s.likes:'—');
  setText(view.querySelector('.lf-engage-count'),s?s.comments:'—');
 }
@@ -81,25 +89,36 @@ function getDialog(){
  if(engageDialog)return engageDialog;
  const dlg=makeElement('dialog','lf-engage-dialog');
  dlg.setAttribute('aria-labelledby','lf-engage-dialog-title');
- dlg.innerHTML=`<header class="lf-engage-header"><span class="lf-engage-grip" aria-hidden="true"></span><div class="lf-engage-heading"><span class="lf-engage-kicker">ЛЕНТА FOXIE</span><h2 id="lf-engage-dialog-title">Комментарии</h2><p data-fe="title"></p></div><button type="button" class="lf-engage-close" data-feed-engage="close" aria-label="Закрыть комментарии">×</button></header>
+ dlg.innerHTML=`<header class="lf-engage-header"><span class="lf-engage-grip" aria-hidden="true"></span><div class="lf-engage-heading"><h2 id="lf-engage-dialog-title">Комментарии</h2><p data-fe="title"></p></div><button type="button" class="lf-engage-close" data-feed-engage="close" aria-label="Закрыть комментарии"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
   <div class="lf-engage-scroll">
    <ul data-fe="list" aria-label="Комментарии"></ul>
-   <div data-fe="empty" class="lf-engage-empty" hidden><span class="lf-engage-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.6 8.6 0 0 1-9 8.5 9.7 9.7 0 0 1-3.1-.5L4 21l1.5-4A8 8 0 0 1 3 11.5 8.6 8.6 0 0 1 12 3a8.6 8.6 0 0 1 9 8.5Z"/><path d="M8.5 11.5h7"/></svg></span><strong>Комментариев пока нет</strong><p>Стань первым, кто оставит комментарий.</p></div>
+   <div data-fe="empty" class="lf-engage-empty" hidden><span class="lf-engage-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.6 8.6 0 0 1-9 8.5 9.7 9.7 0 0 1-3.1-.5L4 21l1.5-4A8 8 0 0 1 3 11.5 8.6 8.6 0 0 1 12 3a8.6 8.6 0 0 1 9 8.5Z"/><path d="M8.5 11.5h7"/></svg></span><strong>Комментариев пока нет</strong></div>
    <button type="button" class="lf-engage-more" data-feed-engage="more" hidden>Показать ещё</button>
   </div>
-  <footer class="lf-engage-footer"><p data-fe="status" role="status"></p><button type="button" class="lf-engage-primary lf-engage-write" data-feed-engage="write">Написать</button>
-   <form data-fe="form" hidden><label>Комментарий<textarea name="comment" rows="3" maxlength="1000" placeholder="Поделись своими впечатлениями…" required></textarea></label>
-    <div><button type="button" data-feed-engage="cancel">Отмена</button><button type="submit" class="lf-engage-primary">Отправить</button></div></form></footer>`;
+  <footer class="lf-engage-footer"><p data-fe="status" role="status"></p><p class="lf-engage-guest" data-fe="guest" hidden>Войди, чтобы оставить комментарий.</p><button type="button" class="lf-engage-primary lf-engage-write" data-feed-engage="write">Написать</button>
+   <form data-fe="form" hidden><label>Комментарий<textarea name="comment" rows="3" maxlength="1000" placeholder="Что думаешь о публикации?" required></textarea></label>
+    <div class="lf-engage-form-actions"><output data-fe="count" aria-hidden="true">0 / 1000</output><button type="button" data-feed-engage="cancel">Отмена</button><button type="submit" class="lf-engage-primary" disabled>Отправить</button></div></form></footer>`;
  dlg.addEventListener('close',()=>{
   ++engageRead;engageReadBusy=false;engagePostBusy=false;engagePost='';
   if(engageTrigger?.isConnected)engageTrigger.focus({preventScroll:true});
   engageTrigger=null;
  });
- dlg.querySelector('form').addEventListener('submit',sendComment);
+ const form=dlg.querySelector('form');
+ form.addEventListener('submit',sendComment);
+ form.elements.comment.addEventListener('input',paintComposer);
  document.body.append(dlg);engageDialog=dlg;return dlg;
 }
 const part=name=>engageDialog?.querySelector('[data-fe="'+name+'"]');
 const dialogAction=name=>engageDialog?.querySelector('[data-feed-engage="'+name+'"]');
+function paintComposer(){
+ const form=part('form'),field=form.elements.comment;
+ setText(part('count'),field.value.length+' / '+field.maxLength);
+ const submit=form.querySelector('[type=submit]');
+ submit.disabled=engagePostBusy||!field.value.trim();
+ submit.textContent=engagePostBusy?'Отправляю…':'Отправить';
+ field.readOnly=engagePostBusy;
+ dialogAction('cancel').disabled=engagePostBusy;
+}
 function dialogStatus(value){setText(part('status'),value);}
 function commentItem(row){
  if(!UUID.test(row?.id||'')||typeof row?.body!=='string'||typeof row?.author!=='string'||typeof row?.createdAt!=='string')return null;
@@ -142,18 +161,20 @@ function openComments(id,button){
  const post=entries.get(id);if(!post)return;
  const d=getDialog();
  if(d.open)return;
- engageRead++;engageReadBusy=false;engagePostBusy=false;engagePost=id;engageTrigger=button;engagePage=null;engageSeen=new Set();
+ engageOpening++;engageRead++;engageReadBusy=false;engagePostBusy=false;engagePost=id;engageTrigger=button;engagePage=null;engageSeen=new Set();
  part('title').textContent=post.title;part('list').replaceChildren();part('form').reset();part('form').hidden=true;part('empty').hidden=true;
- part('form').querySelector('[type=submit]').disabled=false;
+ const signedIn=!!account()?.isSignedIn?.();
+ part('guest').hidden=signedIn;
+ dialogAction('write').textContent=signedIn?'Написать комментарий':'Войти';
+ paintComposer();
  dialogAction('more').hidden=true;dialogAction('write').hidden=false;
  d.showModal();dialogAction('close').focus({preventScroll:true});void loadComments(true);
 }
 function startWriting(){
- const button=dialogAction('write');
  if(!account()?.isSignedIn?.()){
   const original=engageTrigger;engageTrigger=null;engageDialog.close();loginFor(original);return;
  }
- dialogAction('write').hidden=true;part('form').hidden=false;part('form').elements.comment.focus({preventScroll:true});
+ dialogAction('write').hidden=true;part('form').hidden=false;paintComposer();part('form').elements.comment.focus({preventScroll:true});
 }
 function finishWriting(restoreFocus=true){
  part('form').hidden=true;dialogAction('write').hidden=false;
@@ -162,15 +183,14 @@ function finishWriting(restoreFocus=true){
 async function sendComment(event){
  event.preventDefault();
  if(engagePostBusy||!engagePost||!engageDialog?.open)return;
- if(!account()?.isSignedIn?.()){dialogStatus('Вход закончился. Войдите снова.');return;}
+ if(!account()?.isSignedIn?.()){dialogStatus('Вход закончился. Войди снова.');return;}
  const form=event.currentTarget,body=form.elements.comment.value.trim(),id=engagePost;
  if(!body||[...body].length>1000){dialogStatus('Введите комментарий до 1000 символов.');return;}
  const old=commentRetries.get(id),requestId=old?.body===body?old.requestId:crypto.randomUUID();
  commentRetries.set(id,{requestId,body});
- const ticket=engageRead,session=engageAccount,version=currentVersion(id)+1;
- const submit=form.querySelector('[type=submit]');
- engageVersion.set(id,version);engagePostBusy=true;submit.disabled=true;
- dialogStatus('Отправляю…');
+ const ticket=engageRead,opening=engageOpening,session=engageAccount,version=currentVersion(id)+1;
+ engageVersion.set(id,version);engagePostBusy=true;paintComposer();
+ dialogStatus('');
  try{
   const result=await engageRequest('addComment',{postId:id,body,requestId});
   if(session!==engageAccount)return;
@@ -185,8 +205,8 @@ async function sendComment(event){
   part('empty').hidden=true;
   form.reset();dialogStatus('Комментарий опубликован.');finishWriting();
  }catch(e){
-  if(ticket===engageRead&&engageDialog.open)dialogStatus(e?.code==='SESSION_REQUIRED'?'Вход закончился. Войдите снова.':'Не удалось подтвердить отправку. Текст сохранён. Можно повторить.');
- }finally{if(engagePost===id&&engageDialog.open){engagePostBusy=false;submit.disabled=false;}}
+  if(ticket===engageRead&&engageDialog.open)dialogStatus(e?.code==='SESSION_REQUIRED'?'Вход закончился. Войди снова.':'Не удалось подтвердить отправку. Текст сохранён. Можно повторить.');
+ }finally{if(session===engageAccount&&engagePost===id&&engageDialog.open&&opening===engageOpening){engagePostBusy=false;paintComposer();}}
 }
 async function doLike(id,button){
  if(engageBusy.has(id))return;
@@ -204,11 +224,11 @@ async function doLike(id,button){
   const next=await engageRequest('like',{postId:id,liked:!before.liked});
   if(epoch!==engageAccount)return;
   if(!validSummary(next,id))throw Error('Unconfirmed Feed like');
-  if(currentVersion(id)===version)rememberSummary(next,id);
+  if(currentVersion(id)===version){rememberSummary(next,id);paintEngagement();}
   else{engagement.delete(id);summaryAsked.delete(id);scheduleEngagement();}
  }catch(e){
   if(epoch===engageAccount){
-   postStatus(id,e?.code==='SESSION_REQUIRED'?'Войдите снова, чтобы поставить лайк.':'Не удалось проверить лайк. Обновляю данные.');
+   postStatus(id,e?.code==='SESSION_REQUIRED'?'Войди снова, чтобы поставить сердечко.':'Не удалось подтвердить сердечко. Попробуй ещё раз.');
    // Reconcile an unknown write result before allowing the next toggle.
    engagement.delete(id);summaryAsked.delete(id);scheduleEngagement();
   }
@@ -242,9 +262,17 @@ if(engagementApp)new MutationObserver(scheduleEngagement).observe(engagementApp,
 const engagementStyle=document.createElement('style');engagementStyle.id='foxie-feed-engagement-style';
 engagementStyle.textContent=`/* Server-backed Feed engagement: inactive local fixture actions are deliberately absent. */
 #lf2 .lf-post:not([data-studio-feed-id]) :is([data-lf="like"],[data-lf="comments"],[data-lf="comment"],[data-lf="comment-open"],.lf-comment-entry,.lf-comment-preview){display:none!important}
-#lf2 .lf-engage-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
-#lf2 .lf-engage-actions button{min-height:44px}
-#lf2 .lf-engage-actions [aria-pressed=true]{color:#ffb5d7;background:#422638}
+#lf2 .lf-actions.lf-engage-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:9px}
+#lf2 .lf-engage-actions button{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;min-width:52px;padding:0 12px;border:1px solid #ffffff1e;border-radius:14px;background:#18141b;color:#f2e7ef;font:inherit;font-size:.81rem;font-weight:650;line-height:1;cursor:pointer;transition:background .16s ease,color .16s ease,border-color .16s ease,transform .13s ease}
+#lf2 .lf-actions.lf-engage-actions button[data-feed-engage]{min-block-size:44px!important;min-inline-size:52px!important;padding-inline:12px!important}
+#lf2 .lf-engage-actions button:active:not(:disabled){transform:scale(.94)}
+#lf2 .lf-engage-actions button svg,.lf-engage-close svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#lf2 .lf-engage-actions .lf-engage-count{font-variant-numeric:tabular-nums;color:#cbbcc8}
+#lf2 .lf-engage-actions [aria-pressed=true]{color:#ff8eb9;border-color:#ff8eb94d;background:#39202e}
+#lf2 .lf-engage-actions [aria-pressed=true] svg{fill:currentColor}
+#lf2 .lf-engage-actions [aria-pressed=true] .lf-engage-count{color:#ffd2e4}
+#lf2 .lf-engage-actions [aria-busy=true]{cursor:progress}
+@media (hover:hover){#lf2 .lf-engage-actions button:hover:not(:disabled){border-color:#f5aed664;background:#2c202d}}
 #lf2 .lf-engage-post-status{flex:1 0 100%;color:#e8cadd}
 /* FOXIE comments: desktop drawer, mobile bottom sheet. */
 .lf-engage-dialog{--lfp-bg:#19151e;--lfp-line:#ffffff19;--lfp-text:#fff6fb;--lfp-muted:#c6b8ca;--lfp-accent:#f5aed6;
@@ -259,7 +287,6 @@ body:has(.lf-engage-dialog[open]){overflow:hidden}
 .lf-engage-dialog [hidden],#lf2 .lf-engage-post-status[hidden]{display:none!important}
 .lf-engage-header{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:12px;padding:24px 22px 14px;border-bottom:1px solid var(--lfp-line)}
 .lf-engage-grip{display:none}
-.lf-engage-kicker{display:block;color:var(--lfp-accent);font-size:.68rem;font-weight:770;letter-spacing:.13em;margin-bottom:5px}
 .lf-engage-dialog h2{margin:0;font-size:clamp(1.35rem,4vw,1.65rem);line-height:1.15}
 .lf-engage-heading p{margin:6px 0 0;color:var(--lfp-muted);font-size:.87rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .lf-engage-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:7px 20px 16px}
@@ -277,14 +304,17 @@ body:has(.lf-engage-dialog[open]){overflow:hidden}
 .lf-engage-dialog button{min-height:44px;border:1px solid var(--lfp-line);border-radius:12px;padding:6px 13px;background:#302637;color:var(--lfp-text);font:inherit;cursor:pointer}
 .lf-engage-dialog button:disabled{opacity:.55}
 .lf-engage-dialog button:focus-visible,#lf2 .lf-engage-actions button:focus-visible{outline:2px solid #ffb1d5;outline-offset:2px}
-.lf-engage-dialog .lf-engage-close{width:44px;padding:0;font-size:1.35rem;line-height:1;border-radius:50%}
-.lf-engage-dialog .lf-engage-primary{color:#21121e;background:var(--lfp-accent);border-color:transparent;font-weight:750}
+.lf-engage-dialog .lf-engage-close{display:grid;place-items:center;width:44px;padding:0;border-radius:14px}
+.lf-engage-dialog .lf-engage-primary{color:#ffe1ed;background:#602541;border-color:#f5aed649;font-weight:750}
+.lf-engage-guest{margin:0 0 9px;color:var(--lfp-muted);text-align:center;font-size:.87rem}
 .lf-engage-write,.lf-engage-more{width:100%}.lf-engage-more{margin-top:10px}
 .lf-engage-dialog [data-fe=status]{margin:0 0 8px;color:#edc6e0;font-size:.84rem;overflow-wrap:anywhere}
 .lf-engage-dialog [data-fe=status]:empty{display:none}
+.lf-engage-dialog .lf-engage-footer form{display:block;width:100%;max-width:none;margin:0}
 .lf-engage-dialog form label{display:block;color:var(--lfp-muted);font-size:.78rem}
-.lf-engage-dialog form>div{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
-.lf-engage-dialog textarea{display:block;width:100%;box-sizing:border-box;margin:5px 0 8px;padding:10px 12px;border:1px solid #8e6e8d;border-radius:12px;background:#19141e;color:var(--lfp-text);font:inherit;font-size:1rem;resize:vertical;max-height:24vh;max-height:24dvh}
+.lf-engage-dialog form>div{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.lf-engage-dialog output{margin-inline-end:auto;font-size:.74rem;white-space:nowrap;color:var(--lfp-muted);font-variant-numeric:tabular-nums}
+.lf-engage-dialog .lf-engage-footer textarea{display:block;width:100%;max-width:none;box-sizing:border-box;margin:5px 0 8px;padding:11px 12px;border:1px solid #ffffff34;border-radius:14px;background:#17131b;color:var(--lfp-text);font:inherit;font-size:1rem;resize:vertical;max-height:24vh;max-height:24dvh}
 .lf-engage-dialog textarea:focus-visible{outline:2px solid var(--lfp-accent);outline-offset:1px}
 @media (max-width:760px){
  .lf-engage-dialog{inset:auto 0 0;width:100%;height:min(82vh,720px);height:min(82dvh,720px);border:0;border-top:1px solid var(--lfp-line);border-radius:23px 23px 0 0}
@@ -298,7 +328,7 @@ body:has(.lf-engage-dialog[open]){overflow:hidden}
  .lf-engage-header{padding-block:15px 8px}.lf-engage-empty{padding-block:6px}.lf-engage-empty-icon{width:35px;height:35px;margin-bottom:6px}
  .lf-engage-dialog textarea{min-height:35px}
 }
-@media (prefers-reduced-motion:reduce){.lf-engage-dialog[open]{animation:none}}
+@media (prefers-reduced-motion:reduce){.lf-engage-dialog[open]{animation:none}#lf2 .lf-engage-actions button{transition:none;transform:none!important}}
 `;
 document.head.append(engagementStyle);
 const lockedFeedStyle=document.createElement('style');
