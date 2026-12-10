@@ -2,15 +2,14 @@ import {mountInterfaceEditor} from './foxie-interface-editor.mjs?v=hero3';
 import {mountStudioWorkflows} from './foxie-studio-workflows.mjs?v=2';
 import {mountStudioWorkspace} from './foxie-studio-workspace.mjs?v=2';
 import {interfaceTransport} from './foxie-interface-transport.mjs';
-import {applyGalleryAppearance,validateGalleryManifest,interfaceTargets} from './foxie-interface-gallery.mjs?v=fox-loader1';
+import {applyGalleryAppearance,validateGalleryManifest,interfaceTargets} from './foxie-interface-gallery.mjs?v=fox-only1';
 
 const origin='https://msrbkztfdemgntujpygh.supabase.co';
 const manifestUrl=origin+'/functions/v1/foxie-interface/foxie-interface/manifest';
 const directManifest='https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/manifest.json';
-const defaultAppearance=new Map();
 if(window.foxieInterfaceConfig?.enabled===true && location.origin==='https://miafan.ru')start();
 function start(){
- let app, observer, mounted, host, queued=false, manifest=null, signature=null, requestTime=0, inflight, retryTimer, failures=0, fallback=false, recheck=0;
+ let app, observer, mounted, host, queued=false, manifest=null, signature=null, requestTime=0, inflight, retryTimer, failures=0, recheck=0;
  let priorTargets=[], priorDevice=null, priorManifest=null, priorRecheck=0;
  const desktop=()=>!(document.documentElement.hasAttribute('data-fox-mobile2')||document.documentElement.classList.contains('fox-phone')||document.documentElement.classList.contains('fox-compact'));
  function refresh(){
@@ -29,7 +28,7 @@ function start(){
   };
   inflight=(navigator.serviceWorker?.controller?pick(url,false):pick(directManifest,true).catch(()=>pick(url,false)))
     .then(next=>{const key=JSON.stringify([...next].sort(([a],[b])=>a.localeCompare(b)));clearTimeout(retryTimer);failures=0;if(key!==signature){manifest=next;signature=key;mounted?.refreshStageBackdrop();queue();}})
-    .catch(()=>{clearTimeout(retryTimer);if(!manifest){fallback=true;queue();}if(navigator.onLine!==false&&failures<2){const delay=[3500,12000][failures++];retryTimer=setTimeout(()=>{requestTime=0;queue();},delay);}}).finally(()=>{clearTimeout(timeout);inflight=null;});
+    .catch(()=>{clearTimeout(retryTimer);if(navigator.onLine!==false&&failures<2){const delay=[3500,12000][failures++];retryTimer=setTimeout(()=>{requestTime=0;queue();},delay);}}).finally(()=>{clearTimeout(timeout);inflight=null;});
  }
  function repaint(){
   queued=false;
@@ -55,7 +54,7 @@ function start(){
   }
   if(!app)return;
   const targets=interfaceTargets(app),d=desktop()?'desktop':'mobile';
-  const appearance=manifest||(fallback?defaultAppearance:null);
+  const appearance=manifest;
   if(priorDevice!==d || priorManifest!==appearance || priorRecheck!==recheck || targets.length!==priorTargets.length ||
      targets.some((node,i)=>node!==priorTargets[i])){
    priorTargets=targets;priorDevice=d;priorManifest=appearance;priorRecheck=recheck;
