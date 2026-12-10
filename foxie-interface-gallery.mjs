@@ -10,6 +10,8 @@ const findTargets = (root,slot)=>root.querySelectorAll
  : [root.querySelector(selectorFor(slot))].filter(Boolean);
 export const interfaceTargets = root=>Object.keys(slots).flatMap(slot=>findTargets(root,slot));
 const immutableKey = /^(?:\/functions\/v1\/foxie-interface)?\/foxie-interface\/published\/[a-f0-9]{64}\.webp$/;
+const directPhotos='https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/published/';
+const directKey=/^[a-f0-9]{64}\.webp$/;
 const variants = ['desktop','mobile'];
 export function validateGalleryManifest(raw, mediaOrigin) {
   const valid = new Map();
@@ -28,8 +30,8 @@ export function validateGalleryManifest(raw, mediaOrigin) {
       if (o?.width !== p.width || o?.height !== p.height || typeof o.url !== 'string') break;
       try {
         const u = new URL(o.url);
-        if(u.protocol!=='https:'||u.origin!==mediaOrigin||u.username||u.password||u.search||u.hash||
-           !immutableKey.test(u.pathname)) break;
+        if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||
+           !((u.origin===mediaOrigin&&immutableKey.test(u.pathname))||(u.href.startsWith(directPhotos)&&directKey.test(u.href.slice(directPhotos.length))))) break;
         safe[device]=u.href;
       } catch { break; }
     }
@@ -90,8 +92,12 @@ export async function applyGalleryAppearance(root, manifest, device, preload=dec
     // Once an image is visible, a new attempt never brings the loading fox back.
     const isCurrent=()=>requested.get(node)===job&&node.isConnected&&findTargets(root,slot).includes(node);
     const reveal=()=>{if(isCurrent())publicLoadState(node,true);};
-    if(!override){restore(node,before);reveal();applied++;return;}
-    const showDefault=setTimeout(reveal,1450);
+    node.removeAttribute?.('data-fui-image-error');
+    if(!override){
+      if(intended)try{await preload(intended);}catch{if(isCurrent()){job.failed=true;node.setAttribute?.('data-fui-image-error','');}return;}
+      if(isCurrent()){restore(node,before);reveal();applied++;}
+      return;
+    }
     try {
       if(!intended)return;
       for(let attempt=0;attempt<2&&isCurrent();attempt++){
@@ -103,7 +109,7 @@ export async function applyGalleryAppearance(root, manifest, device, preload=dec
             if(node.getAttribute('src')!==intended)node.setAttribute('src',intended);
             node.style.setProperty('object-position','center');
           }
-          applied++;
+          reveal();applied++;
           return;
         }catch{
           if(!isCurrent())return;
@@ -112,8 +118,7 @@ export async function applyGalleryAppearance(root, manifest, device, preload=dec
       }
       job.failed=true;
     }finally{
-      clearTimeout(showDefault);
-      reveal();
+      if(job.failed&&isCurrent())node.setAttribute?.('data-fui-image-error','');
     }
   })));
   return applied;
