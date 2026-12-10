@@ -207,7 +207,57 @@ async function studioRequest(path,{method='GET',body,headers,onUploadProgress,si
  return response;
 }
 const clubId=new RegExp('^'+STUDIO_UUID+'$');
-async function clubTier(){
+const CLUB_LOOK_KEY='foxie.club.display.v1';
+const CLUB_HINT_MS=24*60*60*1000, CLUB_CHECK_MS=30*1000;
+let clubMemo=null, clubRequest=null;
+function clubIdentity(){
+ // The existing random browser session rotates on login/account change; no
+ // email, access token, refresh token or media is put in the display record.
+ const row=browserState();
+ return generation&&row?.id===generation&&row.refresh&&resumeToken?generation:null;
+}
+function clubHint(){
+ const id=clubIdentity();
+ if(!id)return null;
+ try{
+  const row=JSON.parse(browserStore.getItem(CLUB_LOOK_KEY));
+  const now=Date.now();
+  if(row?.id===id&&[1,2,3].includes(row.tier)&&Number.isSafeInteger(row.at)&&row.at<=now&&now-row.at<CLUB_HINT_MS)return row.tier;
+ }catch{}
+ return null;
+}
+function saveClubHint(tier){
+ const id=clubIdentity();if(!id)return;
+ try{
+  if(tier===0)browserStore.removeItem(CLUB_LOOK_KEY);
+  else browserStore.setItem(CLUB_LOOK_KEY,JSON.stringify({id,tier,at:Date.now()}));
+ }catch{}
+}
+function clearClubCheck(removeHint=false){
+ if(removeHint)saveClubHint(0);
+ clubMemo=null;clubRequest=null;
+}
+const clubCurrent=()=>isSignedIn()&&clubMemo?.epoch===epoch?clubMemo.tier:null;
+function clubTier(options){
+ if(!isSignedIn()||restoring)return readClubTier();
+ const id=epoch,now=Date.now();
+ if(clubRequest?.epoch===id)return clubRequest.promise;
+ if(options?.fresh!==true&&clubMemo?.epoch===id&&now-clubMemo.at<CLUB_CHECK_MS)return Promise.resolve(clubMemo.tier);
+ const job={epoch:id,promise:null};
+ job.promise=readClubTier().then(tier=>{
+  if(id!==epoch||!isSignedIn()||clubRequest!==job)throw Error('Account changed');
+  const changed=clubMemo?.tier!==tier;
+  clubMemo={epoch:id,tier,at:Date.now()};saveClubHint(tier);
+  if(changed)window.dispatchEvent(new Event('foxie:club-status-confirmed'));
+  return tier;
+ }).catch(error=>{
+  if(id===epoch&&clubRequest===job)clubMemo=null;
+  throw error;
+ }).finally(()=>{if(clubRequest===job)clubRequest=null;});
+ clubRequest=job;
+ return job.promise;
+}
+async function readClubTier(){
  const base=studioDestination();
  if(!base)throw new Error('Unsupported Club request');
  if(restoring)throw new Error('Account restoring');
@@ -532,7 +582,7 @@ async function studioLaunchArchive(action,input={}){
  }
  return row;
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function openRegistration(el){
@@ -591,6 +641,7 @@ function goHomeIfAdmin(){
  if(typeof render==='function')render();
 }
 function clear(publish=false){
+ clearClubCheck(publish);
  ++epoch;current=null;restoring=false;recoveryPending=false;rolePending=false;
  if(publish)writeResume('');else{resumeToken='';writeTab('');}
  clearTimeout(refreshTimer);mode='account';
@@ -990,7 +1041,7 @@ const profileMembership=(()=>{
  const onProfile=()=>/^#profile(?:$|-)/.test(location.hash);
  const blocked=()=>!!document.querySelector('#modal.open, dialog[open]')||!!document.activeElement?.closest('[data-profile-inline-settings]');
  let state='idle',rank=0,request=0,checkTimer=0,entered=false,painted=new WeakMap();
- window.foxPrivateTier=()=>tiers[state==='ready'&&isSignedIn()?rank:0];
+ window.foxPrivateTier=()=>tiers[clubCurrent()??clubHint()??0];
  const make=(tag,label)=>{const n=document.createElement(tag);n.textContent=label;return n;};
  // Restore the old Private World medallion within the current profile header.
  function restoreCrest(root,tier){
@@ -1027,15 +1078,17 @@ const profileMembership=(()=>{
   if(painted.get(root)===stamp)return;
   painted.set(root,stamp);
   const expiry=root.querySelector('.pw-expiry');
+  const hint=state!=='ready'&&clubHint();
   if(expiry)expiry.textContent=state==='ready'&&rank>0?'Активный доступ FOXIE CLUB':
+   hint?'Последний подтверждённый уровень: '+tiers[hint].toUpperCase():
    state==='loading'?'Проверяем тариф…':state==='error'?'Тариф не удалось проверить':'Обычный аккаунт';
   const panel=root.querySelector('.pw-club');
   if(!panel)return;
   const active=state==='ready'&&rank>0&&isSignedIn();
   const badge=make('span','FOXIE CLUB');badge.className='pw-kicker';
-  const heading=make('h2',active?'Ваш тариф: '+tier.toUpperCase():'FOXIE CLUB');
+  const heading=make('h2',active?'Ваш тариф: '+tier.toUpperCase():hint?'Последний уровень: '+tiers[hint].toUpperCase():'FOXIE CLUB');
   const message=make('p',active?'Материалы вашего уровня и всех предыдущих уровней доступны.':
-   state==='loading'?'Проверяем доступ по аккаунту…':
+   state==='loading'||hint&&state==='idle'?'Проверяем доступ по аккаунту…':
    state==='error'?'Не удалось проверить тариф. Это не означает, что доступ закончился.':
    state==='ready'?'Активного клубного тарифа нет.':'Войдите, чтобы проверить клубный доступ.');
   message.setAttribute('role','status');
@@ -1047,19 +1100,19 @@ const profileMembership=(()=>{
    panel.append(links);
   }else if(state==='error'){
    const retry=make('button','Проверить снова');retry.type='button';retry.className='pw-primary';
-   retry.addEventListener('click',()=>refresh(true));panel.append(retry);
+   retry.addEventListener('click',()=>refresh(true,true));panel.append(retry);
   }else if(state!=='loading')panel.append(link('Открыть FOXIE CLUB →','#club'));
  }
  function clear(){
   ++request;clearTimeout(checkTimer);rank=0;state='idle';entered=false;draws();
  }
- function refresh(showLoading=false){
+ function refresh(showLoading=false,fresh=false){
   if(!onProfile()||!isSignedIn()){if(state!=='idle')clear();draws();return;}
   if(state==='loading')return;
   clearTimeout(checkTimer);
   const id=++request;
   if(showLoading||state==='idle'||state==='error'){state='loading';draws();}
-  void clubTier().then(value=>{
+  void clubTier({fresh}).then(value=>{
    if(id!==request||!isSignedIn()||!onProfile())return;
    rank=value;state='ready';draws();
   },()=>{
@@ -1076,6 +1129,9 @@ const profileMembership=(()=>{
   else if(here&&isSignedIn()&&state==='idle')refresh(true);
   draws();
  }
+ window.addEventListener('foxie:club-status-confirmed',()=>{
+  if(!onProfile())return;const next=clubCurrent();if(next===null)return;rank=next;state='ready';draws();
+ });
  window.addEventListener('focus',()=>{if(onProfile()&&document.visibilityState!=='hidden')refresh();});
  window.addEventListener('online',()=>{if(onProfile())refresh();});
  document.addEventListener('visibilitychange',()=>{if(onProfile()&&!document.hidden)refresh();});
@@ -1089,6 +1145,7 @@ function sync(){
  const next=admin()?'ready':isStudioRecovering()?'recovering':'neither';
  if(next!==studioPhase){studioPhase=next;window.dispatchEvent(new Event('foxie:studio-session-change'));}
 }
+window.addEventListener('foxie:club-access-changed',()=>{if(isSignedIn())void clubTier({fresh:true}).catch(()=>{});});
 window.addEventListener('hashchange',()=>{if(!admin()&&!isStudioRecovering())goHomeIfAdmin();sync();});
 const watcher=new MutationObserver(sync);
 watcher.observe(document.getElementById('app'),{childList:true,subtree:true});
