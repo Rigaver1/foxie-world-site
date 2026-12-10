@@ -1,3 +1,4 @@
+import {outputFrame} from './foxie-interface-zone.mjs?v=max1';
 import {getPreset, slots} from './foxie-interface-crop.mjs';
 const gallerySelectors = new Map([
   ['gallery.hero','.ob-gallery .ob-banner > img'],
@@ -28,7 +29,8 @@ export function validateGalleryManifest(raw, mediaOrigin) {
     for (const device of variants) {
       const o = entry.variants?.[device];
       const p = getPreset(entry.slot,device);
-      if (o?.width !== p.width || o?.height !== p.height || typeof o.url !== 'string') break;
+      const frame=outputFrame(entry.slot,device,p);
+      if(!o||o.width!==p.width||(o.height!==p.height&&o.height!==frame.height)||typeof o.url!=='string')break;
       try {
         const u = new URL(o.url);
         if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash||
