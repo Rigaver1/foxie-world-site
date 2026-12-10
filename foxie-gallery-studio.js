@@ -347,6 +347,9 @@
  [data-foxie-club-clear]>.foxie-club-original{display:none!important}
  #app .ob-gallery a[data-foxie-club-clear]>.foxie-club-image{position:absolute;inset:0}
  #lf2 .lf-media>.lf-locked-link[data-foxie-club-clear]>.lf-locked-teaser{display:none!important}
+ #lf2 .lf-media>.lf-locked-link[data-foxie-club-pending]{background:#09080c}
+ #lf2 .lf-media>.lf-locked-link[data-foxie-club-pending]>.lf-locked-teaser{opacity:0!important;visibility:hidden!important}
+ #lf2 .lf-media>.lf-locked-link[data-foxie-club-pending]>.lf-locked-teaser *{visibility:hidden!important}
  #lf2 .lf-media>.lf-locked-link[data-foxie-club-clear]>img.foxie-club-image{display:block;width:100%;height:auto;object-fit:contain;position:static}
  .foxie-club-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .fm3-stage>.foxie-club-loading{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);z-index:2;pointer-events:none}
@@ -386,7 +389,7 @@
   if(membership||!force&&checked&&Date.now()-checked<(recovery?8000:60000))return;
   const account=getAccount(),ticket=epoch;
   if(typeof account.clubTier!=='function')return;
-  const pending=Promise.resolve().then(()=>account.clubTier()).then(next=>{
+  const pending=Promise.resolve().then(()=>account.clubTier(force?{fresh:true}:undefined)).then(next=>{
    if(ticket!==epoch||account!==getAccount()||!signed())return;
    if(![0,1,2,3].includes(next))throw Error('Invalid membership');
    if(rank!==next)clearMedia();
@@ -427,7 +430,7 @@
   for(const [node] of state.badges)node.hidden=true;
   painted.set(el,state);el.dataset.foxieClubAccess='yes';
   if(!entry?.url)el.dataset.foxieClubPending=status;
-  if(!info.stage)el.setAttribute('aria-label','Открыть '+info.art.title);
+  if(!info.stage)el.setAttribute('aria-label',(!entry?.url?'Арт загружается: ':'Открыть ')+info.art.title);
   else{
    state.label=el.closest('dialog')?.querySelector('.fm74-kind');
    if(state.label){state.labelText=state.label.textContent;state.label.textContent=status==='ready'?'Доступ по подписке':'';}
@@ -441,7 +444,7 @@
    const failed=status==='retry'||status==='membership-error';
    const note=d.createElement(failed?'button':'span');
    note.className='fm3-club-glass foxie-club-loading';
-   note.textContent=failed?'Не удалось загрузить арт. Повторить':status==='checking'?'Подтверждаем доступ…':'Загружаем арт…';
+   note.textContent=failed?'Не удалось загрузить арт. Повторить':status.startsWith('checking')?'Подтверждаем доступ…':'Загружаем арт…';
    if(failed){note.type='button';note.style.pointerEvents='auto';note.onclick=e=>{e.stopPropagation();if(entry)drop(info.id,entry);if(status==='membership-error')refresh(true);schedule();};}
    else note.setAttribute('role','status');
    el.append(note);state.note=note;
@@ -496,14 +499,17 @@
    if(!info||!loggedIn&&!restoring||rank!==null&&rank<info.art.clubTier){
     const state=painted.get(el);if(state)undo(el,state);continue;
    }
-   if(rank===null){if(!info.feed)apply(el,info,null,recovery?'membership-error':'checking');continue;}
+   if(rank===null){
+    const remembered=getAccount()?.clubHint?.();
+    apply(el,info,null,recovery?'membership-error':remembered>=info.art.clubTier?'checking-known':'checking');
+    continue;
+   }
    if(!info.stage&&!observed.has(el)){observed.add(el);io?.observe(el);}
    let entry=cache.get(info.id);
    if(entry?.retryAt&&entry.retryAt<=Date.now()){drop(info.id,entry);entry=null;}
    if(entry?.denied){const state=painted.get(el);if(state)undo(el,state);continue;}
    if(info.stage||!io||near.has(el)){active.add(info.id);if(wanted.size<36)wanted.set(info.id,info.art.clubTier);}
    else later.add(info.id);
-   if(info.feed&&!entry?.url){const state=painted.get(el);if(state)undo(el,state);continue;}
    apply(el,info,entry,entry?.url?'ready':entry?.error?'retry':'loading');
   }
   for(const id of later)if(warm.size<12&&wanted.size<36&&!wanted.has(id)){warm.add(id);wanted.set(id,1);}
@@ -519,7 +525,15 @@
  new w.MutationObserver(schedule).observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
  w.addEventListener('foxie:club-session-cleared',()=>{clearAccount();schedule();});
  for(const name of ['foxie:feed-account-change','foxie:studio-session-change','foxie:studio-public-ready','hashchange'])w.addEventListener(name,schedule);
- for(const name of ['focus','online','pageshow'])w.addEventListener(name,()=>{refresh(true);schedule();});
+ w.addEventListener('foxie:club-access-changed',()=>{refresh(true);schedule();});
+ w.addEventListener('foxie:club-status-confirmed',()=>{
+  const next=getAccount()?.clubCurrent?.();
+  if(!signed()||![0,1,2,3].includes(next))return;
+  if(rank!==next)clearMedia();
+  rank=next;checked=Date.now();recovery=false;schedule();
+ });
+ for(const name of ['focus','pageshow'])w.addEventListener(name,schedule);
+ w.addEventListener('online',()=>{refresh(true);schedule();});
  w.addEventListener('pagehide',clearAccount);
  d.addEventListener('visibilitychange',()=>{if(d.hidden)clearAccount();else schedule();});
  w.setInterval(schedule,5000);
