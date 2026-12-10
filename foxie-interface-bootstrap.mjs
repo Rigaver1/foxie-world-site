@@ -6,11 +6,11 @@ import {applyGalleryAppearance,validateGalleryManifest,interfaceTargets} from '.
 
 const origin='https://msrbkztfdemgntujpygh.supabase.co';
 const manifestUrl=origin+'/functions/v1/foxie-interface/foxie-interface/manifest';
+const directManifest='https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/manifest.json';
 const defaultAppearance=new Map();
 if(window.foxieInterfaceConfig?.enabled===true && location.origin==='https://miafan.ru')start();
 function start(){
  let app, observer, mounted, host, queued=false, manifest=null, signature=null, requestTime=0, inflight, retryTimer, failures=0, fallback=false, recheck=0;
- setTimeout(()=>{fallback=true;queue();},1800);
  let priorTargets=[], priorDevice=null, priorManifest=null, priorRecheck=0;
  const desktop=()=>!(document.documentElement.hasAttribute('data-fox-mobile2')||document.documentElement.classList.contains('fox-phone')||document.documentElement.classList.contains('fox-compact'));
  function refresh(){
@@ -19,9 +19,17 @@ function start(){
   const device=desktop()?'desktop':'mobile';
   const url=navigator.serviceWorker?.controller?manifestUrl+'?foxie_device='+device:manifestUrl;
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),28000);
-  inflight=fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal})
-    .then(async r=>{if(!r.ok)throw Error('Manifest unavailable');const data=await r.json();if(data?.schema!==1||!Array.isArray(data.slots)||data.slots.length>100)throw Error('Invalid manifest');const next=validateGalleryManifest(data,origin),key=JSON.stringify([...next].sort(([a],[b])=>a.localeCompare(b)));clearTimeout(retryTimer);failures=0;if(key!==signature){manifest=next;signature=key;mounted?.refreshStageBackdrop();queue();}})
-    .catch(()=>{clearTimeout(retryTimer);if(navigator.onLine!==false&&failures<2){const delay=[3500,12000][failures++];retryTimer=setTimeout(()=>{requestTime=0;queue();},delay);}}).finally(()=>{clearTimeout(timeout);inflight=null;});
+  const pick=async (target,direct)=>{
+   const r=await fetch(target,{cache:direct?'no-cache':'no-store',credentials:'omit',redirect:'error',signal:direct?AbortSignal.timeout(2300):controller.signal});
+   if(!r.ok||(direct&&r.url!==target)||r.headers.get('Content-Type')?.split(';')[0]!=='application/json')throw Error('Manifest unavailable');
+   const data=await r.json();if(data?.schema!==1||!Array.isArray(data.slots)||data.slots.length>100)throw Error('Invalid manifest');
+   const next=validateGalleryManifest(data,origin);
+   if(direct&&(next.size!==data.slots.length||[...next.values()].some(v=>[v.desktop,v.mobile].some(u=>!u.startsWith(directManifest.replace('manifest.json','published/'))))))throw Error('Invalid direct manifest');
+   return next;
+  };
+  inflight=(navigator.serviceWorker?.controller?pick(url,false):pick(directManifest,true).catch(()=>pick(url,false)))
+    .then(next=>{const key=JSON.stringify([...next].sort(([a],[b])=>a.localeCompare(b)));clearTimeout(retryTimer);failures=0;if(key!==signature){manifest=next;signature=key;mounted?.refreshStageBackdrop();queue();}})
+    .catch(()=>{clearTimeout(retryTimer);if(!manifest){fallback=true;queue();}if(navigator.onLine!==false&&failures<2){const delay=[3500,12000][failures++];retryTimer=setTimeout(()=>{requestTime=0;queue();},delay);}}).finally(()=>{clearTimeout(timeout);inflight=null;});
  }
  function repaint(){
   queued=false;
