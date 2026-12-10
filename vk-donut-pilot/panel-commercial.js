@@ -295,8 +295,12 @@ function stateOf(host){
   const caption=document.createElement('p');
   caption.textContent='Уже есть подписка VK Донат?';caption.className='vk-existing-caption';caption.hidden=true;
   const verify=host.querySelector('button:not([data-vk-detail=purchase])');
-  if(verify)verify.before(caption);
-  state={busy:false,loaded:false,feedback,caption};
+  const autoNotice=document.createElement('p');
+  autoNotice.className='vk-existing-caption';
+  autoNotice.textContent='При проверке FOXIE подключит автоматическую сверку подписки с VK, если ты её не отключил. Управлять ей можно в настройках профиля.';
+  autoNotice.hidden=true;
+  if(verify)verify.before(caption,autoNotice);
+  state={busy:false,loaded:false,feedback,caption,autoNotice};
   planControls.set(host,state);
  }
  return state;
@@ -312,12 +316,12 @@ async function prepareDetail(host){
  const purchase=host.querySelector('[data-vk-detail=purchase]');
  const verify=host.querySelector('button:not([data-vk-detail=purchase])');
  const grantedState=(rank)=>{
-  purchase.hidden=true;state.caption.hidden=true;if(verify)verify.hidden=true;
+  purchase.hidden=true;state.caption.hidden=true;state.autoNotice.hidden=true;if(verify)verify.hidden=true;
   host.hidden=true;
   clubCheckMessage(state.feedback,'owned','Доступ открыт · '+ranks[rank]);
  };
  purchase.textContent='Подключить';
- purchase.hidden=true;state.caption.hidden=true;host.hidden=false;
+ purchase.hidden=true;state.caption.hidden=true;state.autoNotice.hidden=true;host.hidden=false;
  if(verify)verify.hidden=false;
  if(!account.isSignedIn()){
   state.loaded=false;
@@ -345,6 +349,7 @@ async function prepareDetail(host){
  const pending=pendingCheckout()?.plan===plan;
  purchase.hidden=Boolean(pending||confirmedSubscription);state.caption.hidden=purchase.hidden;
  showControl(host,'verify','Проверить доступ');
+ state.autoNotice.hidden=false;
  if(returnOutput){
    const output=returnOutput.output;
    if(output){
@@ -416,7 +421,7 @@ document.addEventListener('click',async event=>{
   if(!host.isConnected||!account.isSignedIn())return;
   if(link?.available!==true||typeof link.bound!=='boolean'||link.error)throw Error('Binding unavailable');
   if(!link.bound)clubCheckMessage(state.feedback,'loading','Сначала подтверждаем VK ID, затем проверяем подписку.');
-  const result=await account.vkDonutPilotRequest('start',{purpose:link.bound?'linked_check':'bind_check'});
+  const result=await account.vkDonutPilotRequest('start',{purpose:link.bound?'auto_club':'auto_bind_check'});
   if(!host.isConnected||!account.isSignedIn())return;
   if(!result?.authorizeUrl){clubCheckMessage(state.feedback,'error',labels[result?.error]||'Не удалось открыть VK. Попробуй ещё раз.');return;}
   const url=new URL(result.authorizeUrl);
