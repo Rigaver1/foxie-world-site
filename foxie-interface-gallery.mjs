@@ -63,7 +63,7 @@ async function decode(url) {
   let timer;
   try {
     img.src=url;
-    await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Image timed out')),12_000);})]);
+    await Promise.race([img.decode(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Image timed out')),5200);})]);
   } finally {clearTimeout(timer);}
 }
 const urlFromCss=value=>{
@@ -83,33 +83,38 @@ export async function applyGalleryAppearance(root, manifest, device, preload=dec
     const override=manifest.get(slot)?.[device];
     const intended=override||(property?urlFromCss(before.position):before.src);
     const previous=requested.get(node);
-    if(previous?.url===intended&&previous.override===!!override)return;
-    const job={url:intended,override:!!override};
+    if(previous?.url===intended&&previous.override===!!override&&!previous.failed)return;
+    const job={url:intended,override:!!override,failed:false};
     requested.set(node,job);
-    // A fully displayed crop stays visible while its replacement is decoded.
-    if(!node.hasAttribute?.('data-fui-image-ready'))publicLoadState(node,false);
+    // Reveal the embedded image after a short wait even if the override is stuck.
+    // Once an image is visible, a new attempt never brings the loading fox back.
     const isCurrent=()=>requested.get(node)===job&&node.isConnected&&findTargets(root,slot).includes(node);
-    if(!intended){restore(node,before);publicLoadState(node,true);return;}
-    let tries=0;
-    while(isCurrent()){
-      try {
-        await preload(intended);
-        if(!isCurrent())return;
-        if(!override)restore(node,before);
-        else if(property)node.style.setProperty(property,`url("${intended}")`);
-        else {
-          if(node.getAttribute('src')!==intended)node.setAttribute('src',intended);
-          node.style.setProperty('object-position','center');
+    const reveal=()=>{if(isCurrent())publicLoadState(node,true);};
+    if(!override){restore(node,before);reveal();applied++;return;}
+    const showDefault=setTimeout(reveal,1450);
+    try {
+      if(!intended)return;
+      for(let attempt=0;attempt<2&&isCurrent();attempt++){
+        try {
+          await preload(intended);
+          if(!isCurrent())return;
+          if(property)node.style.setProperty(property,`url("${intended}")`);
+          else {
+            if(node.getAttribute('src')!==intended)node.setAttribute('src',intended);
+            node.style.setProperty('object-position','center');
+          }
+          applied++;
+          return;
+        }catch{
+          if(!isCurrent())return;
+          if(!attempt)await sleep(250);
         }
-        // Keep the placeholder until the rendered image, not just its preloader, is ready.
-        if(!property&&typeof node.decode==='function')await node.decode();
-        break;
-      } catch {
-        if(!isCurrent())return;
-        await sleep([180,1200,3500,10000,30000][Math.min(tries++,4)]);
       }
+      job.failed=true;
+    }finally{
+      clearTimeout(showDefault);
+      reveal();
     }
-    if(isCurrent()){publicLoadState(node,true);applied++;}
   })));
   return applied;
 }
