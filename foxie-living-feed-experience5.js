@@ -473,7 +473,7 @@ function renderCard(post){
  </article>`;
 }
 window.foxieLivingFeedServer=Object.freeze({
- posts:()=>[...entries.values()],card:renderCard,originArtId:()=>originArt,hasMore:()=>!!cursor&&!error,
+ posts:()=>[...entries.values()],post:id=>entries.get(id),card:renderCard,originArtId:()=>originArt,hasMore:()=>!!cursor&&!error,
  failed:()=>!!error,more:()=>load(false),retry:()=>load(error!=='more')
 });
 let feedClubIntent=0;
@@ -485,7 +485,13 @@ function launchFeedClubArt(post,link,mark){
  Promise.resolve().then(()=>tierLink.mayOpenArt(post.artId,post.clubTier)).then(mayOpen=>{
   if(intent!==feedClubIntent||!here()||!link.isConnected)return;
   // Only an authoritative denial routes to a tier. Unknown status keeps the gated art viewer.
-  if(mayOpen!==false){route();return;}
+  if(mayOpen!==false){
+   const viewer=window.foxieGalleryStudio;
+   if(mayOpen===true&&typeof viewer?.open==='function')return Promise.resolve(viewer.open(post.artId,link)).then(opened=>{
+    if(!opened&&intent===feedClubIntent)route();
+   });
+   route();return;
+  }
   return Promise.resolve(tierLink.open(post.clubTier)).then(opened=>{
    if(opened===false&&intent===feedClubIntent)route();
   });

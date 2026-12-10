@@ -117,7 +117,12 @@
       let a;
       try{a=normalize(await api.detail(id),api);}catch{return false;}
       if(!a||a.studioArtId!==id.toLowerCase())return false;
-      if(trigger&&!trigger.isConnected||a.serverLocked)return false;
+      if(trigger&&!trigger.isConnected)return false;
+      if(a.serverLocked){
+        // Use the same viewer and account snapshot as Gallery; the server still checks the artwork.
+        const rank=window.foxieGalleryClub?.rank?.();
+        if(a.access!=='club'||![1,2,3].includes(a.clubTier)||!Number.isInteger(rank)||rank<a.clubTier)return false;
+      }
       entries.set(a.id,a);
       const queue=mobileFeedQueue(a,api);
       return !!window.fm2Gallery?.view(a.id,queue,trigger);
@@ -324,7 +329,8 @@
  if(w.location.origin!=='https://miafan.ru')return;
  const re=/^studio-([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/;
  const query='dialog.fm3-view-dialog[open] .fm3-stage';
- const targets='.ob-gallery .fm3-studio-locked-tile,.ob-gallery a.fsap-locked-card,.fm3-view-dialog[open] .fm3-film>button,'+query;
+ const feedTarget='#lf2 .lf-studio-art[data-studio-art-id][data-studio-feed-id] .lf-media > a.lf-locked-link';
+ const targets=feedTarget+',.ob-gallery .fm3-studio-locked-tile,.ob-gallery a.fsap-locked-card,.fm3-view-dialog[open] .fm3-film>button,'+query;
  const getAccount=()=>w.foxieAccount;
  const signed=()=>getAccount()?.isSignedIn?.()===true;
  let rank=null,epoch=0,mediaEpoch=0,membership=null,checked=0,running=0,queued=false,recovery=false;
@@ -340,6 +346,8 @@
  [data-foxie-club-clear]>.foxie-club-image{display:block;width:100%;height:100%;object-fit:cover}
  [data-foxie-club-clear]>.foxie-club-original{display:none!important}
  #app .ob-gallery a[data-foxie-club-clear]>.foxie-club-image{position:absolute;inset:0}
+ #lf2 .lf-media>.lf-locked-link[data-foxie-club-clear]>.lf-locked-teaser{display:none!important}
+ #lf2 .lf-media>.lf-locked-link[data-foxie-club-clear]>img.foxie-club-image{display:block;width:100%;height:auto;object-fit:contain;position:static}
  .foxie-club-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .fm3-stage>.foxie-club-loading{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);z-index:2;pointer-events:none}
  `;
@@ -392,6 +400,15 @@
   membership=pending;
  }
  function describe(el){
+  if(el.matches(feedTarget)){
+   const card=el.closest('[data-studio-feed-id]'),id=card?.dataset.studioArtId;
+   const post=w.foxieLivingFeedServer?.post?.(card?.dataset.studioFeedId);
+   if(!re.test('studio-'+id)||post?.artId!==id||post.locked!==true||![1,2,3].includes(post.clubTier))return null;
+   // The Feed DTO only identifies a protected preview. It never authorizes one.
+   const known=w.foxieGalleryStudio?.record?.('studio-'+id);
+   if(known&&(known.access!=='club'||known.clubTier!==post.clubTier))return null;
+   return {id,art:{clubTier:post.clubTier,title:post.title},stage:false,feed:true};
+  }
   const stage=el.matches(query);
   const raw=stage?el.querySelector('[data-g-action="studio-locked"]')?.dataset.id:
    el.dataset.id||el.getAttribute('href')?.replace(/^#studio-art-/,'studio-');
@@ -479,13 +496,14 @@
    if(!info||!loggedIn&&!restoring||rank!==null&&rank<info.art.clubTier){
     const state=painted.get(el);if(state)undo(el,state);continue;
    }
-   if(rank===null){apply(el,info,null,recovery?'membership-error':'checking');continue;}
+   if(rank===null){if(!info.feed)apply(el,info,null,recovery?'membership-error':'checking');continue;}
    if(!info.stage&&!observed.has(el)){observed.add(el);io?.observe(el);}
    let entry=cache.get(info.id);
    if(entry?.retryAt&&entry.retryAt<=Date.now()){drop(info.id,entry);entry=null;}
    if(entry?.denied){const state=painted.get(el);if(state)undo(el,state);continue;}
    if(info.stage||!io||near.has(el)){active.add(info.id);if(wanted.size<36)wanted.set(info.id,info.art.clubTier);}
    else later.add(info.id);
+   if(info.feed&&!entry?.url){const state=painted.get(el);if(state)undo(el,state);continue;}
    apply(el,info,entry,entry?.url?'ready':entry?.error?'retry':'loading');
   }
   for(const id of later)if(warm.size<12&&wanted.size<36&&!wanted.has(id)){warm.add(id);wanted.set(id,1);}
