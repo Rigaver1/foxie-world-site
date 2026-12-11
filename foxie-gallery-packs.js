@@ -16,9 +16,10 @@ const admin=()=>route()==='admin'&&account()?.isAdmin()===true;
 const defaults=()=>({title:'',description:'',mode:'mixed',tier:1,items:[],covers:{},heroes:[],pin:false,popular:true});
 const message={too_big:'Изображение слишком большое. Попробуй файл поменьше.',format:'Не удалось подготовить WebP. Попробуй другой файл.',login:'Войди, чтобы продолжить.',access:'Нужен уровень клуба.',conflict:'Изменения уже сохранены в другой вкладке. Открой коллекцию заново.',art:'Одна из работ скрыта, снята с публикации или требует более высокий уровень.',invalid:'Проверь поля и добавь хотя бы один арт.',missing:'Коллекция недоступна.',admin:'Нужны права администратора.'};
 let cache=null,stamp=0,job=null,ticket=0,raf=0,studio=false,model,books=[],arts=new Map(),cursor,pack,index=-1,opener,reqKey,lastComment;
+let studioBusy=false,archiveAsk=false,cataloguePending=false,catalogueError='',reloadQueued=false;
 let fresh=new Map(),previews=new Map(),previewJobs=new Map(),uploading=false,uploadErrors=[],uploadRun=0,previewEpoch=0;
 function releaseStudio(){
- previewEpoch++;uploadRun++;uploading=false;uploadErrors=[];
+ previewEpoch++;uploadRun++;uploading=false;studioBusy=false;archiveAsk=false;cataloguePending=false;catalogueError='';uploadErrors=[];
  for(const url of previews.values())URL.revokeObjectURL(url);
  previews.clear();previewJobs.clear();fresh.clear();
 }
@@ -189,7 +190,16 @@ window.foxieGalleryPacks=Object.freeze({
  galleryTile(a){return `<article class="fm3-tile foxpack foxpack-inline" data-g-card="${a.id}"><a class="fm3-open" href="${esc(packLink(a.packId))}" data-popen="${a.packId}" aria-label="${esc(a.title+' · Коллекция')}">${cover(a.poster)}<span class="pack-gallery-label">Коллекция · ${a.count}</span></a></article>`;}
 });
 function ping(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;sync();});}
-function refresh(force=false){if(job||!force&&Date.now()-stamp<30000)return;stamp=Date.now();job=call('list').then(r=>{const next=r.items.filter(p=>idOK(p.id));const changed=JSON.stringify(cache)!==JSON.stringify(next);cache=next;stamp=Date.now();if(changed&&route()==='gallery')window.fm2Gallery?.refreshStudio?.();if(changed&&route()==='feed')window.foxieLivingFeed?.serverRefresh?.();}).catch(()=>{}).finally(()=>{job=null;ping();});}
+function refresh(force=false){
+ if(job){if(force)reloadQueued=true;return;}
+ if(!force&&Date.now()-stamp<30000)return;stamp=Date.now();
+ job=call('list').then(r=>{
+  if(reloadQueued)return;
+  const next=r.items.filter(p=>idOK(p.id)),changed=JSON.stringify(cache)!==JSON.stringify(next);cache=next;stamp=Date.now();
+  if(changed&&route()==='gallery')window.fm2Gallery?.refreshStudio?.();
+  if(changed&&route()==='feed')window.foxieLivingFeed?.serverRefresh?.();
+ }).catch(()=>{}).finally(()=>{job=null;if(reloadQueued){reloadQueued=false;refresh(true);}ping();});
+}
 async function call(path,body,media=false){
  const r=await account().galleryPackRequest(path,body);
  if(media&&r.ok){const b=await r.blob();if(b.type!=='image/webp'||!b.size)throw Error('Не удалось открыть изображение.');return b;}
@@ -281,24 +291,57 @@ function frameError(){
  const box=$('[data-pack-photo]');if(box)box.innerHTML='<div><p>Не удалось открыть изображение.</p><button type="button" data-preload-frame>Повторить</button></div>';
 }
 async function studioOpen(trigger){
- if(!admin()||viewer?.open)return;pack=null;studio=true;opener=trigger;model=null;arts=new Map();cursor=null;const t=++ticket;
- dlg('<h2>Коллекции артов</h2>'+status());if(!dialog.open)dialog.showModal();alert('Загружаю…');
- try{const [r,catalogue]=await Promise.all([call('studio'),loadArts().catch(e=>e)]);if(t!==ticket||!admin())return;books=r.packs;recoverMedia(r);studioPaint();if(catalogue instanceof Error){cursor='';alert(catalogue.message);const retry=document.createElement('button');retry.type='button';retry.dataset.pstudio='';retry.textContent='Повторить загрузку';dialog.append(retry);}}catch(e){if(t===ticket)alert(e.message);}
+ if(!admin()||viewer?.open||studioBusy||uploading)return;
+ pack=null;studio=true;if(trigger?.isConnected&&!dialog.contains(trigger))opener=trigger;
+ model=null;archiveAsk=false;arts=new Map();books=[];cursor=null;cataloguePending=false;catalogueError='';
+ const t=++ticket;
+ dlg('<h2>Коллекции артов</h2>'+status());if(!dialog.open)dialog.showModal();alert('Загружаю список коллекций…');
+ void loadArts().catch(()=>{});
+ try{
+  const r=await call('studio');if(t!==ticket||!admin())return;
+  if(!Array.isArray(r.packs))throw Error('Не удалось прочитать список коллекций.');
+  books=r.packs.filter(p=>idOK(p?.id)&&p.data&&Array.isArray(p.data.items));recoverMedia(r);studioPaint();
+ }catch(e){if(t===ticket){dlg('<h2>Коллекции артов</h2>'+status()+'<button type="button" data-pstudio>Повторить загрузку списка</button>');alert(e.message);}}
 }
 async function loadArts(){
- const url=artEndpoint+'gallery'+(cursor?'?'+new URLSearchParams({cursor}):'');
- const response=await fetch(url,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
- if(!response.ok)throw Error('Не удалось загрузить каталог артов.');
- const r=await response.json();
- if(!Array.isArray(r.items)||r.nextCursor!==null&&!/^[A-Za-z0-9_-]{1,160}$/.test(r.nextCursor??''))throw Error('Не удалось прочитать каталог артов.');
- for(const a of r.items??[]){if(idOK(a.artId)&&['free','club'].includes(a.access))arts.set(a.artId,{title:a.title,tier:a.access==='club'?Number(a.clubTier):0});}
- cursor=r.nextCursor;
+ if(cataloguePending)return;
+ const t=ticket,registry=arts;cataloguePending=true;catalogueError='';
+ try{
+  const url=artEndpoint+'gallery'+(cursor?'?'+new URLSearchParams({cursor}):'');
+  const response=await fetch(url,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+  if(!response.ok)throw Error('Не удалось загрузить каталог артов.');
+  const r=await response.json();
+  if(!Array.isArray(r.items)||r.nextCursor!==null&&!/^[A-Za-z0-9_-]{1,160}$/.test(r.nextCursor??''))throw Error('Не удалось прочитать каталог артов.');
+  if(t!==ticket||!admin()||arts!==registry)return;
+  for(const a of r.items){if(idOK(a.artId)&&['free','club'].includes(a.access))arts.set(a.artId,{title:a.title,tier:a.access==='club'?Number(a.clubTier):0});}
+  cursor=r.nextCursor;
+ }catch(e){if(t===ticket)catalogueError=e.message;}
+ finally{
+  if(t===ticket){cataloguePending=false;syncCatalogue();}
+ }
+}
+const packStatus={published:'На сайте',draft:'Черновик',archived:'В архиве'};
+function studioCards(){
+ if(!books.length)return '<p>Коллекций пока нет. Создай первую, чтобы добавить арты.</p>';
+ return '<ul class="pack-manage-list">'+books.map(p=>`<li><div><strong>${esc(p.data.title)}</strong><small>${packStatus[p.status]??''} · ${artCount(p.data.items.length)}</small></div><div class="pack-row"><button type="button" data-pedit="${p.id}" aria-label="Редактировать: ${esc(p.data.title)}">Редактировать</button><button type="button" data-pmanage="${p.id}" aria-label="${p.status==='archived'?'Восстановить':'В архив'}: ${esc(p.data.title)}">${p.status==='archived'?'Восстановить':'В архив'}</button></div></li>`).join('')+'</ul>';
+}
+function catalogueMarkup(d){
+ return `<label class="pack-field">Добавить опубликованный арт<select data-padd ${cataloguePending?'disabled':''}><option value="">${cataloguePending?'Загружаю…':'Выбери работу'}</option>${[...arts].filter(([id,a])=>!a.upload&&!d.items.some(v=>v.id===id)).map(([id,a])=>`<option value="${id}">${esc(a.title)} · ${labels[a.tier]}</option>`).join('')}</select></label>${catalogueError?'<p>Каталог артов не загрузился. Коллекцию всё равно можно редактировать.</p><button type="button" data-pmore>Повторить загрузку каталога</button>':cursor?'<button type="button" data-pmore>Загрузить ещё арты</button>':''}`;
+}
+function syncCatalogue(){
+ const target=$('[data-pack-catalogue]',dialog);
+ if(model&&target&&!studioBusy&&!uploading){target.innerHTML=catalogueMarkup(model.data);paintPreviews();}
 }
 function studioPaint(){
- const head='<h2>Коллекции артов</h2><p>Загрузи новые работы сюда или добавь уже опубликованные. Новые работы будут видны только в коллекции после публикации.</p>';
- const list=`<div class="pack-row pack-edit-list"><button type="button" data-pnew class="pack-primary">Создать коллекцию</button>${books.map(p=>`<button type="button" data-pedit="${p.id}">${esc(p.data.title)}${p.status==='archived'?' · архив':p.status==='draft'?' · черновик':''}</button>`).join('')}</div>`;
- if(!model){dlg(head+list+status(),true);return;}
+ const head='<h2>Коллекции артов</h2>';
+ if(!model){dlg(head+'<button type="button" data-pnew class="pack-primary">Создать коллекцию</button>'+studioCards()+status(),true);return;}
  const d=model.data;
+ const archived=model.status==='archived',draft=model.status==='draft',saved=Boolean(model.id);
+ const saveValue=archived?'archived':draft?'draft':'published';
+ const saveLabel=archived?'Сохранить в архиве':draft?'Сохранить черновик':saved?'Сохранить изменения':'Опубликовать';
+ const restoreLabel=model.published_at?'Вернуть на сайт':'Вернуть в черновики';
+ const toolBar=`<div class="pack-manage-bar pack-row"><button type="button" data-pstudio-list>← К списку</button>${archived?`<button type="button" data-ptransition="restore">${restoreLabel}</button>`:saved?`<button type="button" data-parchive>В архив</button>`:''}<button form="fox-pack-editor" name="result" type="submit" value="${saveValue}" class="pack-primary">${saveLabel}</button></div>`;
+ const confirm=archiveAsk?`<section class="pack-archive-confirm" role="group" aria-label="Подтверждение архива"><strong>Убрать «${esc(d.title)}» в архив?</strong><p>${draft?'Черновик можно будет восстановить.':'Коллекция исчезнет с сайта. Отдельно опубликованные арты не изменятся.'}</p><div class="pack-row"><button type="button" data-ptransition="archive">Подтвердить архив</button><button type="button" data-parchive-cancel>Отмена</button></div></section>`:'';
  const actual=(a)=>d.mode==='club'?d.tier:d.mode==='mixed'?a.tier:0;
  const warning=d.items.some(a=>arts.has(a.id)&&!arts.get(a.id).upload&&actual(a)>arts.get(a.id).tier)?'<p class="pack-warning">Работы с более низким доступом вне коллекции останутся доступны отдельно. Чтобы закрыть и отдельный арт, измени его уровень в редакторе артов.</p>':'';
  const covers=Object.entries(sides).map(([k,name])=>{
@@ -308,7 +351,7 @@ function studioPaint(){
    <select data-pcover="${k}" aria-label="Кадр: ${name}"><option value="">${k==='default'?'Первый арт':'Общая обложка'}</option>${d.items.map((a,i)=>`<option value="${a.id}" ${f?.id===a.id?'selected':''}>${esc(editorTitle(a)||'Кадр '+(i+1))}</option>`).join('')}</select>
    ${f?`<label class="pack-field">По горизонтали<input type="range" min="0" max="100" value="${f.x}" data-ppos="${k}:x"></label><label class="pack-field">По вертикали<input type="range" min="0" max="100" value="${f.y}" data-ppos="${k}:y"></label>`:''}</fieldset>`;
  }).join('');
- dlg(head+list+`<form data-pform><label class="pack-field">Название<input name="title" value="${esc(d.title)}" maxlength="90" required></label><label class="pack-field">Описание<textarea name="description" maxlength="1200">${esc(d.description)}</textarea></label>
+ dlg(head+`<div class="pack-studio-tools">${toolBar}${status()}</div>`+confirm+`<form id="fox-pack-editor" data-pform><label class="pack-field">Название<input name="title" value="${esc(d.title)}" maxlength="90" required></label><label class="pack-field">Описание<textarea name="description" maxlength="1200">${esc(d.description)}</textarea></label>
  <div class="pack-fields"><label class="pack-field">Доступ<select name="mode"><option value="open" ${d.mode==='open'?'selected':''}>Открытая</option><option value="mixed" ${d.mode==='mixed'?'selected':''}>Смешанная</option><option value="club" ${d.mode==='club'?'selected':''}>Целиком по подписке</option></select></label>${d.mode==='club'?'<label class="pack-field">Уровень всей коллекции<select name="tier">'+opts(d.tier,1)+'</select></label>':''}</div>
  <fieldset><legend>Работы и порядок</legend>
  <label class="pack-field">Загрузить новые арты<input type="file" data-pfiles multiple accept="image/jpeg,image/png,image/webp,.jpeg,.jpg,.png,.webp" ${uploading?'disabled':''}></label>
@@ -316,15 +359,14 @@ function studioPaint(){
  ${uploadErrors.length?`<ul class="pack-list">${uploadErrors.map(x=>`<li>${esc(x.file.name)}: ${esc(x.error)}</li>`).join('')}</ul><button type="button" data-pretry>Повторить неудачные загрузки</button>`:''}
  ${[...fresh].some(([id,x])=>(!x.packId||x.packId===model.id)&&!d.items.some(a=>a.id===id))?`<label class="pack-field">Добавить из загруженных ранее<select data-padd><option value="">Выбери работу</option>${[...fresh].filter(([id,x])=>(!x.packId||x.packId===model.id)&&!d.items.some(a=>a.id===id)).map(([id,a])=>`<option value="${id}">${esc(a.title||'Арт '+id.slice(0,8))}</option>`).join('')}</select></label>`:''}
  <ol class="pack-list">${d.items.map((a,i)=>`<li><strong>${i+1}. ${esc(editorTitle(a)||'Без названия')}</strong>${`<label class="pack-field">Название кадра (необязательно)<input data-ptitle="${i}" value="${esc(editorTitle(a))}" maxlength="90" placeholder="Можно оставить пустым"></label>`}<div class="pack-row"><button type="button" data-pstudio-frame="${i}">Посмотреть</button><button type="button" data-pmove="${i}:-1" ${i===0?'disabled':''} aria-label="Поднять">↑</button><button type="button" data-pmove="${i}:1" ${i===d.items.length-1?'disabled':''} aria-label="Опустить">↓</button><button type="button" data-premove="${i}">Убрать</button></div>${d.mode==='mixed'?'<select data-part-tier="'+i+'" aria-label="Уровень арта">'+opts(a.tier,arts.get(a.id)?.tier??0)+'</select>':''}</li>`).join('')}</ol>
- <label class="pack-field">Добавить опубликованный арт<select data-padd><option value="">Выбери работу</option>${[...arts].filter(([id,a])=>!a.upload&&!d.items.some(a=>a.id===id)).map(([id,a])=>`<option value="${id}">${esc(a.title)} · ${labels[a.tier]}</option>`).join('')}</select></label>${cursor?'<button type="button" data-pmore>Загрузить ещё арты</button>':''}${warning}</fieldset>
+ <div data-pack-catalogue>${catalogueMarkup(d)}</div>${warning}</fieldset>
  <fieldset><legend>Героини коллекции</legend><div class="pack-row">${Object.entries(heroNames).map(([id,name])=>`<label><input type="checkbox" data-phero="${id}" ${(d.heroes??[]).includes(id)?'checked':''}> ${name}</label>`).join('')}</div><small>Коллекция попадёт в фильтры выбранных героинь, а также героинь уже опубликованных артов внутри.</small></fieldset>
  <h3>Обложки витрин</h3><div class="pack-fields">${covers}</div><div class="pack-row"><label><input type="checkbox" name="pin" ${d.pin?'checked':''}> Закрепить на Главной</label><label><input type="checkbox" name="popular" ${d.popular?'checked':''}> Участвует в «Популярных»</label></div>
- <div class="pack-row">${!model.status||model.status==='draft'?'<button name="result" value="draft">Сохранить черновик</button>':''}<button name="result" value="${model.status==='archived'?'archived':'published'}" class="pack-primary">${model.status==='published'?'Сохранить изменения':model.status==='archived'?'Сохранить в архиве':'Опубликовать'}</button>
- ${model.status==='published'?'<button type="button" data-ptransition="archive">В архив</button>':model.status==='archived'?'<button type="button" data-ptransition="restore">Вернуть на сайт</button>':''}</div>${status()}</form>`,true);
- if(uploading){for(const x of dialog.querySelectorAll('input,textarea,select,button:not([data-pclose])'))x.disabled=true;}
+ <div class="pack-row">${!saved?'<button name="result" value="draft">Сохранить черновик</button>':''}<button name="result" value="${draft?'draft':saveValue}" class="pack-primary">${saveLabel}</button>${draft?'<button name="result" value="published" type="submit">Опубликовать</button>':''}</div></form>`,true);
+ if(uploading||studioBusy){for(const x of dialog.querySelectorAll('input,textarea,select,button:not([data-pclose])'))x.disabled=true;}
  paintPreviews();
 }
-function updateBook(res){for(const x of res.data?.items??[])if(fresh.has(x.id))fresh.get(x.id).packId=res.id;books=[res,...books.filter(p=>p.id!==res.id)];model=structuredClone(res);studioPaint();refresh(true);}
+function updateBook(res){archiveAsk=false;for(const x of res.data?.items??[])if(fresh.has(x.id))fresh.get(x.id).packId=res.id;books=[res,...books.filter(p=>p.id!==res.id)];model=structuredClone(res);studioPaint();refresh(true);}
 document.addEventListener('error',e=>{if(e.target.matches?.('img[data-pack-img]'))e.target.hidden=true;},true);
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-popen],[data-pstudio],dialog.foxpack button,.fm3-collection-view button[data-pframe],.fm3-collection-view button[data-pinfo],.fm3-collection-view button[data-pback],.fm3-collection-view button[data-pclub],.fm3-collection-view button[data-plike],.fm3-collection-view button[data-plogin],.fm3-collection-view button[data-preload-frame]');if(!b)return;
@@ -342,18 +384,36 @@ document.addEventListener('click',async e=>{
   if(!account()?.isSignedIn())return signIn();const p=pack;b.disabled=true;
   try{const r=await call('detail/'+p.id+'/like',{liked:!p.liked});if(pack!==p||!viewer?.open)return;Object.assign(p,r);b.textContent='♡ '+p.likes;b.setAttribute('aria-pressed',String(p.liked));refresh(true);}catch(e){alert(e.message);}finally{b.disabled=false;}return;
  }
- if(!studio||!admin()||uploading)return;
+ if(!studio||!admin()||uploading||studioBusy)return;
+ function startEdit(p,ask=false){if(!p)return;model=structuredClone(p);archiveAsk=ask;dialog.scrollTop=0;studioPaint();if(ask)$('[data-ptransition=archive]')?.focus();}
  if('pstudioBack' in d)return studioPaint();
  if(d.pstudioFrame!==undefined)return studioFrame(Number(d.pstudioFrame));
  if('pretry' in d)return addFiles(uploadErrors);
- if('pnew' in d){model={data:defaults()};return studioPaint();}
- if(d.pedit){model=structuredClone(books.find(p=>p.id===d.pedit));return studioPaint();}
+ if('pstudioList' in d){model=null;archiveAsk=false;dialog.scrollTop=0;return studioPaint();}
+ if('pnew' in d)return startEdit({data:defaults()});
+ if(d.pedit)return startEdit(books.find(p=>p.id===d.pedit));
+ if(d.pmanage){
+  const p=books.find(p=>p.id===d.pmanage);startEdit(p,p?.status!=='archived');
+  if(p?.status==='archived')$('[data-ptransition=restore]')?.focus();
+  return;
+ }
+ if('parchive' in d){archiveAsk=true;dialog.scrollTop=0;studioPaint();return $('[data-ptransition=archive]')?.focus();}
+ if('parchiveCancel' in d){archiveAsk=false;return studioPaint();}
  if(!model)return;
  const data=model.data;
  if(d.premove!==undefined){const [a]=data.items.splice(+d.premove,1);for(const k of Object.keys(data.covers))if(data.covers[k].id===a.id)delete data.covers[k];return studioPaint();}
  if(d.pmove){const [i,n]=d.pmove.split(':').map(Number),j=i+n;if(data.items[j])[data.items[i],data.items[j]]=[data.items[j],data.items[i]];return studioPaint();}
- if('pmore' in d){b.disabled=true;try{await loadArts();studioPaint();}catch(e){alert(e.message);b.disabled=false;}return;}
- if(d.ptransition){b.disabled=true;try{updateBook(await call('studio/'+model.id+'/'+d.ptransition,{revision:model.revision}));alert(d.ptransition==='archive'?'Коллекция в архиве.':'Коллекция вернулась на витрины.',true);}catch(e){alert(e.message);b.disabled=false;}}
+ if('pmore' in d){void loadArts();syncCatalogue();return;}
+ if(d.ptransition){
+  const action=d.ptransition,t=ticket,m=model;
+  if(action==='archive'&&!archiveAsk)return;
+  studioBusy=true;studioPaint();alert('Сохраняю…');
+  try{
+   const res=await call('studio/'+m.id+'/'+action,{revision:m.revision});if(t!==ticket||!admin())return;
+   studioBusy=false;updateBook(res);alert(action==='archive'?'Коллекция в архиве.':res.status==='draft'?'Коллекция вернулась в черновики.':'Коллекция вернулась на сайт.',true);
+  }catch(e){if(t===ticket){studioBusy=false;studioPaint();alert(e.message);}}
+ }
+
 });
 dialog.addEventListener('input',e=>{
  if(!studio||!model||!admin())return;const a=e.target,d=model.data;
@@ -376,9 +436,14 @@ document.addEventListener('submit',async e=>{
  const f=e.target;if(!dialog.contains(f)&&!(viewer?.contains(f)&&f.matches('[data-pcomment]')))return;
  e.preventDefault();const b=e.submitter;if(!b)return;b.disabled=true;
  try{
-  if('pform' in f.dataset&&studio&&admin()&&!uploading){
-   const t=ticket,res=await call(model.id?'studio/'+model.id+'/save':'create',{...model.data,status:b.value,revision:model.revision});
-   if(t!==ticket||!admin())return;updateBook(res);alert(res.status==='published'?'Коллекция опубликована.':'Коллекция сохранена.',true);
+  if('pform' in f.dataset&&studio&&admin()&&!uploading&&!studioBusy){
+   const t=ticket,m=model,intent=b.value;
+   studioBusy=true;studioPaint();alert('Сохраняю…');
+   try{
+    const res=await call(m.id?'studio/'+m.id+'/save':'create',{...m.data,status:intent,revision:m.revision});
+    if(t!==ticket||!admin())return;
+    studioBusy=false;updateBook(res);alert(m.status==='published'?'Изменения сохранены.':res.status==='published'?'Коллекция опубликована.':'Коллекция сохранена.',true);
+   }catch(e){if(t===ticket){studioBusy=false;studioPaint();alert(e.message);}}
   }
   if('pcomment' in f.dataset&&pack){
    const text=f.elements.comment.value.trim(),p=pack;
