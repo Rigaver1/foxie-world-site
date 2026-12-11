@@ -33,7 +33,7 @@ dialog.innerHTML=`<div class="foxie-publisher-heading"><h2 id="fsap-title">Пу�
 <section data-part="batch" hidden aria-label="Очередь артов"><h3>Очередь артов</h3><p data-part="batchStatus" role="status" aria-live="polite"></p><ul data-part="batchRows"></ul></section>
 <div class="fsap-actions"><button type="button" data-action="review" hidden>Загрузить предпросмотр</button><button type="button" data-action="reload" hidden>Обновить версию, не теряя текст</button></div>
 <div data-part="uploadProgress" hidden><label>Отправка оригинала <progress max="1" value="0"></progress></label> <button type="button" data-action="cancelUpload">Остановить загрузку</button></div><figure data-part="preview" hidden><img alt="Предпросмотр одного арта"><figcaption>Предпросмотр · не публикует материал</figcaption><small class="fsap-format" data-part="imageFormat" hidden></small></figure>
-<form data-part="form" id="fsap-art-form" hidden><label>Название<input name="title" maxlength="120" required></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label><div data-part="attribution" hidden><label>От чьего имени<select name="author"></select></label><fieldset data-part="heroes"><legend>Кто на арте</legend></fieldset><div><strong>Теги</strong><ul data-part="tags" aria-label="Автоматические теги"></ul></div><label>В какую подборку<select name="collectionId"></select></label><div class="fsap-actions"><button type="button" data-action="collectionsRetry" hidden>Обновить список подборок</button></div><details data-part="newCollection"><summary>Создать подборку</summary><label>Название новой подборки<input name="collectionName" maxlength="80"></label><button type="button" data-action="collectionCreate">Создать</button></details></div><div data-part="accessMode" hidden><label>Доступ к арту<select name="access"><option value="free">Бесплатно</option><option value="paid">Платный арт</option></select></label><label data-part="clubTierField" hidden>Минимальный тариф<select name="clubTier"><option value="1">Basic</option><option value="2">Premium</option><option value="3">VIP</option></select></label><small data-part="accessHelp"></small></div></form>
+<form data-part="form" id="fsap-art-form" hidden><label>Название (необязательно)<input name="title" maxlength="120" placeholder="Можно оставить пустым"></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label><div data-part="attribution" hidden><label>От чьего имени<select name="author"></select></label><fieldset data-part="heroes"><legend>Кто на арте</legend></fieldset><div><strong>Теги</strong><ul data-part="tags" aria-label="Автоматические теги"></ul></div><label>В какую подборку<select name="collectionId"></select></label><div class="fsap-actions"><button type="button" data-action="collectionsRetry" hidden>Обновить список подборок</button></div><details data-part="newCollection"><summary>Создать подборку</summary><label>Название новой подборки<input name="collectionName" maxlength="80"></label><button type="button" data-action="collectionCreate">Создать</button></details></div><div data-part="accessMode" hidden><label>Доступ к арту<select name="access"><option value="free">Бесплатно</option><option value="paid">Платный арт</option></select></label><label data-part="clubTierField" hidden>Минимальный тариф<select name="clubTier"><option value="1">Basic</option><option value="2">Premium</option><option value="3">VIP</option></select></label><small data-part="accessHelp"></small></div></form>
 <div data-part="queueActions" class="fsap-actions" hidden><div class="fsap-actions"><button type="button" data-action="batchApply" hidden>Применить настройки ко всем</button><button type="button" data-action="batchUpload">Опубликовать арт</button><button type="button" data-action="batchRetry" hidden>Повторить только ошибки</button></div></div><div class="fsap-actions"><button type="button" data-action="generateTeaser" hidden>Подготовить размытое превью</button><button type="button" data-action="generateHd" hidden>Подготовить чёткую копию для просмотра</button><button type="button" data-action="archive" hidden>Архивировать арт</button></div>
 <div data-part="archiveConfirm" hidden><p>Арт исчезнет из Галереи и Ленты. Файлы и прежние связи останутся.</p><div class="fsap-actions"><button type="button" data-action="archiveYes">Подтвердить архив</button><button type="button" data-action="archiveNo">Отмена</button></div></div>
 <div data-part="links" hidden><p>Где видно: Галерея, Лента FOXIE.</p><div class="fsap-actions"><a data-part="openArt">Открыть арт</a><a href="#gallery">В Галерею</a><a href="#feed">В Ленту</a></div></div></div></section></div></div><div class="fsap-release foxie-publisher-actions" data-part="release" hidden><span>Готово к выпуску в Галерею и Ленту</span><button type="submit" form="fsap-art-form" data-action="publish">Опубликовать арт</button></div>`;
@@ -141,10 +141,14 @@ async function inspectUploadFormat(f){
  }
  return '';
 }
-function fileTitle(f){return [...f.name.replace(/\.[^.]*$/,'').replace(/[\x00-\x1f\x7f]/g,' ').trim()].slice(0,120).join('')||'Новый арт';}
+// Keep the editor genuinely empty. The standalone artwork API still requires a nonempty title.
+const untitledArt='\u3164';
+const displayArtTitle=value=>String(value??'').trim().replace(/^[\s\u3164]*$/u,'');
+const storedArtTitle=value=>displayArtTitle(value)||untitledArt;
+const draftTitlePayload=p=>({...p,title:storedArtTitle(p.title)});
 function batchText(text){part('batchStatus').textContent=text;}
 const workingRows=()=>batchRows.filter(r=>r.state==='ready'||r.state==='retry');
-const readyRow=r=>r.config.title&&[...r.config.title].length<=120&&[...r.config.body].length<=2000;
+const readyRow=r=>[...r.config.title].length<=120&&[...r.config.body].length<=2000;
 function batchControls(lock){
  const ready=workingRows().filter(r=>r.state==='ready'&&readyRow(r)), retry=workingRows().filter(r=>r.state==='retry'&&readyRow(r));
  part('queueActions').hidden=!batchRows.length;
@@ -175,7 +179,7 @@ function renderBatch(){
    if(row.url&&batchRows.length>1){const thumb=el('img');thumb.alt='';thumb.loading='lazy';thumb.decoding='async';thumb.src=row.url;pick.prepend(thumb);}
    item.append(pick);
   }else if(row.state==='conflict'||row.state==='published'){
-   item.append(button('Открыть · '+row.config.title,()=>openDraft(row.id)));
+   item.append(button('Открыть · '+(row.config.title||'Без названия'),()=>openDraft(row.id)));
   }else item.append(el('strong',row.config.title||row.name));
   item.append(el('small',label+(row.error?' — '+row.error:'')));
   if(row.format&&row.state!=='invalid')item.append(el('small',row.format,'fsap-format'));
@@ -260,12 +264,12 @@ function publicationNotice(count=1){
  note.focus();
 }
 function stamp(){return model?`${model.id}/${model.draftRevision}/${model.checkId}`:'';}
-function fields(){return {title:form.elements.title.value.trim(),body:form.elements.body.value,...(attributionEnabled?{author:form.elements.author.value,heroIds:selected(),collectionId:collectionSelect.value||null}: {}),...(paidArtEnabled?{access:accessSelect.value,...(accessSelect.value==='club'?{clubTier:Number(clubTierSelect.value)}:{})}: {})};}
+function fields(){return {title:displayArtTitle(form.elements.title.value),body:form.elements.body.value,...(attributionEnabled?{author:form.elements.author.value,heroIds:selected(),collectionId:collectionSelect.value||null}: {}),...(paidArtEnabled?{access:accessSelect.value,...(accessSelect.value==='club'?{clubTier:Number(clubTierSelect.value)}:{})}: {})};}
 function sameAccess(row,want){
  return !paidArtEnabled||(row?.access||'free')===want.access&&(want.access!=='club'||row.clubTier===want.clubTier);
 }
 function expectedAccess(want){return paidArtEnabled?{expectedAccess:want.access,...(want.access==='club'?{expectedClubTier:want.clubTier}:{})}: {};}
-function dirty(){const f=fields();return model?(f.title!==model.title||f.body!==model.body||(attributionEnabled&&(f.author!==(model.author||'studio')||f.heroIds.join()!==normalizedHeroes(model.heroIds).join()||f.collectionId!==(model.collectionId||null)))||(!sameAccess(model,f))):!!(f.title||f.body||f.author&&f.author!=='studio'||f.heroIds?.length||f.collectionId||f.access&&f.access!=='free');}
+function dirty(){const f=fields();return model?(f.title!==displayArtTitle(model.title)||f.body!==model.body||(attributionEnabled&&(f.author!==(model.author||'studio')||f.heroIds.join()!==normalizedHeroes(model.heroIds).join()||f.collectionId!==(model.collectionId||null)))||(!sameAccess(model,f))):!!(f.title||f.body||f.author&&f.author!=='studio'||f.heroIds?.length||f.collectionId||f.access&&f.access!=='free');}
 function clearPreview(){if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';approved='';part('preview').hidden=true;part('preview').querySelector('img').removeAttribute('src');showArtworkFormat(part('preview').querySelector('img'),0,0);}
 let conflict=false;
 function controls(){
@@ -296,11 +300,11 @@ function controls(){
  for(const cell of part('drafts').querySelectorAll('button'))cell.disabled=lock;
  const retryCreate=selected&&pending?.operation==='create';
  action('review').hidden=!!localRow||prepared||archived||conflict||!(selected?localReady:!!model?.checkId);
- action('review').disabled=working||!!pending&&!retryCreate||selected&&!fields().title;
+ action('review').disabled=working||!!pending&&!retryCreate;
  action('review').textContent=selected&&!attachedCheck?'Загрузить для предпросмотра':'Загрузить предпросмотр';
  file.multiple=!model||!!localRow;file.disabled=lock||archived;batchControls(lock);
  part('release').hidden=!!localRow||!canRelease;
- action('publish').disabled=!canRelease||working||!fields().title||!!pending&&pending.operation!=='publish';
+ action('publish').disabled=!canRelease||working||!!pending&&pending.operation!=='publish';
  action('generateTeaser').hidden=selected||model?.state!=='published'||!['paid','club'].includes(model?.access);action('generateTeaser').disabled=lock;
  action('generateHd').hidden=!viewerHdGenerate||selected||model?.state!=='published'||model?.access==='paid';action('generateHd').disabled=lock;
  action('archive').hidden=selected||model?.state!=='published';action('archive').disabled=lock;
@@ -311,7 +315,7 @@ function install(next,{keepText=false,keepFile=false}={}){
  const chosen=fields();
  if(!model||!next||model.id!==next.id||model.checkId!==next.checkId)checkedName='';
  model=next;pending=null;conflict=false;clearPreview();part('archiveConfirm').hidden=true;
- form.elements.title.value=keepText?chosen.title:next?.title||'';
+ form.elements.title.value=keepText?chosen.title:displayArtTitle(next?.title);
  form.elements.body.value=keepText?chosen.body:next?.body||'';
  form.elements.author.value=keepText?chosen.author||'studio':Object.hasOwn(heroNames,next?.author)?next.author:'studio';
  const ids=keepText?chosen.heroIds||[]:normalizedHeroes(next?.heroIds);
@@ -371,7 +375,7 @@ async function run(work){
 async function list(t){
  const data=await privateJSON(drafts);if(!live(t))return;
  part('drafts').replaceChildren(...data.items.map(row=>{
-  const item=el('li');item.append(button(`${row.title} · ${row.state==='archived'?'Архив':row.state==='published'?'Опубликовано':'Черновик'}`,()=>openDraft(row.id)));
+  const item=el('li');item.append(button(`${displayArtTitle(row.title)||'Без названия'} · ${row.state==='archived'?'Архив':row.state==='published'?'Опубликовано':'Черновик'}`,()=>openDraft(row.id)));
   return item;
  }));
 }
@@ -409,7 +413,7 @@ async function review(t){
  if(!live(t)||version!==stamp()){URL.revokeObjectURL(objectURL);return;}
  clearPreview();previewURL=objectURL;
  const preview=part('preview'),img=preview.querySelector('img');
- img.src=previewURL;img.alt=fields().title||model.title;preview.hidden=false;approved=version;
+ img.src=previewURL;img.alt=fields().title||displayArtTitle(model.title)||'Иллюстрация';preview.hidden=false;approved=version;
  showArtworkFormat(img,0,0); // A saved derivative can be smaller than the original.
  accessCaption();
 }
@@ -446,10 +450,9 @@ function chooseLocal(f,row=null,attached=null){
  const code=uploadError(f);
  if(code){const reason=explainLocalFile(f,code);if(row){row.state='invalid';row.error=reason;renderBatch();}status(reason);return;}
  localFile=f;localRow=row;attachedCheck=attached;localReady=false;clearPreview();conflict=false;
- if(!form.elements.title.value.trim())form.elements.title.value=fileTitle(f);
  const url=URL.createObjectURL(f);previewURL=url;
  const preview=part('preview'),img=preview.querySelector('img');
- img.src=url;img.alt=form.elements.title.value;preview.hidden=false;
+ img.src=url;img.alt=form.elements.title.value||'Иллюстрация';preview.hidden=false;
  status('Файл на устройстве. Заполните данные и загрузите его для предпросмотра.');controls();
  inspectUploadFormat(f).then(reason=>{if(reason)throw Object.assign(new Error(),{reason});return img.decode();}).then(()=>{
   if(localFile!==f||previewURL!==url)return;
@@ -521,7 +524,7 @@ async function uploadArtwork(t, draft, sourceFile, report){
 }
 action('cancelUpload').addEventListener('click',()=>uploadController?.abort());
 function matchesConfig(row,p){
- return row?.title===p.title&&row.body===p.body&&sameAccess(row,p)&&(!attributionEnabled||
+ return row&&displayArtTitle(row.title)===displayArtTitle(p.title)&&row.body===p.body&&sameAccess(row,p)&&(!attributionEnabled||
  (row.author||'studio')===p.author&&normalizedHeroes(row.heroIds).join()===p.heroIds.join()&&(row.collectionId||null)===p.collectionId);
 }
 async function publishQueueItem(t,row){
@@ -529,7 +532,7 @@ async function publishQueueItem(t,row){
  const ensure=(ok,code='WRITE_RETRYABLE')=>{if(!ok)throw Object.assign(new Error(),{code,...(code==='DRAFT_CHANGED'?{status:409}:{})});};
  const read=()=>privateJSON(drafts+'/'+row.id);
  if(!row.id){
-  const created=await privateJSON(drafts,jsonOptions('POST',{title:p.title,body:p.body,...(paidArtEnabled?{access:p.access,...(p.access==='club'?{clubTier:p.clubTier}:{})}:{})},row.createKey));
+  const created=await privateJSON(drafts,jsonOptions('POST',{title:storedArtTitle(p.title),body:p.body,...(paidArtEnabled?{access:p.access,...(p.access==='club'?{clubTier:p.clubTier}:{})}:{})},row.createKey));
   if(!live(t))return;ensure(idOK(created?.id));row.id=created.id;
  }
  let draft=row.draft;
@@ -542,7 +545,7 @@ async function publishQueueItem(t,row){
  if(!matchesConfig(draft,p)&&!row.release){
   const previous=draft;
   try{
-   draft=await privateJSON(drafts+'/'+row.id,jsonOptions('PATCH',{...p,expectedDraftRevision:previous.draftRevision}));
+   draft=await privateJSON(drafts+'/'+row.id,jsonOptions('PATCH',{...draftTitlePayload(p),expectedDraftRevision:previous.draftRevision}));
   }catch(e){
    if(e.status&&e.status!==409&&e.status<500)throw e;
    const fresh=await read();
@@ -574,7 +577,7 @@ function publishQueue(state){
  void run(async t=>{
   for(const [index,row] of rows.entries()){
    row.started=true;row.error='';
-   batchText('Публикую '+(index+1)+' из '+rows.length+': '+row.config.title);
+   batchText('Публикую '+(index+1)+' из '+rows.length+': '+(row.config.title||row.name));
    try{await publishQueueItem(t,row);}
    catch(error){
     if(!live(t))return;
@@ -604,11 +607,11 @@ action('batchApply').addEventListener('click',()=>{
 });
 async function prepareLocal(t){
  const f=localFile;
- if(!f||!localReady||!fields().title)return;
+ if(!f||!localReady)return;
  const payload=fields();
  if(!model){
   status('Подготавливаю загрузку…');
-  const out=await command('create',drafts,{title:payload.title,body:payload.body,...(paidArtEnabled?{access:payload.access,...(payload.access==='club'?{clubTier:payload.clubTier}:{})}:{})});
+  const out=await command('create',drafts,{title:storedArtTitle(payload.title),body:payload.body,...(paidArtEnabled?{access:payload.access,...(payload.access==='club'?{clubTier:payload.clubTier}:{})}:{})});
   if(!live(t))return;
   const next=await privateJSON(drafts+'/'+out.id);
   if(!live(t))return;
@@ -624,7 +627,7 @@ async function prepareLocal(t){
  }
  if(dirty()){
   status('Сохраняю настройки…');
-  const next=await privateJSON(path,jsonOptions('PATCH',{...payload,expectedDraftRevision:model.draftRevision}));
+  const next=await privateJSON(path,jsonOptions('PATCH',{...draftTitlePayload(payload),expectedDraftRevision:model.draftRevision}));
   if(!live(t))return;
   if(next?.id!==model.id||next.checkId!==attachedCheck||!sameAccess(next,payload))throw Object.assign(new Error(),{code:'PREVIEW_CHANGED'});
   rememberDraft(next);
@@ -669,7 +672,7 @@ file.addEventListener('change',()=>{
  batchRows=files.map(f=>{
   const code=uploadError(f);
   return {file:code?null:f,name:f.name,url:code?null:URL.createObjectURL(f),createKey:newKey(),publishKey:newKey(),
-   config:{title:fileTitle(f),body:'',...(attributionEnabled?{author:'studio',heroIds:[],collectionId:null}:{}),...(paidArtEnabled?{access:'free'}:{})},
+   config:{title:'',body:'',...(attributionEnabled?{author:'studio',heroIds:[],collectionId:null}:{}),...(paidArtEnabled?{access:'free'}:{})},
    state:code?'invalid':'checking',error:code?explainLocalFile(f,code):''};
  });
  const batch=batchRows;
@@ -708,13 +711,13 @@ action('review').addEventListener('click',()=>run(async t=>{
  await review(t);if(live(t))status('Предпросмотр готов.');
 }));
 form.addEventListener('submit',e=>{e.preventDefault();void run(async t=>{
- if(conflict||localRow||!fields().title)return;
+ if(conflict||localRow)return;
  if(localFile){await sendLocal(t);return;}
  if(!model||approved!==stamp())return;
  if(!pending&&dirty()){
   status('Сохраняю настройки публикации…');
   const previousCheck=model.checkId,payload=fields();
-  const next=await privateJSON(drafts+'/'+model.id,jsonOptions('PATCH',{...payload,expectedDraftRevision:model.draftRevision}));
+  const next=await privateJSON(drafts+'/'+model.id,jsonOptions('PATCH',{...draftTitlePayload(payload),expectedDraftRevision:model.draftRevision}));
   if(!live(t))return;
   if(!sameAccess(next,payload)){status('Сервер не подтвердил режим доступа. Арт не опубликован.');return;}
   install(next);
