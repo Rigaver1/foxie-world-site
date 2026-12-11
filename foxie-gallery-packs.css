@@ -7,3 +7,12 @@ dialog.foxpack{width:min(920px,calc(100% - 20px));max-width:100%;max-height:92dv
 .foxpack img[data-private-preview]{background:#09090d url('./pwa/white-fox.svg') center/32px no-repeat}
 .foxpack img[data-private-preview]:not([src]){color:transparent}
 .foxpack input[type=file]::file-selector-button{color:var(--p-text);background:#302638;border:1px solid var(--p-edge);border-radius:8px;padding:.45rem .65rem;margin-right:.65rem;cursor:pointer}
+.foxpack-inline .fm3-open{position:relative;display:block;height:100%}.foxpack-inline .pack-cover{aspect-ratio:3/4;height:100%}
+.foxpack-inline .pack-gallery-label{position:absolute;inset:auto 0 0;padding:.48rem .6rem;color:#fff4df;background:linear-gradient(transparent,#0b0a10e8 40%);font:650 clamp(.68rem,2.7vw,.85rem)/1.35 system-ui}
+.foxpack .pack-soft img{filter:blur(2px);transform:scale(1.05);opacity:.86}.foxpack .pack-soft::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent,#100b1640);pointer-events:none}
+.foxpack .pack-strip .pack-cover{width:100%;height:100%;aspect-ratio:auto}
+.foxpack .pack-locked-frame{width:min(100%,520px);height:100%;position:relative;display:grid;place-items:center;overflow:hidden;border-radius:12px}
+.foxpack .pack-locked-frame>.pack-cover{position:absolute;inset:0;aspect-ratio:auto}
+.foxpack .pack-locked-frame .pack-cover img{max-height:none;width:100%;height:100%;object-fit:cover}
+.foxpack .pack-locked-copy{position:relative;text-align:center;padding:1rem;background:#111018c2;border-radius:12px}
+.foxpack [data-pack-allowed]:not([src]){visibility:hidden}
