@@ -12,7 +12,8 @@ const heroNames={MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:
 const labels=['Бесплатно','Basic','Premium','VIP'],sides={default:'Общая',home:'Главная',feed:'Лента',gallery:'Галерея'};
 const route=()=>location.hash.replace(/^#/,'')||'home';
 const account=()=>window.foxieAccount;
-const admin=()=>route()==='admin'&&account()?.isAdmin()===true;
+let quickPack=false;
+const admin=()=>account()?.isAdmin()===true&&(route()==='admin'||quickPack&&route()==='gallery');
 const defaults=()=>({title:'',description:'',mode:'mixed',tier:1,items:[],covers:{},heroes:[],pin:false,popular:true});
 const message={too_big:'Изображение слишком большое. Попробуй файл поменьше.',format:'Не удалось подготовить WebP. Попробуй другой файл.',login:'Войди, чтобы продолжить.',access:'Нужен уровень клуба.',conflict:'Изменения уже сохранены в другой вкладке. Открой коллекцию заново.',art:'Одна из работ скрыта, снята с публикации или требует более высокий уровень.',invalid:'Проверь поля и добавь хотя бы один арт.',missing:'Коллекция недоступна.',admin:'Нужны права администратора.'};
 let cache=null,stamp=0,job=null,ticket=0,raf=0,studio=false,model,books=[],arts=new Map(),cursor,pack,index=-1,opener,reqKey,lastComment;
@@ -187,6 +188,11 @@ window.foxieGalleryPacks=Object.freeze({
  feedRecords(){return (cache??[]).map(p=>({id:'pack-'+p.id,packId:p.id,galleryPack:true,serverKind:'art',serverFeed:true,type:'Иллюстрации',title:p.title,desc:p.description,
   publishedAt:Date.parse(p.publishedAt)||0,heroes:(p.heroes??[]).map(h=>heroNames[h]).filter(Boolean),teamPost:true,poster:p.covers.feed,count:p.count}));},
  feedTile(a){return `<article class="lf-post lf-type-collection" data-lf-post="${esc(a.id)}"><header class="lf-editorial-head"><span class="lf-editorial-kicker">Коллекция · ${artCount(a.count)}</span></header><a class="foxpack pack-feed-cover" data-popen="${a.packId}" href="${esc(packLink(a.packId))}" aria-label="${esc('Открыть коллекцию «'+a.title+'»')}">${cover(a.poster)}</a><div class="lf-copy"><h3>${esc(a.title)}</h3>${a.desc?`<p>${esc(a.desc)}</p>`:''}<a class="lf-btn" data-popen="${a.packId}" href="${esc(packLink(a.packId))}">Открыть коллекцию →</a></div></article>`;},
+ openGalleryPack(trigger,id,focus){
+  if(route()!=='gallery'||account()?.isAdmin()!==true||!root.contains(trigger)||!idOK(id)||dialog.open||viewer?.open)return false;
+  quickPack=true;dialog.classList.add('fox-gallery-edit');void studioOpen(trigger,id,focus);return true;
+ },
+ invalidate(){refresh(true);},
  galleryTile(a){return `<article class="fm3-tile foxpack foxpack-inline" data-g-card="${a.id}"><a class="fm3-open" href="${esc(packLink(a.packId))}" data-popen="${a.packId}" aria-label="${esc(a.title+' · Коллекция')}">${cover(a.poster)}<span class="pack-gallery-label">Коллекция · ${a.count}</span></a></article>`;}
 });
 function ping(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;sync();});}
@@ -212,7 +218,7 @@ function clearViewer(){
 }
 function close(){
  if(viewer?.open){window.fm2Gallery.closeCollection();return;}
- ticket++;if(studio)releaseStudio();if(dialog.open)dialog.close();opener?.focus?.({preventScroll:true});studio=false;opener=null;
+ ticket++;if(studio)releaseStudio();if(dialog.open)dialog.close();quickPack=false;dialog.classList.remove('fox-gallery-edit');opener?.focus?.({preventScroll:true});studio=false;opener=null;
 }
 function loginBox(){return '<p>Войди, чтобы поставить лайк или оставить комментарий.</p><button type="button" data-plogin>Войти</button>';}
 const opts=(n,min=0)=>labels.map((v,i)=>i<min?'':`<option value="${i}" ${i===n?'selected':''}>${v}</option>`).join('');
@@ -290,7 +296,7 @@ function showFrame(i){
 function frameError(){
  const box=$('[data-pack-photo]');if(box)box.innerHTML='<div><p>Не удалось открыть изображение.</p><button type="button" data-preload-frame>Повторить</button></div>';
 }
-async function studioOpen(trigger){
+async function studioOpen(trigger,selected,focus){
  if(!admin()||viewer?.open||studioBusy||uploading)return;
  pack=null;studio=true;if(trigger?.isConnected&&!dialog.contains(trigger))opener=trigger;
  model=null;archiveAsk=false;arts=new Map();books=[];cursor=null;cataloguePending=false;catalogueError='';
@@ -300,8 +306,12 @@ async function studioOpen(trigger){
  try{
   const r=await call('studio');if(t!==ticket||!admin())return;
   if(!Array.isArray(r.packs))throw Error('Не удалось прочитать список коллекций.');
-  books=r.packs.filter(p=>idOK(p?.id)&&p.data&&Array.isArray(p.data.items));recoverMedia(r);studioPaint();
- }catch(e){if(t===ticket){dlg('<h2>Коллекции артов</h2>'+status()+'<button type="button" data-pstudio>Повторить загрузку списка</button>');alert(e.message);}}
+  books=r.packs.filter(p=>idOK(p?.id)&&p.data&&Array.isArray(p.data.items));recoverMedia(r);
+  if(selected){const item=books.find(p=>p.id===selected);if(!item)throw Error('Коллекция недоступна.');model=structuredClone(item);}
+  studioPaint();
+  if(focus==='heroes')$('[data-phero]',dialog)?.focus();
+  if(focus==='access')$('[name=mode]',dialog)?.focus();
+ }catch(e){if(t===ticket){dlg('<h2>Коллекции артов</h2>'+status()+'<button type="button" data-pstudio data-pstudio-retry="1">Повторить загрузку списка</button>');alert(e.message);}}
 }
 async function loadArts(){
  if(cataloguePending)return;
@@ -366,7 +376,7 @@ function studioPaint(){
  if(uploading||studioBusy){for(const x of dialog.querySelectorAll('input,textarea,select,button:not([data-pclose])'))x.disabled=true;}
  paintPreviews();
 }
-function updateBook(res){archiveAsk=false;for(const x of res.data?.items??[])if(fresh.has(x.id))fresh.get(x.id).packId=res.id;books=[res,...books.filter(p=>p.id!==res.id)];model=structuredClone(res);studioPaint();refresh(true);}
+function updateBook(res){archiveAsk=false;for(const x of res.data?.items??[])if(fresh.has(x.id))fresh.get(x.id).packId=res.id;books=[res,...books.filter(p=>p.id!==res.id)];model=structuredClone(res);studioPaint();refresh(true);window.dispatchEvent(new Event('foxie:gallery-packs-changed'));}
 document.addEventListener('error',e=>{if(e.target.matches?.('img[data-pack-img]'))e.target.hidden=true;},true);
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-popen],[data-pstudio],dialog.foxpack button,.fm3-collection-view button[data-pframe],.fm3-collection-view button[data-pinfo],.fm3-collection-view button[data-pback],.fm3-collection-view button[data-pclub],.fm3-collection-view button[data-plike],.fm3-collection-view button[data-plogin],.fm3-collection-view button[data-preload-frame]');if(!b)return;
@@ -458,5 +468,6 @@ dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
  addEventListener('hashchange',()=>{if(dialog.open)close();ping();try{const p=JSON.parse(sessionStorage.getItem('fox-pack-return'));if(p?.id&&(route()==='gallery'||route()===p.origin)){sessionStorage.removeItem('fox-pack-return');openPack(p.id,null,p.focus??(p.art?{id:p.art}:null));}}catch{}});
  for(const type of ['foxie:club-session-cleared','foxie:feed-account-change','foxie:club-access-changed'])addEventListener(type,()=>{if(studio&&!admin())close();else if(viewId&&viewer?.open)openPack(viewId,opener,currentFocus(),info);ping();});
  addEventListener('focus',()=>refresh());
+ addEventListener('foxie:studio-public-change',()=>refresh(true));
  const link=new URL(location.href).searchParams.get('collection');if(idOK(link))openPack(link);ping();
 })();
