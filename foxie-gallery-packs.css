@@ -16,3 +16,17 @@ dialog.foxpack{width:min(920px,calc(100% - 20px));max-width:100%;max-height:92dv
 .foxpack .pack-locked-frame .pack-cover img{max-height:none;width:100%;height:100%;object-fit:cover}
 .foxpack .pack-locked-copy{position:relative;text-align:center;padding:1rem;background:#111018c2;border-radius:12px}
 .foxpack [data-pack-allowed]:not([src]){visibility:hidden}
+dialog.foxpack-view{width:min(1100px,100%);max-height:100dvh;background:#0b0a10}
+.foxpack-view .pack-view-head{margin:0 0 7px}.foxpack-view .pack-view-head h2{flex:1;min-width:0;font-size:clamp(1.05rem,3vw,1.42rem)}
+.foxpack-view .pack-view-stage{position:relative;background:#08070b;border-radius:12px;overflow:hidden}
+.foxpack-view .pack-photo{height:min(64dvh,740px);min-height:180px}.foxpack-view .pack-photo>img{max-height:100%;width:100%;height:100%;min-height:0;object-fit:contain}
+.foxpack-view .pack-prev,.foxpack-view .pack-next{position:absolute;top:50%;transform:translateY(-50%);width:44px;padding:0;border-radius:50%;font-size:1.55rem;background:#252032de;z-index:1}
+.foxpack-view .pack-prev{left:5px}.foxpack-view .pack-next{right:5px}
+.foxpack-view .pack-frame-meta{display:flex;justify-content:space-between;gap:12px;color:var(--p-muted);padding:.38rem 0;font-size:.86rem}.foxpack-view .pack-frame-meta span:first-child{overflow-wrap:anywhere;min-width:0}.foxpack-view .pack-frame-meta span:last-child{white-space:nowrap}
+.foxpack-view .pack-strip-more{font-weight:750;color:var(--p-gold)}
+.foxpack-view .pack-lock-icon{display:block;width:34px;height:34px;margin:0 auto .35rem;color:var(--p-gold)}
+.foxpack-view .pack-locked-copy{max-width:calc(100% - 104px);max-height:100%;overflow:auto;background:#111018e0}
+.foxpack-view .pack-frame-status{text-align:center}
+.foxpack-view [data-status]:empty{display:none}
+@media(max-width:550px){dialog.foxpack-view{margin:auto 0;border-radius:0;padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));width:100%}.foxpack-view .pack-photo{height:clamp(180px,64dvh,640px);max-height:none}.foxpack-view .pack-locked-copy{padding:.5rem;max-width:calc(100% - 96px)}}
+@media(max-height:520px){.foxpack-view .pack-photo{height:54dvh}}
