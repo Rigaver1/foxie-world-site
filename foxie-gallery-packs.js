@@ -6,11 +6,12 @@ const endpoint='https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-gall
 const artEndpoint='https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/';
 const idOK=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(x);
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const heroNames={MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна'};
 const labels=['Бесплатно','Basic','Premium','VIP'],sides={default:'Общая',home:'Главная',feed:'Лента',gallery:'Галерея'};
 const route=()=>location.hash.replace(/^#/,'')||'home';
 const account=()=>window.foxieAccount;
 const admin=()=>route()==='admin'&&account()?.isAdmin()===true;
-const defaults=()=>({title:'',description:'',mode:'mixed',tier:1,items:[],covers:{},pin:false,popular:true});
+const defaults=()=>({title:'',description:'',mode:'mixed',tier:1,items:[],covers:{},heroes:[],pin:false,popular:true});
 const message={too_big:'Изображение слишком большое. Попробуй файл поменьше.',format:'Не удалось подготовить WebP. Попробуй другой файл.',login:'Войди, чтобы продолжить.',access:'Нужен уровень клуба.',conflict:'Изменения уже сохранены в другой вкладке. Открой коллекцию заново.',art:'Одна из работ скрыта, снята с публикации или требует более высокий уровень.',invalid:'Проверь поля и добавь хотя бы один арт.',missing:'Коллекция недоступна.',admin:'Нужны права администратора.'};
 let cache=null,stamp=0,job=null,ticket=0,raf=0,studio=false,model,books=[],arts=new Map(),cursor,pack,index=-1,opener,blobUrl,reqKey,lastComment,swipe;
 let fresh=new Map(),previews=new Map(),previewJobs=new Map(),uploading=false,uploadErrors=[],uploadRun=0,previewEpoch=0;
@@ -38,7 +39,7 @@ async function decode(file){
   let display;
   for(const [cap,q] of [[1600,.9],[1600,.8],[1400,.75],[1100,.7]]){display=await make(cap,q);if(display.size<=imageBytes)break;}
   if(!display||display.size>imageBytes)throw Error('Файл не поместился в лимит после обработки.');
-  const teaser=await make(10,.62);
+  const teaser=await make(22,.6);
   return {display,teaser};
  }finally{if(local)URL.revokeObjectURL(local);bitmap?.close?.();}
 }
@@ -102,7 +103,52 @@ const dialog=document.createElement('dialog');dialog.className='foxpack';dialog.
 const $=(s,r=dialog)=>r.querySelector(s);
 const dlg=(html,keep=false)=>{const y=keep?dialog.scrollTop:0;dialog.innerHTML='<div class="pack-row pack-between"><span class="pack-tag">FOXIE · Коллекции</span><button type="button" data-pclose aria-label="Закрыть">✕</button></div>'+html;dialog.scrollTop=y;};
 function alert(m,success=false){const p=$('[data-status]');if(p){p.textContent=m;p.className=success?'pack-success':'pack-status';}}
+let thumbnailEpoch=0,thumbnailObserver=null,thumbs=new Map(),thumbJobs=new Map(),pendingThumbs=[],activeThumbs=0;
 function clearMedia(){if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=null;}}
+function clearThumbnails(){
+ thumbnailEpoch++;thumbnailObserver?.disconnect();thumbnailObserver=null;pendingThumbs=[];thumbJobs.clear();
+ for(const url of thumbs.values())URL.revokeObjectURL(url);
+ thumbs.clear();
+}
+function loadThumbnails(){
+ const generation=thumbnailEpoch,id=pack?.id;
+ if(!id)return;
+ thumbnailObserver?.disconnect();
+ const observe=typeof IntersectionObserver==='function';
+ if(observe)thumbnailObserver=new IntersectionObserver(entries=>{
+  for(const entry of entries)if(entry.isIntersecting){
+   thumbnailObserver.unobserve(entry.target);pendingThumbs.push([entry.target,id,generation]);
+  }drainThumbnails();
+ },{root:dialog,rootMargin:'140px'});
+ for(const im of dialog.querySelectorAll('img[data-pack-allowed]')){
+  if(observe)thumbnailObserver.observe(im);
+  else pendingThumbs.push([im,id,generation]);
+ }
+ drainThumbnails();
+}
+function drainThumbnails(){
+ while(activeThumbs<4&&pendingThumbs.length){
+  const [im,id,generation]=pendingThumbs.shift();if(!im.isConnected||generation!==thumbnailEpoch)continue;
+  const art=im.dataset.packAllowed,key=id+':'+art;
+  if(thumbs.has(key)){im.src=thumbs.get(key);continue;}
+  let task=thumbJobs.get(key);
+  if(!task){
+   activeThumbs++;
+   task=call('asset/'+id+'/'+art+'/image',undefined,true).then(blob=>{
+    if(generation!==thumbnailEpoch||!dialog.open)return null;
+    const url=URL.createObjectURL(blob);thumbs.set(key,url);return url;
+   }).catch(()=>null).finally(()=>{if(thumbJobs.get(key)===task)thumbJobs.delete(key);activeThumbs--;drainThumbnails();});
+   thumbJobs.set(key,task);
+  }
+  void task.then(url=>{if(url&&im.isConnected&&generation===thumbnailEpoch)im.src=url;});
+ }
+}
+function frameCover(a){
+ if(a.allowed&&a.tier>0)return `<span class="pack-cover"><img alt="" data-pack-allowed="${a.id}"></span>`;
+ const src=safePath(a.shot);
+ if(a.allowed)return cover({path:a.shot,x:50,y:50});
+ return `<span class="pack-cover pack-soft">${src?`<img alt="" src="${src}" loading="lazy" data-pack-img>`:''}</span>`;
+}
 const safePath=s=>typeof s==='string'&&/^asset\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/(?:image|teaser)$/.test(s)?endpoint+s:'';
 function cover(v){const s=safePath(v?.path);return '<span class="pack-cover">'+(s?`<img alt="" loading="lazy" src="${s}" style="object-position:${Number(v.x)||0}% ${Number(v.y)||0}%" data-pack-img>`:'')+'</span>';}
 function packLink(id){const u=new URL(location.href);u.searchParams.set('collection',id);return u.pathname+u.search+'#gallery';}
@@ -115,7 +161,8 @@ function sync(){
   bar.innerHTML='<button data-pstudio type="button">Коллекции артов</button>';
   const h=shell.querySelector('h1');if(h)h.after(bar);else shell.prepend(bar);
  }
- if(!['home','gallery','feed'].includes(r)){root.querySelector('[data-pack-route]')?.remove();return;}
+ if(r==='gallery'){root.querySelector('[data-pack-route]')?.remove();if(!cache)refresh();return;}
+ if(!['home','feed'].includes(r)){root.querySelector('[data-pack-route]')?.remove();return;}
  if(!cache){refresh();return;}
  const old=root.querySelector('[data-pack-route]'),mark=r+':'+stamp;
  if(old?.dataset.packMark===mark)return;
@@ -131,8 +178,14 @@ function sync(){
  const box=document.createElement('section');box.className='foxpack foxpack-vitrine';box.dataset.packRoute=r;box.dataset.packMark=mark;box.innerHTML=html;
  if(shellMount&&r==='home')shellMount.after(box);else if(shellMount&&r==='feed')shellMount.before(box);else root.prepend(box);
 }
+window.foxieGalleryPacks=Object.freeze({
+ galleryRecords(){return (cache??[]).map(p=>({id:'pack-'+p.id,packId:p.id,galleryPack:true,kind:'arts',title:p.title,desc:p.description,
+  publishedAt:Date.parse(p.publishedAt)||0,heroes:(p.heroes??[]).map(h=>heroNames[h]).filter(Boolean),collection:p.title,
+  access:p.hasClub&&!p.hasFree?'club':'free',hasClub:!!p.hasClub,hasFree:!!p.hasFree,poster:p.covers.gallery,count:p.count}));},
+ galleryTile(a){return `<article class="fm3-tile foxpack foxpack-inline" data-g-card="${a.id}"><a class="fm3-open" href="${esc(packLink(a.packId))}" data-popen="${a.packId}" aria-label="${esc(a.title+' · Коллекция')}">${cover(a.poster)}<span class="pack-gallery-label">Коллекция · ${a.count}</span></a></article>`;}
+});
 function ping(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;sync();});}
-function refresh(force=false){if(job||!force&&Date.now()-stamp<30000)return;stamp=Date.now();job=call('list').then(r=>{cache=r.items.filter(p=>idOK(p.id));stamp=Date.now();}).catch(()=>{}).finally(()=>{job=null;ping();});}
+function refresh(force=false){if(job||!force&&Date.now()-stamp<30000)return;stamp=Date.now();job=call('list').then(r=>{const next=r.items.filter(p=>idOK(p.id));const changed=JSON.stringify(cache)!==JSON.stringify(next);cache=next;stamp=Date.now();if(changed&&route()==='gallery')window.fm2Gallery?.refreshStudio?.();}).catch(()=>{}).finally(()=>{job=null;ping();});}
 async function call(path,body,media=false){
  const r=await account().galleryPackRequest(path,body);
  if(media&&r.ok){const b=await r.blob();if(b.type!=='image/webp'||!b.size)throw Error('Не удалось открыть изображение.');return b;}
@@ -140,12 +193,12 @@ async function call(path,body,media=false){
 }
 function status(){return '<p role="status" data-status class="pack-status"></p>';}
 function signIn(){const trigger=opener;close();account()?.openLogin?.(trigger);}
-function close(){ticket++;clearMedia();if(studio)releaseStudio();if(dialog.open)dialog.close();opener?.focus?.({preventScroll:true});studio=false;index=-1;}
+function close(){ticket++;clearMedia();clearThumbnails();if(studio)releaseStudio();if(dialog.open)dialog.close();opener?.focus?.({preventScroll:true});studio=false;index=-1;}
 function loginBox(){return '<p>Войди, чтобы поставить лайк или оставить комментарий.</p><button type="button" data-plogin>Войти</button>';}
 const opts=(n,min=0)=>labels.map((v,i)=>i<min?'':`<option value="${i}" ${i===n?'selected':''}>${v}</option>`).join('');
 async function openPack(id,trigger,selected){
  if(!idOK(id)||dialog.open&&studio)return;
- opener=trigger||opener;studio=false;index=-1;pack=null;reqKey=null;lastComment=null;
+ opener=trigger||opener;clearThumbnails();studio=false;index=-1;pack=null;reqKey=null;lastComment=null;
  const t=++ticket;
  dlg('<h2>Загружаю коллекцию…</h2>'+status());
  if(!dialog.open)dialog.showModal();
@@ -157,14 +210,16 @@ async function openPack(id,trigger,selected){
 function comments(){return `<h3>Комментарии</h3><ul class="pack-list">${pack.comments.map(c=>`<li><strong>${esc(c.name)}</strong> · ${esc(c.text)}</li>`).join('')}</ul>${account()?.isSignedIn()?'<form data-pcomment><label class="pack-field">Твой комментарий<textarea name="comment" maxlength="800" required></textarea></label><button>Отправить</button></form>':loginBox()}`;}
 function detail(keep=false){clearMedia();index=-1;
  dlg(`<h2>${esc(pack.title)}</h2><p class="pack-tag">${pack.count} арт.${pack.mode==='mixed'?' · '+pack.openCount+' открыто':''}</p><p class="pack-desc">${esc(pack.description)}</p><div class="pack-row"><button type="button" data-plike aria-pressed="${pack.liked}">♡ ${pack.likes}</button><a class="pack-btn" href="${esc(packLink(pack.id))}">Ссылка на коллекцию</a></div>
- ${pack.allows?`<div class="pack-grid">${pack.entries.map((a,i)=>`<button class="pack-tile" type="button" data-pframe="${i}">${cover({path:a.shot,x:50,y:50})}<span class="pack-caption">${esc(a.title)}${a.allowed?'':`<small class="pack-tag">🔒 ${labels[a.tier]}</small>`}</span></button>`).join('')}</div>`:`${cover(pack.covers.default)}<h3>Коллекция для ${labels[pack.tier]}</h3><button type="button" class="pack-primary" data-pclub>Открыть FOXIE CLUB</button>`}${comments()}${status()}`,keep);
+ ${pack.allows?`<div class="pack-grid">${pack.entries.map((a,i)=>`<button class="pack-tile" type="button" data-pframe="${i}">${frameCover(a)}<span class="pack-caption">${esc(a.title)}${a.allowed?'':`<small class="pack-tag">${labels[a.tier]}</small>`}</span></button>`).join('')}</div>`:`${cover(pack.covers.default)}<h3>Коллекция для ${labels[pack.tier]}</h3><button type="button" class="pack-primary" data-pclub>Открыть FOXIE CLUB</button>`}${comments()}${status()}`,keep);
+ loadThumbnails();
 }
 function showFrame(i){
  const a=pack?.entries[i];if(!a)return;index=i;const t=++ticket;clearMedia();
  dlg(`<div class="pack-row pack-between"><button type="button" data-pback>← Коллекция</button><span>${esc(a.title)} · ${i+1} / ${pack.entries.length}</span></div>
- <div class="pack-photo">${a.allowed?'<p role="status">Загружаю арт…</p>':`<div><h3>Нужен уровень ${labels[a.tier]}</h3><button type="button" class="pack-primary" data-pclub>Открыть FOXIE CLUB</button></div>`}</div>
+ <div class="pack-photo">${a.allowed?'<p role="status">Загружаю арт…</p>':`<div class="pack-locked-frame">${frameCover(a)}<div class="pack-locked-copy"><h3>Нужен уровень ${labels[a.tier]}</h3><button type="button" class="pack-primary" data-pclub>Открыть FOXIE CLUB</button></div></div>`}</div>
  <div class="pack-row pack-between"><button type="button" data-pstep="-1" ${i===0?'disabled':''}>←</button><button type="button" data-pstep="1" ${i===pack.entries.length-1?'disabled':''}>→</button></div>
- <div class="pack-strip">${pack.entries.map((v,j)=>`<button type="button" data-pframe="${j}" aria-label="${esc(v.title)}" aria-pressed="${j===i}">${v.shot?`<img alt="" loading="lazy" src="${safePath(v.shot)}" data-pack-img>`:'🔒'}</button>`).join('')}</div>${status()}`);
+ <div class="pack-strip">${pack.entries.map((v,j)=>`<button type="button" data-pframe="${j}" aria-label="${esc(v.title)}" aria-pressed="${j===i}">${frameCover(v)}</button>`).join('')}</div>${status()}`);
+ loadThumbnails();
  $('.pack-strip [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
  if(a.allowed)void call('asset/'+pack.id+'/'+a.id+'/image',undefined,true).then(b=>{if(t!==ticket)return;blobUrl=URL.createObjectURL(b);const im=document.createElement('img');im.alt=a.title;im.src=blobUrl;$('.pack-photo').replaceChildren(im);}).catch(e=>{if(t===ticket){$('.pack-photo').textContent=e.message;alert('Можно закрыть кадр и открыть его повторно.');}});
 }
@@ -205,6 +260,7 @@ function studioPaint(){
  ${[...fresh].some(([id,x])=>(!x.packId||x.packId===model.id)&&!d.items.some(a=>a.id===id))?`<label class="pack-field">Добавить из загруженных ранее<select data-padd><option value="">Выбери работу</option>${[...fresh].filter(([id,x])=>(!x.packId||x.packId===model.id)&&!d.items.some(a=>a.id===id)).map(([id,a])=>`<option value="${id}">${esc(a.title)}</option>`).join('')}</select></label>`:''}
  <ol class="pack-list">${d.items.map((a,i)=>`<li><strong>${i+1}. ${esc(a.title||arts.get(a.id)?.title||'Арт '+a.id.slice(0,8))}</strong>${arts.get(a.id)?.upload?`<label class="pack-field">Название кадра<input data-ptitle="${i}" value="${esc(a.title||arts.get(a.id).title)}" maxlength="90"></label>`:''}<div class="pack-row"><button type="button" data-pstudio-frame="${i}">Посмотреть</button><button type="button" data-pmove="${i}:-1" ${i===0?'disabled':''} aria-label="Поднять">↑</button><button type="button" data-pmove="${i}:1" ${i===d.items.length-1?'disabled':''} aria-label="Опустить">↓</button><button type="button" data-premove="${i}">Убрать</button></div>${d.mode==='mixed'?'<select data-part-tier="'+i+'" aria-label="Уровень арта">'+opts(a.tier,arts.get(a.id)?.tier??0)+'</select>':''}</li>`).join('')}</ol>
  <label class="pack-field">Добавить опубликованный арт<select data-padd><option value="">Выбери работу</option>${[...arts].filter(([id,a])=>!a.upload&&!d.items.some(a=>a.id===id)).map(([id,a])=>`<option value="${id}">${esc(a.title)} · ${labels[a.tier]}</option>`).join('')}</select></label>${cursor?'<button type="button" data-pmore>Загрузить ещё арты</button>':''}${warning}</fieldset>
+ <fieldset><legend>Героини коллекции</legend><div class="pack-row">${Object.entries(heroNames).map(([id,name])=>`<label><input type="checkbox" data-phero="${id}" ${(d.heroes??[]).includes(id)?'checked':''}> ${name}</label>`).join('')}</div><small>Коллекция попадёт в фильтры выбранных героинь, а также героинь уже опубликованных артов внутри.</small></fieldset>
  <h3>Обложки витрин</h3><div class="pack-fields">${covers}</div><div class="pack-row"><label><input type="checkbox" name="pin" ${d.pin?'checked':''}> Закрепить на Главной</label><label><input type="checkbox" name="popular" ${d.popular?'checked':''}> Участвует в «Популярных»</label></div>
  <div class="pack-row">${!model.status||model.status==='draft'?'<button name="result" value="draft">Сохранить черновик</button>':''}<button name="result" value="${model.status==='archived'?'archived':'published'}" class="pack-primary">${model.status==='published'?'Сохранить изменения':model.status==='archived'?'Сохранить в архиве':'Опубликовать'}</button>
  ${model.status==='published'?'<button type="button" data-ptransition="archive">В архив</button>':model.status==='archived'?'<button type="button" data-ptransition="restore">Вернуть на сайт</button>':''}</div>${status()}</form>`,true);
@@ -253,6 +309,7 @@ dialog.addEventListener('change',e=>{
  if(a.name==='mode'){d.mode=a.value;return studioPaint();}
  if(a.name==='tier'){d.tier=Number(a.value);return studioPaint();}
  if(['pin','popular'].includes(a.name))d[a.name]=a.checked;
+ if(a.dataset.phero){const h=a.dataset.phero;d.heroes=[...new Set([...(d.heroes??[]).filter(v=>v!==h),...(a.checked?[h]:[])])];}
  if(a.dataset.pcover){if(a.value)d.covers[a.dataset.pcover]={id:a.value,x:50,y:50};else delete d.covers[a.dataset.pcover];return studioPaint();}
  if(a.dataset.partTier!==undefined){d.items[Number(a.dataset.partTier)].tier=Number(a.value);return studioPaint();}
  if('padd' in a.dataset&&arts.has(a.value)){d.items.push({id:a.value,tier:arts.get(a.value).tier});return studioPaint();}
