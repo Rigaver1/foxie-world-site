@@ -1,21 +1,23 @@
 /* Loaded before the public routes render, so a saved replacement never flashes the embedded picture. */
 #app {
- --foxie-banner-loading-mark:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cstyle%3Eg%7Btransform-origin%3A32px%2032px%3Banimation%3Ap%201.65s%20ease-in-out%20infinite%7D%40keyframes%20p%7B0%25%2C100%25%7Btransform%3Ascale%28.88%29%3Bopacity%3A.8%7D50%25%7Btransform%3Ascale%281%29%3Bopacity%3A1%7D%7D%40media%28prefers-reduced-motion%3Areduce%29%7Bg%7Banimation%3Anone%7D%7D%3C%2Fstyle%3E%3Cg%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M9%2010l15%2010a24%2024%200%200%201%2016%200L55%2010l-2%2023c-3%2015-13%2018-21%2023C24%2051%2014%2048%2011%2033z%22%2F%3E%3Cpath%20fill%3D%22%23101013%22%20d%3D%22M15%2017l3%2013%206-7zm34%200-3%2013-6-7zM20%2033q7-1%209%205-6%202-9-5zm24%200q-7-1-9%205%206%202%209-5zM28%2045q4-3%208%200l-4%204z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+ --foxie-banner-loading-mark:url("./foxie-media-placeholder.svg?v=1");
 }
 #app :is(img[data-fui-image],.ob-gallery .ob-banner>img,.ob-gallery .ob-heroes [data-g-action=hero] .ob-portrait>img):not([data-fui-image-ready]){
  object-position:left 100000px top 100000px!important;
- background:#08080b var(--foxie-banner-loading-mark) center / min(46px,65%) auto no-repeat!important;
+ background:#08080b var(--foxie-banner-loading-mark) center / min(136px,100%) auto no-repeat!important;
  mask-image:none!important;
 }
 #app [data-fui-bg^="characters.scene."]:not([data-fui-image-ready]){
- --cu-scene:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%22-268%20-168%20600%20400%22%3E%3Cstyle%3Eg%7Btransform-origin%3A32px%2032px%3Banimation%3Ap%201.65s%20ease-in-out%20infinite%7D%40keyframes%20p%7B0%25%2C100%25%7Btransform%3Ascale%28.88%29%3Bopacity%3A.8%7D50%25%7Btransform%3Ascale%281%29%3Bopacity%3A1%7D%7D%40media%28prefers-reduced-motion%3Areduce%29%7Bg%7Banimation%3Anone%7D%7D%3C%2Fstyle%3E%3Cpath%20fill%3D%22%2308080b%22%20d%3D%22M-268-168h600v400h-600z%22%2F%3E%3Cg%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M9%2010l15%2010a24%2024%200%200%201%2016%200L55%2010l-2%2023c-3%2015-13%2018-21%2023C24%2051%2014%2048%2011%2033z%22%2F%3E%3Cpath%20fill%3D%22%23101013%22%20d%3D%22M15%2017l3%2013%206-7zm34%200-3%2013-6-7zM20%2033q7-1%209%205-6%202-9-5zm24%200q-7-1-9%205%206%202%209-5zM28%2045q4-3%208%200l-4%204z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")!important;
+ --cu-scene:var(--foxie-banner-loading-mark)!important;
 }
 #app [data-fui-bg="characters.quiz"]:not([data-fui-image-ready]){
  --quiz-cover:var(--foxie-banner-loading-mark)!important;
  background-color:#08080b!important;
 }
 
-#app img[data-fui-image-error]:not([data-fui-image-ready]) { background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cg%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M9%2010l15%2010a24%2024%200%200%201%2016%200L55%2010l-2%2023c-3%2015-13%2018-21%2023C24%2051%2014%2048%2011%2033z%22%2F%3E%3Cpath%20fill%3D%22%23101013%22%20d%3D%22M15%2017l3%2013%206-7zm34%200-3%2013-6-7zM20%2033q7-1%209%205-6%202-9-5zm24%200q-7-1-9%205%206%202%209-5zM28%2045q4-3%208%200l-4%204z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E")!important; }
+#app img[data-fui-image-ready]{animation:foxie-image-reveal 150ms ease-out}
+@keyframes foxie-image-reveal{from{opacity:.55}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#app img[data-fui-image-ready]{animation:none}}
 
 /* A blank managed slot remains a black FOXIE placeholder, never a stock photo. */
 #app [data-fui-bg="characters.quiz"]:not([data-fui-image-ready])::before{background-color:#08080b}
