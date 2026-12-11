@@ -30,3 +30,17 @@ dialog.foxpack-view{width:min(1100px,100%);max-height:100dvh;background:#0b0a10}
 .foxpack-view [data-status]:empty{display:none}
 @media(max-width:550px){dialog.foxpack-view{margin:auto 0;border-radius:0;padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));width:100%}.foxpack-view .pack-photo{height:clamp(180px,64dvh,640px);max-height:none}.foxpack-view .pack-locked-copy{padding:.5rem;max-width:calc(100% - 96px)}}
 @media(max-height:520px){.foxpack-view .pack-photo{height:54dvh}}
+.foxpack.pack-feed-cover{display:block;color:inherit;text-decoration:none}
+#lf2 .pack-feed-cover .pack-cover{aspect-ratio:auto;min-height:180px;max-height:72dvh}
+#lf2 .pack-feed-cover .pack-cover img{width:100%;height:auto;max-height:72dvh;object-fit:contain}
+.fm3-collection-view .pack-native-teaser{filter:blur(15px)!important;opacity:.72}
+.fm3-collection-view .fm3-film .pack-cover{display:block;width:100%;height:100%}
+.fm3-collection-view .fm3-film img[data-pack-allowed]:not([src]){visibility:hidden}
+.fm3-collection-view .pack-strip-more,.fm3-collection-view .pack-lock-icon{color:#e9c682}
+.fm3-collection-view .pack-lock-icon{width:34px;height:34px}
+.fm3-collection-view .pack-native-stack{display:grid;justify-items:center;gap:8px;max-width:min(100%,420px);text-align:center}
+.fm3-collection-view .pack-native-stack strong{font-size:clamp(1.05rem,3vw,1.4rem)}
+.fm3-collection-view .pack-native-stack span{color:#f3d9a9}
+.fm3-collection-view .pack-native-empty{position:absolute;inset:30% 10%;display:grid;place-content:center;text-align:center}
+.fm3-collection-view .pack-native-panel{position:absolute;inset:max(72px,calc(env(safe-area-inset-top) + 56px)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));width:min(720px,calc(100% - 24px));margin-inline:auto;overflow:auto;background:#111018ef;padding:clamp(10px,4vw,25px);border:1px solid #ffffff20;border-radius:16px;z-index:2}
+.fm3-collection-view .fm3-view-info[hidden]{display:none!important}
