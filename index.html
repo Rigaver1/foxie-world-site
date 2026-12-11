@@ -12586,7 +12586,7 @@ mrClose=function(back=true){
   function shell(){
     if(overlay)return overlay;
     overlay=document.createElement('dialog');overlay.className='fm3-dialog';overlay.setAttribute('aria-labelledby','fm3-dialog-title');
-    overlay.addEventListener('cancel',e=>{e.preventDefault();close();});
+    overlay.addEventListener('cancel',e=>{e.preventDefault();if(!session?.collection?.cancel?.())close();});
     overlay.addEventListener('keydown',e=>{
       if(!session||e.target.matches('input,select,textarea,video'))return;
 
@@ -12622,7 +12622,7 @@ mrClose=function(back=true){
     const el=shell();
     if(el.open)return false;
     opener=button instanceof HTMLElement?button:document.activeElement;
-    snapshot={origin:route(),y:scrollY,id:opener?.dataset.id};
+    snapshot={origin:route(),y:scrollY,id:opener?.dataset.id??opener?.closest('[data-g-card]')?.dataset.gCard,pack:opener?.dataset.popen};
     history.pushState({...history.state,fm3Layer:kind},'',location.href);
     el.className='fm3-dialog fm3-'+kind+'-dialog';
     document.documentElement.classList.add('fm3-modal-open');
@@ -12630,18 +12630,19 @@ mrClose=function(back=true){
     return true;
   }
   function end(){
-    const y=snapshot;
+    const y=snapshot,collection=session?.collection;
     const next=afterClose;afterClose=null;closing=false;
-    if(overlay?.open){overlay.querySelector('video')?.pause();overlay.close();overlay.replaceChildren();}
+    if(overlay?.open){overlay.querySelector('video')?.pause();overlay.close();overlay.setAttribute('aria-labelledby','fm3-dialog-title');overlay.replaceChildren();}
     if(document.fullscreenElement===overlay)document.exitFullscreen?.().catch(()=>{});
     clearInterval(rightsTimer);rightsTimer=undefined;session=null;gesture=null;snapshot=null;
     document.documentElement.classList.remove('fm3-modal-open');
+    collection?.closed?.();
     if(y&&y.origin===route()&&!next){
       if(route()==='gallery'&&(state.tab==='fav'||state.tab==='personal'||state.access==='fav'))update(null,true);
       requestAnimationFrame(()=>{
         window.scrollTo(0,y.y);
         const fallback=y.id?document.querySelector('[data-g-card="'+CSS.escape(y.id)+'"] .fm3-open'):null;
-        (opener?.isConnected?opener:fallback)?.focus({preventScroll:true});
+        (opener?.isConnected?opener:fallback||(y.pack?document.querySelector('[data-popen="'+CSS.escape(y.pack)+'"]'):null))?.focus({preventScroll:true});
       });
     }
     if(next)next();
@@ -12685,6 +12686,27 @@ mrClose=function(back=true){
     overlay.querySelector('[data-g-action=dismiss]')?.focus();
     return true;
   }
+  function openCollection(button,controller){
+    if(overlay?.open)return null;
+    session={collection:controller,clean:false,zoom:1};
+    if(!show('view',button)){session=null;return null;}
+    overlay.classList.add('fm3-collection-view');
+    return overlay;
+  }
+  function paintCollection({title,label,meta,position='',stage='',actions='',film='',nav=[],panel=''}){
+    if(!session?.collection||!overlay?.open)return;
+    const [prev,next]=nav;
+    if(panel)session.clean=false;
+    overlay.innerHTML=`<div class="fm3-viewer"><header class="fm3-view-head">${btn('‹ Назад','dismiss')}<span>${esc(position)}</span>${btn('⛶','fullscreen','','fm3-fullscreen')}${btn('×','dismiss','','fm3-close')}</header>
+      ${panel||`<div class="fm3-stage" data-g-stage data-zoom="1" tabindex="0">${stage}${prev?btn('‹','prev','','fm3-prev'):''}${next?btn('›','next','','fm3-next'):''}</div>`}
+      <footer class="fm3-view-info" ${panel?'hidden':''}><div class="fm74-title"><div><small>${esc(label||'Коллекция')}</small><h2 id="fm3-dialog-title">${esc(title)}</h2></div><span class="fm74-kind">${esc(meta||'')}</span></div>
+      <div class="fm3-v-actions">${actions}</div>${film?`<div class="fm3-film" aria-label="Кадры коллекции">${film}</div>`:''}</footer></div>`;
+    if(panel)overlay.setAttribute('aria-labelledby','fox-pack-info-title');else overlay.setAttribute('aria-labelledby','fm3-dialog-title');
+    for(const [selector,name] of [['.fm3-fullscreen','Полноэкранный режим'],['.fm3-close','Закрыть просмотр'],['.fm3-prev','Предыдущая работа'],['.fm3-next','Следующая работа']])overlay.querySelector(selector)?.setAttribute('aria-label',name);
+    applyClean();
+    const strip=overlay.querySelector('.fm3-film'),current=strip?.querySelector('[aria-current=true]');
+    if(current)strip.scrollLeft=Math.max(0,current.offsetLeft-strip.offsetLeft-(strip.clientWidth-current.clientWidth)/2);
+  }
   function applyClean(animate=false,fromTouch=false){
     if(!session||!overlay?.open)return;
     const stage=overlay.querySelector('.fm3-stage');
@@ -12702,6 +12724,7 @@ mrClose=function(back=true){
   function toggleClean(fromTouch=false){if(!session)return;session.clean=!session.clean;applyClean(true,fromTouch);}
   function draw(){
     if(!session||!overlay?.open)return;
+    if(session.collection)return;
     const a=edition(record(session.id));
     if(!a){close();return;}
     const r=foxEntitlement(a),x=session.queue.indexOf(a.id),src=poster(a,true);
@@ -12737,6 +12760,7 @@ mrClose=function(back=true){
   }
   function recheck(){
     if(!session||!overlay?.open)return;
+    if(session.collection)return;
     const a=record(session.id);
     if(!a){close();return;}
     const allowed=foxEntitlement(a).unlocked;
@@ -12749,6 +12773,7 @@ mrClose=function(back=true){
   }
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)recheck();});
   function step(d){
+    if(session?.collection)return session.collection.step(d);
     const i=session?.queue.indexOf(session.id);
     const id=session?.queue[i+d];
     if(id&&record(id)){session.id=id;session.zoom=1;draw();const img=overlay.querySelector('.fm3-stage>img');if(img)window.foxieMidnightMotion?.play(img,[{transform:`translateX(${d*16}px)`},{transform:'none'}],240);(session.clean?overlay.querySelector('.fm3-stage'):overlay.querySelector(d<0?'.fm3-prev':'.fm3-next')||overlay.querySelector('.fm3-stage'))?.focus({preventScroll:true});}
@@ -12862,7 +12887,7 @@ mrClose=function(back=true){
     if(!active()&&overlay?.open)close();
     if(route()==='gallery'||route().startsWith('art-'))render(false);
   });
-  window.fm2Gallery={active,render:gallery,detail,view,openClubWorks(){
+  window.fm2Gallery={active,render:gallery,detail,view,openCollection,paintCollection,closeCollection(next){if(!session?.collection)return false;close(next);return true;},openClubWorks(){
     Object.assign(state,{tab:'exclusive',access:'club',hero:[],heroMulti:false,q:'',type:'',collection:'',tag:'',order:'new',settings:false});
     shown=bat;if(route()==='gallery'){render(false);scrollTo({top:0,behavior:'instant'});}else go('gallery');
   },refreshStudio(){
@@ -14669,7 +14694,8 @@ html[data-mg-motion=economy] body :is(.btn,.filter,.iconbtn,.fm2-cta:not(.fm2-te
 const root=()=>document.getElementById('lf2'),app=document.getElementById('app'), colors=['#ed91bb','#e25d76','#8acaf1','#c58cf4','#e3b2d8'];
 const state={mode:'Новое',hero:'',cat:'Все',q:'',sort:'new',tag:'',collection:'',layout:'list',auto:true,count:5};const seen=new Set(),slides=new Map();let rows=[],obs,views,vidObs,prior='',scrollPos=0,dialog,modalOrigin,story=null;const pagesize=5;
 const post=id=>foxContentRepository.catalog('posts',id)||rows.find(p=>p.id===id)||null, target=p=>foxContentRepository.find(p.target), rights=x=>foxEntitlement(x), type=x=>recordKind(x), date=p=>{const raw=p?.publishedAt??p?.releaseAt??p?.createdAt??p?.date??'';if(typeof raw==='number'&&Number.isFinite(raw))return raw;const parsed=Date.parse(raw);return Number.isFinite(parsed)?parsed:0;};
-const getPosts=()=>{if(foxPublicServerOnly)return window.foxieLivingFeedServer?.posts()||[];const explicit=foxContentRepository.published(['posts']).filter(p=>!p.designDemo);const linked=new Set(explicit.map(p=>p.target).filter(Boolean));const chapters=foxContentRepository.published(['chapters']).filter(c=>!c.archived&&!c.draft&&c.status==='published'&&!linked.has(c.id)&&Array.isArray(c.pages)&&c.pages.length);const generated=chapters.map(c=>({id:'feed-'+c.id,title:c.title,type:'Новая глава',image:foxMangaChapterCover(c),desc:c.desc||'',target:c.id,hero:c.hero||'',heroes:Array.isArray(c.heroes)?c.heroes:(c.hero?[c.hero]:[]),author:'FOXIE Studio',authorRole:'team',teamPost:true,publishedAt:c.publishedAt||c.createdAt,createdAt:c.publishedAt||c.createdAt,date:c.date,feedGenerated:true}));const remote=window.foxieLivingFeedServer?.posts()||[], ids=new Set(remote.map(p=>p.id));return [...explicit.filter(p=>!ids.has(p.id)),...generated.filter(p=>!ids.has(p.id)),...remote].filter(p=>date(p)<=Date.now()&&(!p.target||!target(p)||foxPublic(target(p))));};
+const sourcePosts=()=>{if(foxPublicServerOnly)return window.foxieLivingFeedServer?.posts()||[];const explicit=foxContentRepository.published(['posts']).filter(p=>!p.designDemo);const linked=new Set(explicit.map(p=>p.target).filter(Boolean));const chapters=foxContentRepository.published(['chapters']).filter(c=>!c.archived&&!c.draft&&c.status==='published'&&!linked.has(c.id)&&Array.isArray(c.pages)&&c.pages.length);const generated=chapters.map(c=>({id:'feed-'+c.id,title:c.title,type:'Новая глава',image:foxMangaChapterCover(c),desc:c.desc||'',target:c.id,hero:c.hero||'',heroes:Array.isArray(c.heroes)?c.heroes:(c.hero?[c.hero]:[]),author:'FOXIE Studio',authorRole:'team',teamPost:true,publishedAt:c.publishedAt||c.createdAt,createdAt:c.publishedAt||c.createdAt,date:c.date,feedGenerated:true}));const remote=window.foxieLivingFeedServer?.posts()||[], ids=new Set(remote.map(p=>p.id));return [...explicit.filter(p=>!ids.has(p.id)),...generated.filter(p=>!ids.has(p.id)),...remote].filter(p=>date(p)<=Date.now()&&(!p.target||!target(p)||foxPublic(target(p))));};
+const getPosts=()=>[...sourcePosts(),...(window.foxieGalleryPacks?.feedRecords?.()??[])];
 const people=p=>heroes.filter(h=>foxHeroLinked(p,h,p.hero||postHero(p))||[p.author,p.authorHero].includes(h[0])||p.authorHero===h[1]||(target(p)&&foxHeroLinked(target(p),h)));
 const author=p=>p.authorRole==='team'||p.teamPost||p.author==='FOXIE Studio'?null:heroes.find(h=>[p.author,p.authorHero].includes(h[0])||p.authorHero===h[1])||(!p.author&&kind(p)==='Иллюстрации'?people(p)[0]:null);
 const kind=p=>{if(p.serverFeed===true)return p.serverKind==='chapter'?'Манга':p.serverKind==='news'?'Новости':'Иллюстрации';const t=target(p),k=t&&type(t),s=(String(p.type||'')+' '+String(p.category||'')+' '+String(p.title||'')).toLocaleLowerCase('ru');return /закулисье|процесс|behind/i.test(s)?'Закулисье':k==='chapters'||p.target==='manga'||/манга|глава/i.test(s)?'Манга':k==='arts'||/арт|иллюстрац|gif|видео/i.test(s)?'Иллюстрации':k==='products'||p.target==='shop'||/коллекц|подборк|каталог|набор/i.test(s)?'Коллекции':'Новости'};
@@ -14716,6 +14742,7 @@ function items(){let a=getPosts().filter(p=>(!state.hero||people(p).some(h=>h[0]
 function mediaMarkup(p){const m=media(p),i=Math.min(slides.get(p.id)||0,Math.max(0,m.length-1)),s=m[i],gate=locked(p);return `${s?(s.kind==='video'&&!gate?`<video controls playsinline preload="none" src="${s.src}"></video>`:`<button type="button" class="lf-image" data-lf="open" aria-label="Открыть материал">${image(s.src,p.title)}</button>`):gate?`<div class="lf-locked">${I('lock')}<b>Эксклюзивный материал</b><span>Откройте полный доступ</span></div>`:''}${gate&&s?'<span class="lf-lock-ribbon">'+I('lock')+' Закрытый материал</span>':''}${m.length>1&&!gate?`<span class="lf-count">${i+1} / ${m.length}</span><button type="button" class="lf-arrow lf-prev" data-lf="slide" data-v="-1" aria-label="Предыдущее изображение">‹</button><button type="button" class="lf-arrow lf-next" data-lf="slide" data-v="1" aria-label="Следующее изображение">›</button>`:''}`;}
 function cta(p){const t=target(p);if(!t)return p.target==='shop'?'Смотреть коллекции':p.target==='manga'?'Читать мангу':p.target==='gallery'?'Открыть галерею':'Подробнее';const r=rights(t);return r.state==='owned'?'Открыть приобретённое':type(t)==='chapters'?(r.unlocked?'Читать главу':r.pageLimit?'Читать фрагмент':'Открыть главу'):r.unlocked?'Открыть материал':r.basis==='club'?'Условия доступа':'Открыть за '+money(t.price||0)}
 function card(p){
+ if(p.galleryPack)return window.foxieGalleryPacks.feedTile(p);
  if(p.serverFeed===true){const entry=window.foxieLivingFeedServer?.card(p);if(entry)return entry;}
  const h=author(p),i=heroes.indexOf(h),commentRows=S.comments[p.id]||[],liked=S.likes.includes(p.id),saved=isSaved(p.id),t=target(p),r=t&&rights(t),record=t?type(t):'',category=kind(p);
  const isArt=category==='Иллюстрации',isManga=category==='Манга',isCollection=category==='Коллекции',isNews=!isArt&&!isManga&&!isCollection;
@@ -16152,5 +16179,5 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
  for(const e of ['foxie:feed-account-change','foxie:club-session-cleared','foxie:club-access-changed'])addEventListener(e,reset);
  queue();
 })();
-</script><script defer src="./foxie-public-search.js?v=2"></script><link rel="stylesheet" href="./foxie-gallery-packs.css?v=4"><script defer src="./foxie-gallery-packs.js?v=4"></script>
+</script><script defer src="./foxie-public-search.js?v=2"></script><link rel="stylesheet" href="./foxie-gallery-packs.css?v=5"><script defer src="./foxie-gallery-packs.js?v=5"></script>
 <style>#foxie-offline-hint{position:fixed;z-index:1100;inset:auto 12px calc(5rem + env(safe-area-inset-bottom)) 12px;margin:0 auto;width:max-content;max-width:calc(100% - 24px);padding:8px 13px;border:1px solid #5b4864;border-radius:12px;background:#1a1521;color:#f8edf7;font:14px/1.35 system-ui;box-sizing:border-box;pointer-events:none}</style><p id="foxie-offline-hint" role="status" hidden>Нет подключения к интернету.</p><script>(()=>{const el=document.querySelector('#foxie-offline-hint');const update=()=>{el.hidden=navigator.onLine;};addEventListener('online',update);addEventListener('offline',update);update();})();</script><script>(()=>{let timer;const refresh=()=>{clearTimeout(timer);timer=setTimeout(()=>dispatchEvent(new Event('foxie:studio-public-change')),130);};addEventListener('online',refresh);})();</script></body></html>
