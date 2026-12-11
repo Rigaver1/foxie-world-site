@@ -44,3 +44,10 @@ dialog.foxpack-view{width:min(1100px,100%);max-height:100dvh;background:#0b0a10}
 .fm3-collection-view .pack-native-empty{position:absolute;inset:30% 10%;display:grid;place-content:center;text-align:center}
 .fm3-collection-view .pack-native-panel{position:absolute;inset:max(72px,calc(env(safe-area-inset-top) + 56px)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));width:min(720px,calc(100% - 24px));margin-inline:auto;overflow:auto;background:#111018ef;padding:clamp(10px,4vw,25px);border:1px solid #ffffff20;border-radius:16px;z-index:2}
 .fm3-collection-view .fm3-view-info[hidden]{display:none!important}
+.foxpack .pack-manage-list{display:grid;gap:8px;list-style:none;padding:0}
+.foxpack .pack-manage-list li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px;border:1px solid var(--p-edge);border-radius:11px}
+.foxpack .pack-manage-list strong,.foxpack .pack-manage-list small{display:block;overflow-wrap:anywhere}
+.foxpack .pack-manage-list small{color:var(--p-muted)}
+.foxpack .pack-studio-tools{position:sticky;top:0;z-index:2;background:#101016;padding:5px 0}
+.foxpack .pack-studio-tools [data-status]:empty{display:none}
+.foxpack .pack-archive-confirm{padding:.75rem;border:1px solid #b48752;border-radius:11px;background:#282021}
