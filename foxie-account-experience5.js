@@ -566,7 +566,7 @@ async function pushPilotRequest(action,subscription){
  return response.json();
 }
 async function studioLaunchArchive(action,input={}){
- if(location.origin!=='https://miafan.ru'||location.hash!=='#admin'||!admin())throw Error('Studio required');
+ if(location.origin!=='https://miafan.ru'||!admin()||!(location.hash==='#admin'||location.hash==='#gallery'&&action==='hide_one'&&input.kinds?.length===1&&input.kinds[0]==='art'))throw Error('Studio required');
  const kinds=['art','manga','shop','news'];
  const body={p_action:action};
  if(['preview','archive','lookup','hide_one','show_one'].includes(action)){
