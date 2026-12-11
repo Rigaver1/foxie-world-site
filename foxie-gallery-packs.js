@@ -86,11 +86,14 @@ function showFrame(i){
 async function studioOpen(trigger){
  if(!admin())return;pack=null;studio=true;opener=trigger;model=null;arts=new Map();cursor=null;const t=++ticket;
  dlg('<h2>Коллекции артов</h2>'+status());if(!dialog.open)dialog.showModal();alert('Загружаю…');
- try{const [r]=await Promise.all([call('studio'),loadArts()]);if(t!==ticket||!admin())return;books=r.packs;studioPaint();}catch(e){if(t===ticket)alert(e.message);}
+ try{const [r,catalogue]=await Promise.all([call('studio'),loadArts().catch(e=>e)]);if(t!==ticket||!admin())return;books=r.packs;studioPaint();if(catalogue instanceof Error){cursor='';alert(catalogue.message);const retry=document.createElement('button');retry.type='button';retry.dataset.pstudio='';retry.textContent='Повторить загрузку';dialog.append(retry);}}catch(e){if(t===ticket)alert(e.message);}
 }
 async function loadArts(){
- const p=window.foxieStudioPublic;if(!p?.list)throw Error('Каталог артов не подключился.');
- const r=await p.list('gallery',cursor??null);
+ const url=artEndpoint+'gallery'+(cursor?'?'+new URLSearchParams({cursor}):'');
+ const response=await fetch(url,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)});
+ if(!response.ok)throw Error('Не удалось загрузить каталог артов.');
+ const r=await response.json();
+ if(!Array.isArray(r.items)||r.nextCursor!==null&&!/^[A-Za-z0-9_-]{1,160}$/.test(r.nextCursor??''))throw Error('Не удалось прочитать каталог артов.');
  for(const a of r.items??[]){if(idOK(a.artId)&&['free','club'].includes(a.access))arts.set(a.artId,{title:a.title,tier:a.access==='club'?Number(a.clubTier):0});}
  cursor=r.nextCursor;
 }
