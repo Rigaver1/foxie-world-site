@@ -17,3 +17,7 @@
 #foxie-club-members [data-list] p:first-of-type{color:#c8d3e2}
 #foxie-club-members [data-list] button{padding-inline:.65rem}
 #foxie-club-members [data-member]{margin:.4rem 0;overflow-wrap:anywhere}
+#foxie-club-members .fox-member-group{padding:10px 0;margin:6px 0 14px;border-top:1px solid #9a779444}
+#foxie-club-members .fox-member-group h3{margin:.25rem 0 .65rem;font-size:1.04rem}
+#foxie-club-members .fox-member-registered{font-variant-numeric:tabular-nums;color:#e2cfe7}
+#foxie-club-members .fox-member-date-note{color:#c4b5cb;font-size:.86rem}
