@@ -12,7 +12,7 @@ dialog.setAttribute('aria-labelledby','foxie-club-members-title');
 dialog.innerHTML='<header><h2 id="foxie-club-members-title">Участники FOXIE CLUB</h2><button type="button" class="btn outline" data-close aria-label="Закрыть участников">×</button></header>'+
  '<p role="status" aria-live="polite"></p>'+
  '<form data-find><label>Поиск по имени, ID или точному email<input name="query" type="search" maxlength="80" autocomplete="off"></label> <div data-buttons><button class="btn" type="submit">Найти</button> <button class="btn outline" data-reset type="button">Все профили</button></div></form>'+
- '<div data-directory><ul data-list aria-label="Профили участников"></ul><button class="btn outline" type="button" data-more hidden>Показать ещё профили</button></div>'+
+ '<div data-directory><p class="fox-member-date-note">Сначала новые. Дата и время регистрации показываются по времени устройства.</p><div data-list></div><button class="btn outline" type="button" data-more hidden>Показать ещё профили</button></div>'+
  '<form data-assign hidden><h3 data-member></h3>'+
  '<label data-date>Доступ до (местное время)<input name="until" type="datetime-local"></label><label>Причина изменения<input name="reason" minlength="2" maxlength="240" required></label>'+
  '<p data-access></p><div data-buttons><button class="btn" type="submit" data-save>Проверить изменение</button> <button class="btn outline" data-cancel type="button">К списку</button></div></form>';
@@ -29,7 +29,8 @@ const validMember=x=>x&&idPattern.test(x.id)&&
  (x.name===null||typeof x.name==='string'&&x.name.length<=200)&&
  (x.emailHint===null||typeof x.emailHint==='string'&&x.emailHint.length<=200)&&
  typeof x.editable==='boolean'&&Number.isSafeInteger(x.version)&&x.version>=0&&validTier(x.tier)&&validTier(x.activeTier)&&
- (x.expiresAt===null||validDate(x.expiresAt));
+ (x.expiresAt===null||validDate(x.expiresAt))&&
+ (x.registeredAt==null||validDate(x.registeredAt))&&(x.subscriptionTier===undefined||validTier(x.subscriptionTier));
 const display=x=>x.name||x.emailHint||'Профиль '+x.id.slice(0,8);
 function localInput(date){
  const n=new Date(date);n.setMinutes(n.getMinutes()-n.getTimezoneOffset());return n.toISOString().slice(0,16);
@@ -48,25 +49,47 @@ function options(){
  more.hidden=!cursor&&!retryPage;
  more.textContent=retryPage?'Повторить загрузку':'Показать ещё профили';
 }
+const registered=x=>x.registeredAt?Date.parse(x.registeredAt):-Infinity;
+function newest(a,b){return registered(a)===registered(b)?(b.id>a.id?1:b.id<a.id?-1:0):registered(b)>registered(a)?1:-1;}
+function subscribed(x){return (x.subscriptionTier??x.activeTier)>0;}
+function memberRow(x){
+ const row=document.createElement('li');
+ const title=document.createElement('strong');title.textContent=display(x);
+ const identity=document.createElement('p');identity.textContent=[x.name?x.emailHint:null,'ID '+x.id.slice(0,8),!x.editable?'Аккаунт не подтверждён':null].filter(Boolean).join(' · ');
+ const info=document.createElement('p'),parts=[];
+ if(x.subscriptionTier)parts.push('VK Donut · '+tiers[x.subscriptionTier]);
+ if(x.activeTier)parts.push((x.subscriptionTier===undefined?'':'Ручной доступ · ')+tiers[x.activeTier]+(x.expiresAt?' до '+dateText(x.expiresAt):''));
+ if(!parts.length)parts.push(x.tier?'Доступ истёк':'Нет доступа');
+ info.textContent=parts.join(' · ');
+ const joined=document.createElement('p');joined.className='fox-member-registered';joined.append('Регистрация: ');
+ if(x.registeredAt){const time=document.createElement('time');time.dateTime=x.registeredAt;time.textContent=dateText(x.registeredAt);joined.append(time);}
+ else joined.append('дата недоступна');
+ row.append(title,identity,joined,info);
+ if(x.editable){
+  const actions=document.createElement('div');actions.dataset.buttons='';
+  for(const v of x.tier?[1,2,3,0]:[1,2,3]){
+   const b=document.createElement('button');b.className='btn outline';b.type='button';
+   b.textContent=v?tiers[v]:'Снять доступ';
+   b.setAttribute('aria-label',(v?'Выдать '+tiers[v]:'Снять доступ')+' · '+display(x));
+   b.addEventListener('click',()=>selectMember(x,v,b));actions.append(b);
+  }
+  row.append(actions);
+ }
+ return row;
+}
 function render(){
  list.replaceChildren();
- for(const x of rows){
-  const row=document.createElement('li');
-  const title=document.createElement('strong');title.textContent=display(x);
-  const identity=document.createElement('p');identity.textContent=[x.name?x.emailHint:null,'ID '+x.id.slice(0,8),!x.editable?'Аккаунт не подтверждён':null].filter(Boolean).join(' · ');
-  const info=document.createElement('p'); info.textContent=x.activeTier?tiers[x.activeTier]+(x.expiresAt?' до '+dateText(x.expiresAt):''):x.tier?'Доступ истёк':'Нет доступа';
-  row.append(title,identity,info);
-  if(x.editable){
-   const actions=document.createElement('div');actions.dataset.buttons='';
-   for(const v of x.tier?[1,2,3,0]:[1,2,3]){
-    const b=document.createElement('button');b.className='btn outline';b.type='button';
-    b.textContent=v?tiers[v]:'Снять доступ';
-    b.setAttribute('aria-label',(v?'Выдать '+tiers[v]:'Снять доступ')+' · '+display(x));
-    b.addEventListener('click',()=>selectMember(x,v,b));actions.append(b);
-   }
-   row.append(actions);
-  }
-  list.append(row);
+ const sorted=[...rows].sort(newest);
+ for(const [active,label] of [[true,'С активной подпиской'],[false,'Без активной подписки']]){
+  const group=document.createElement('section');group.className='fox-member-group';
+  const heading=document.createElement('h3'),key='fox-members-group-'+active;
+  heading.id=key;heading.textContent=label;
+  const items=document.createElement('ul');items.setAttribute('aria-labelledby',key);
+  const local=sorted.filter(x=>subscribed(x)===active);
+  group.append(heading);
+  if(local.length){items.append(...local.map(memberRow));group.append(items);}
+  else if(!busy){const empty=document.createElement('p');empty.textContent=cursor?'Среди загруженных профилей пока нет.':'Нет профилей.';group.append(empty);}
+  list.append(group);
  }
  options();
 }
@@ -105,7 +128,7 @@ async function load(resetList){
   const result=await api('find',{mode:'list',query,after});
   if(!still(t))return;
   if(!Array.isArray(result?.items)||result.items.length>20||
-     !result.items.every((x,i)=>validMember(x)&&(!i||result.items[i-1].id<x.id)&&(!after||after<x.id))||
+     !result.items.every((x,i)=>validMember(x)&&!rows.some(r=>r.id===x.id)&&result.items.findIndex(r=>r.id===x.id)===i)||
      (result.nextCursor!==null&&(result.items.length!==20||result.nextCursor!==result.items[19].id)))throw Error('Unexpected response');
   rows.push(...result.items);cursor=result.nextCursor;
   status.textContent=rows.length?(cursor?'Показано профилей: '+rows.length+'.':'Профилей: '+rows.length+'.'):
