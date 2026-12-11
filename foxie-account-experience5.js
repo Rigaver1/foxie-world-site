@@ -180,6 +180,21 @@ function uploadRequest(url, method, headers, body, progress, signal, timeout=250
   xhr.send(body);
  });
 }
+async function galleryPackRequest(path,body){
+ if(location.origin!=='https://miafan.ru'||(API!==STUDIO_ORIGIN&&API!==STUDIO_ORIGIN+'/'))throw Error('Коллекции недоступны на этом сайте.');
+ const uuid='[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
+ const write=body!==undefined,studio=/^(?:studio(?:\/|$)|create$)/.test(path);
+ const rx=write?'^(?:create|studio/'+uuid+'/(?:save|archive|restore)|detail/'+uuid+'/(?:like|comment))$':'^(?:list|studio|detail/'+uuid+'|asset/'+uuid+'/'+uuid+'/(?:image|teaser))$';
+ if(typeof path!=='string'||!new RegExp(rx).test(path))throw Error('Недопустимый запрос коллекций.');
+ if(studio&&!admin()||write&&!isSignedIn())throw Error('Войди с подходящими правами.');
+ const guestPath=path==='list',active=!(guestPath)&&isSignedIn()?current:null,ticket=epoch,h=new Headers();
+ if(active)h.set('Authorization','Bearer '+active.token);
+ if(write)h.set('Content-Type','application/json');
+ const r=await fetch(STUDIO_ORIGIN+'/functions/v1/foxie-gallery-packs/'+path,{method:write?'POST':'GET',headers:h,
+  body:write?JSON.stringify(body):undefined,credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(18000)});
+ if(ticket!==epoch||active&&active!==current||studio&&!admin())throw Error('Сессия поменялась. Повтори действие.');
+ return r;
+}
 async function studioRequest(path,{method='GET',body,headers,onUploadProgress,signal}={}){
  const endpoint=studioPath(path,method), browserBase=studioDestination();
  const base=browserBase===STUDIO_EDGE&&endpoint.startsWith('studio/interface/')
@@ -582,7 +597,7 @@ async function studioLaunchArchive(action,input={}){
  }
  return row;
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({galleryPackRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function openRegistration(el){
