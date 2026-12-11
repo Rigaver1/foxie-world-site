@@ -107,7 +107,7 @@ dialog.fox-gallery-edit::backdrop{background:#030204b5}
 `;document.head.append(css);
 new MutationObserver(ping).observe(app,{childList:true,subtree:true});
 addEventListener('hashchange',()=>{if(menu.open)menu.close();ping();});
-for(const k of ['foxie:studio-ready','foxie:feed-account-change','foxie:club-session-cleared'])addEventListener(k,ping);
+for(const k of ['foxie:studio-ready','foxie:studio-session-change','foxie:feed-account-change','foxie:club-session-cleared'])addEventListener(k,ping);
 addEventListener('foxie:gallery-packs-changed',()=>void membershipInfo());
 addEventListener('foxie:studio-public-change',()=>void membershipInfo());
 ping();
