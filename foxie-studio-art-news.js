@@ -18,6 +18,7 @@ const describe={ART_ACCESS_FIXED:'Доступ уже опубликованно
   KEY_REUSED:'Запрос расходится с предыдущим. Откройте актуальную версию.',NOT_FOUND:'Материал недоступен.',
   STORAGE_UNAVAILABLE:'Файл временно недоступен. Повторите действие.',WRITE_RETRYABLE:'Не удалось подтвердить результат. Повторите то же действие.'};
 const idOK=v=>typeof v==='string'&&uid.test(v);
+let galleryEdit=null;
 let enabled=false, opener, model=null, lifetime=0, working=false, previewURL='', approved='', pending=null, source='gallery', checkedName='';
 let mounted=null, section=null, lastCursor=null, sourceTrigger=null;
 const adapters=new Set();
@@ -282,13 +283,16 @@ function controls(){
  form.hidden=!selected&&!prepared&&!conflict&&!finished&&!model?.checkId;
  part('links').hidden=model?.state!=='published'||!idOK(model?.artId);
  if(!part('links').hidden)part('openArt').href=artLink(model.artId);
+ if(galleryEdit){action('publish').textContent='Сохранить изменения';action('archive').textContent='В архив витрин';}
  form.elements.title.disabled=settingsLock;form.elements.body.disabled=settingsLock;
  part('accessMode').hidden=!paidArtEnabled;
  const isClub=clubArtEnabled&&accessSelect.value==='club';
- accessSelect.disabled=settingsLock||idOK(model?.artId);
- clubTierSelect.disabled=settingsLock||idOK(model?.artId);
+ const quickAccess=galleryEdit&&model?.artId===galleryEdit.id&&galleryEdit.access!=='paid'&&clubArtEnabled;
+ accessSelect.disabled=settingsLock||idOK(model?.artId)&&!quickAccess;
+ clubTierSelect.disabled=settingsLock||idOK(model?.artId)&&!quickAccess;
+ const optionPaid=accessSelect.querySelector('[value=paid]');if(optionPaid)optionPaid.disabled=Boolean(quickAccess);
  part('clubTierField').hidden=!isClub;
- part('accessHelp').textContent=isClub?'Откроется у подписчиков: '+Object.values(tierNames).slice(Number(clubTierSelect.value)-1).join(', ')+'.':idOK(model?.artId)?'Доступ фиксируется при первой публикации.':accessSelect.value==='paid'?'Гости увидят название и описание, но не изображение. Покупка пока недоступна.':'Читатели увидят превью бесплатно.';
+ part('accessHelp').textContent=isClub?'Откроется у подписчиков: '+Object.values(tierNames).slice(Number(clubTierSelect.value)-1).join(', ')+'.':quickAccess?'Доступ изменится после сохранения публикации.':idOK(model?.artId)?'Доступ фиксируется при первой публикации.':accessSelect.value==='paid'?'Гости увидят название и описание, но не изображение. Покупка пока недоступна.':'Читатели увидят превью бесплатно.';
  accessCaption();
  setup.hidden=!attributionEnabled;form.elements.author.disabled=settingsLock;
  part('tags').replaceChildren(...['Арт',...selectedHeroesForTags()].map(name=>el('li',name)));
@@ -307,7 +311,7 @@ function controls(){
  action('publish').disabled=!canRelease||working||!!pending&&pending.operation!=='publish';
  action('generateTeaser').hidden=selected||model?.state!=='published'||!['paid','club'].includes(model?.access);action('generateTeaser').disabled=lock;
  action('generateHd').hidden=!viewerHdGenerate||selected||model?.state!=='published'||model?.access==='paid';action('generateHd').disabled=lock;
- action('archive').hidden=selected||model?.state!=='published';action('archive').disabled=lock;
+ action('archive').hidden=selected||model?.state!=='published'||galleryEdit?.hidden===true;action('archive').disabled=lock;
  action('archiveYes').disabled=working||!!pending&&pending.operation!=='archive';action('archiveNo').disabled=lock;
  if(archived)part('archiveConfirm').hidden=true;
 }
@@ -431,7 +435,7 @@ function open(t){
 function close(){if(mayDiscard())dialog.close();else if(pending)status('Результат команды не подтверждён. Повторите то же действие, чтобы его узнать.');}
 action('close').addEventListener('click',close);
 dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
-dialog.addEventListener('close',()=>{lifetime++;uploadController?.abort();working=false;removeQueue();resetLocal();install(null);part('drafts').replaceChildren();if(opener?.isConnected)opener.focus();});
+dialog.addEventListener('close',()=>{galleryEdit=null;dialog.classList.remove('fox-gallery-edit');action('publish').textContent='Опубликовать арт';action('archive').textContent='В архив';lifetime++;uploadController?.abort();working=false;removeQueue();resetLocal();install(null);part('drafts').replaceChildren();if(opener?.isConnected)opener.focus();});
 action('new').addEventListener('click',()=>{if(!mayDiscard())return;removeQueue();resetLocal();install(null);status('Выберите файлы. Предпросмотр появится автоматически.');file.focus();});
 action('reload').addEventListener('click',()=>run(async t=>{
  if(!model)return;
@@ -714,6 +718,10 @@ form.addEventListener('submit',e=>{e.preventDefault();void run(async t=>{
  if(conflict||localRow)return;
  if(localFile){await sendLocal(t);return;}
  if(!model||approved!==stamp())return;
+ if(galleryEdit&&!pending){
+  const next=fields(),old=galleryEdit.access==='club'?galleryEdit.tier:0,target=next.access==='club'?next.clubTier:0;
+  if(galleryEdit.access!=='paid'&&old!==target&&!window.confirm(target===0?'Открыть этот арт всем посетителям?':old===0?'Закрыть арт по подписке? Уже сохранённые копии не отозвать.':'Изменить клубный уровень этого арта?'))return;
+ }
  if(!pending&&dirty()){
   status('Сохраняю настройки публикации…');
   const previousCheck=model.checkId,payload=fields();
@@ -728,6 +736,7 @@ form.addEventListener('submit',e=>{e.preventDefault();void run(async t=>{
   expectedDraftRevision:model.draftRevision,previewCheckId:model.checkId,expectedArtRevisionLock:model.artRevisionLock,...expectedAccess(fields())});
  publicChange();if(!live(t))return;
  const next=await privateJSON(drafts+'/'+model.id);if(!live(t))return;
+ if(galleryEdit&&next.state==='published'){galleryEdit.access=next.access||'free';galleryEdit.tier=next.clubTier??0;}
  install(next);void syncList(t);
  if(next.state==='published'&&idOK(next.artId)){
   const queued=batchRows.find(row=>row.id===next.id);
@@ -751,6 +760,10 @@ action('generateHd').addEventListener('click',()=>run(async t=>{
 action('archive').addEventListener('click',()=>{part('archiveConfirm').hidden=false;action('archiveYes').focus();});
 action('archiveNo').addEventListener('click',()=>{part('archiveConfirm').hidden=true;action('archive').focus();});
 action('archiveYes').addEventListener('click',()=>run(async t=>{
+ if(galleryEdit){
+  await window.foxieAccount.studioLaunchArchive('hide_one',{kinds:['art'],id:model.id});
+  publicChange();if(!live(t))return;galleryEdit.hidden=true;part('archiveConfirm').hidden=true;action('archive').hidden=true;status('Арт скрыт с витрин. Его можно вернуть в Studio.');return;
+ }
  await command('archive',`studio/artworks/${model.artId}/archive`,{expectedArtRevisionLock:model.artRevisionLock});
  publicChange();
  if(!live(t))return;const next=await privateJSON(`${drafts}/${model.id}`);if(!live(t))return;
@@ -830,12 +843,28 @@ function openContentArt(trigger,id){
  if(!enabled||(id!==null&&!idOK(id))||!canOpen(trigger)||dialog.open)return false;
  open(trigger);if(id)openDraft(id);return true;
 }
+async function openGalleryArt(trigger,info){
+ if(!enabled||currentRoute()!=='gallery'||!trigger?.isConnected||!root.contains(trigger)||!window.foxieAccount?.isAdmin()||!idOK(info?.id)||dialog.open)return false;
+ galleryEdit=info;dialog.classList.add('fox-gallery-edit');open(trigger);
+ status('Открываю опубликованный арт…');
+ await run(async t=>{
+  const next=await privateJSON(drafts+'/'+info.id);
+  if(!live(t)||!galleryEdit||next?.artId!==info.id||!idOK(next.id))throw Object.assign(new Error(),{code:'NOT_FOUND'});
+  resetLocal();install(next);
+  if(next.checkId)await review(t);
+  if(!live(t))return;
+  status('Изменения применятся в Галерее, Ленте и на Главной.');
+  if(info.focus==='access')accessSelect.focus();
+  if(info.focus==='heroes')heroInputs()[0]?.focus();
+ });
+ return true;
+}
 function openLibraryDraft(trigger,id){
  if(!mediaLibraryEnabled||!idOK(id)||!canOpen(trigger)||dialog.open)return;
  open(trigger);
  openDraft(id);
 }
-Object.defineProperty(window,'foxieStudioPublic',{value:Object.freeze({active:()=>enabled,artShell,previewURL:publicPreviewURL,list:publicList,livingFeed,newsActive:()=>newsEnabled,mediaLibraryActive:()=>mediaLibraryEnabled,shopActive:()=>shopEnabled,shopSetsActive:()=>shopSetsEnabled,shopCatalog:()=>publicJSON('shop/catalog'),openLibraryDraft,openContentArt,detail:publicDetail,register:registerAdapter})});
+Object.defineProperty(window,'foxieStudioPublic',{value:Object.freeze({active:()=>enabled,artShell,previewURL:publicPreviewURL,list:publicList,livingFeed,newsActive:()=>newsEnabled,mediaLibraryActive:()=>mediaLibraryEnabled,shopActive:()=>shopEnabled,shopSetsActive:()=>shopSetsEnabled,shopCatalog:()=>publicJSON('shop/catalog'),openGalleryArt,openLibraryDraft,openContentArt,detail:publicDetail,register:registerAdapter})});
 async function loadView(view){
  const id=view.dataset.art;if(view.dataset.loading)return;view.dataset.loading='1';
  const back=el('a',source==='feed'?'← В Ленту':'← В Галерею','fsap-back');back.href='#'+(source==='feed'?'feed':'gallery');
@@ -891,7 +920,7 @@ function sync(){
  }else if(studioAllowed&&note&&!note.querySelector('[data-fsap-open]')){
   const b=button('Публикация арта',e=>open(e.currentTarget),'btn');b.dataset.fsapOpen='1';note.append(b);
  }
- if(!studioAllowed&&dialog.open)dialog.close();
+ if(!studioAllowed&&!(galleryEdit&&path==='gallery'&&window.foxieAccount?.isAdmin())&&dialog.open)dialog.close();
  if((path==='gallery'||path==='feed')&&!adapters.has(path)){
   const host=root.firstElementChild;
   if(mounted!==host||section?.dataset.mode!==path||!section?.isConnected){
