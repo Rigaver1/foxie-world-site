@@ -20,9 +20,11 @@ let cache=null,stamp=0,job=null,ticket=0,raf=0,studio=false,model,books=[],arts=
 let studioBusy=false,archiveAsk=false,cataloguePending=false,catalogueError='',reloadQueued=false;
 let fresh=new Map(),previews=new Map(),previewJobs=new Map(),uploading=false,uploadErrors=[],uploadRun=0,previewEpoch=0;
 let savedEditorData='',studioThumbObserver=null;
+let order=null,thumbPress=null,skipThumbClick=null;
 const hasUnsavedEditor=()=>!!model&&(JSON.stringify(model.data)!==savedEditorData||uploadErrors.length>0);
 function mayLeaveEditor(){return !uploading&&!studioBusy&&(!hasUnsavedEditor()||window.confirm('Выйти из редактора без сохранения коллекции?'));}
 function releaseStudio(){
+ order=null;clearThumbPress();skipThumbClick=null;
  studioThumbObserver?.disconnect();studioThumbObserver=null;
  dismissStudioPreview(false);
  savedEditorData='';
@@ -70,8 +72,57 @@ function loadPrivatePreview(im){
 function paintPreviews(container=dialog){
  for(const im of container.querySelectorAll('img[data-private-preview]:not([data-studio-thumb])'))loadPrivatePreview(im);
 }
-function studioThumbnail(id){
- return `<span class="pack-studio-thumb" aria-hidden="true"><img data-studio-thumb="${id}" alt="" loading="lazy" decoding="async" width="92" height="112"></span>`;
+function studioThumbnail(a,i){
+ const title=editorTitle(a)||'Кадр '+(i+1);
+ return `<button class="pack-studio-thumb" type="button" data-porder-thumb="${a.id}" aria-label="Посмотреть: ${esc(title)}"><img data-studio-thumb="${a.id}" alt="" loading="lazy" decoding="async" width="92" height="112" draggable="false"><span data-porder-number hidden aria-hidden="true"></span></button>`;
+}
+const orderAvailable=()=>studio&&admin()&&!studioPreview&&!uploading&&!studioBusy&&model?.data.items.length>1;
+function syncOrder(){
+ const controls=dialog.querySelector('[data-porder-controls]');if(!controls)return;
+ controls.hidden=!order;
+ dialog.classList.toggle('pack-order-active',!!order);
+ const regular=dialog.querySelector('[data-porder-regular]');regular.hidden=!!order;
+ const count=dialog.querySelector('[data-porder-count]'),apply=dialog.querySelector('[data-porder-apply]');
+ count.textContent='Выбрано: '+(order?.length??0);
+ apply.disabled=!order||order.length<2||!orderAvailable();
+ const positions=new Map((order??[]).map((id,i)=>[id,i+1]));
+ for(const [i,thumb] of dialog.querySelectorAll('[data-porder-thumb]').entries()){
+  const a=model.data.items[i],title=editorTitle(a)||'Кадр '+(i+1),n=positions.get(a.id);
+  const marker=thumb.querySelector('[data-porder-number]');
+  marker.hidden=!n;marker.textContent=n??'';
+  if(order)thumb.setAttribute('aria-pressed',String(!!n));else thumb.removeAttribute('aria-pressed');
+  thumb.setAttribute('aria-label',(order?(n?'Снять номер '+n+': ':'Выбрать: '):'Посмотреть: ')+title);
+ }
+ if(order)for(const el of dialog.querySelectorAll('[data-pfiles],[data-padd],[data-pretry],[data-pmove],[data-premove],button[value=draft],button[value=published],button[value=archived], [data-ptransition], [data-parchive]'))el.disabled=true;
+}
+function beginOrder(id){
+ if(!orderAvailable())return;
+ order??=[];if(id)toggleOrder(id);else syncOrder();
+}
+function toggleOrder(id){
+ if(!order||!orderAvailable()||!model.data.items.some(a=>a.id===id))return;
+ const i=order.indexOf(id);
+ if(i===-1)order.push(id);else order.splice(i,1);
+ syncOrder();
+}
+function finishOrder(apply){
+ if(!order)return false;
+ if(apply){
+  if(order.length<2||!orderAvailable())return false;
+  const items=new Map(model.data.items.map(a=>[a.id,a]));
+  if(order.some(id=>!items.has(id)))return false;
+  const marked=new Set(order),selected=order.map(id=>items.get(id));
+  let i=0;model.data.items=model.data.items.map(a=>marked.has(a.id)?selected[i++]:a);
+ }
+ order=null;skipThumbClick=null;clearThumbPress();
+ studioPaint();
+ if(apply)alert('Порядок изменён. Сохрани коллекцию, чтобы закрепить его.',true);
+ dialog.querySelector('[data-porder-start]')?.focus({preventScroll:true});
+ return true;
+}
+function clearThumbPress(){
+ if(thumbPress)clearTimeout(thumbPress.timer);
+ thumbPress=null;
 }
 function paintStudioThumbnails(){
  studioThumbObserver?.disconnect();studioThumbObserver=null;
@@ -99,7 +150,7 @@ function recoverMedia(r){
  }
 }
 async function addFiles(rows){
- if(!studio||!admin()||!model||uploading)return;
+ if(!studio||!admin()||!model||uploading||order)return;
  const t=++uploadRun,m=model;uploading=true;uploadErrors=[];studioPaint();
  let count=0;
  try{
@@ -343,7 +394,7 @@ function frameError(){
 async function studioOpen(trigger,selected,focus){
  if(!admin()||viewer?.open||studioBusy||uploading||studioPreview)return;
  pack=null;studio=true;if(trigger?.isConnected&&!dialog.contains(trigger))opener=trigger;
- model=null;savedEditorData='';archiveAsk=false;arts=new Map();books=[];cursor=null;cataloguePending=false;catalogueError='';
+ model=null;order=null;savedEditorData='';archiveAsk=false;arts=new Map();books=[];cursor=null;cataloguePending=false;catalogueError='';
  const t=++ticket;
  dlg('<h2>Коллекции артов</h2>'+status());if(!dialog.open)dialog.showModal();alert('Загружаю список коллекций…');
  void loadArts().catch(()=>{});
@@ -384,9 +435,10 @@ function catalogueMarkup(d){
 }
 function syncCatalogue(){
  const target=$('[data-pack-catalogue]',dialog);
- if(model&&target&&!studioBusy&&!uploading){target.innerHTML=catalogueMarkup(model.data);paintPreviews();paintStudioThumbnails();}
+ if(model&&target&&!studioBusy&&!uploading){target.innerHTML=catalogueMarkup(model.data);paintPreviews();paintStudioThumbnails();syncOrder();}
 }
 function studioPaint(){
+ clearThumbPress();
  const head='<h2>Коллекции артов</h2>';
  if(!model){studioThumbObserver?.disconnect();studioThumbObserver=null;dlg(head+'<button type="button" data-pnew class="pack-primary">Создать коллекцию</button>'+studioCards()+status(),true);return;}
  const d=model.data;
@@ -405,20 +457,20 @@ function studioPaint(){
    <select data-pcover="${k}" aria-label="Кадр: ${name}"><option value="">${k==='default'?'Первый арт':'Общая обложка'}</option>${d.items.map((a,i)=>`<option value="${a.id}" ${f?.id===a.id?'selected':''}>${esc(editorTitle(a)||'Кадр '+(i+1))}</option>`).join('')}</select>
    ${f?`<label class="pack-field">По горизонтали<input type="range" min="0" max="100" value="${f.x}" data-ppos="${k}:x"></label><label class="pack-field">По вертикали<input type="range" min="0" max="100" value="${f.y}" data-ppos="${k}:y"></label>`:''}</fieldset>`;
  }).join('');
- dlg(head+`<div class="pack-studio-tools">${toolBar}${status()}</div>`+confirm+`<form id="fox-pack-editor" data-pform><label class="pack-field">Название<input name="title" value="${esc(d.title)}" maxlength="90" required></label><label class="pack-field">Описание<textarea name="description" maxlength="1200">${esc(d.description)}</textarea></label>
+ dlg(head+`<div class="pack-studio-tools"><div data-porder-regular class="pack-row">${toolBar}${d.items.length>1?'<button type="button" data-porder-start>Расставить арты</button>':''}</div><div data-porder-controls hidden><p>Нажимай на миниатюры в нужном порядке.</p><div class="pack-row"><button type="button" class="pack-primary" data-porder-apply>Применить</button><button type="button" data-porder-cancel>Отмена</button><small data-porder-count aria-live="polite"></small></div></div>${status()}</div>`+confirm+`<form id="fox-pack-editor" data-pform><label class="pack-field">Название<input name="title" value="${esc(d.title)}" maxlength="90" required></label><label class="pack-field">Описание<textarea name="description" maxlength="1200">${esc(d.description)}</textarea></label>
  <div class="pack-fields"><label class="pack-field">Доступ<select name="mode"><option value="open" ${d.mode==='open'?'selected':''}>Открытая</option><option value="mixed" ${d.mode==='mixed'?'selected':''}>Смешанная</option><option value="club" ${d.mode==='club'?'selected':''}>Целиком по подписке</option></select></label>${d.mode==='club'?'<label class="pack-field">Уровень всей коллекции<select name="tier">'+opts(d.tier,1)+'</select></label>':''}</div>
  <fieldset><legend>Работы и порядок</legend>
  <label class="pack-field">Загрузить новые арты<input type="file" data-pfiles multiple accept="image/jpeg,image/png,image/webp,.jpeg,.jpg,.png,.webp" ${uploading?'disabled':''}></label>
  <small>JPG, PNG или WebP, до 32 МБ за файл. Выбрать можно сразу несколько.</small>
  ${uploadErrors.length?`<ul class="pack-list">${uploadErrors.map(x=>`<li>${esc(x.file.name)}: ${esc(x.error)}</li>`).join('')}</ul><button type="button" data-pretry>Повторить неудачные загрузки</button>`:''}
  ${[...fresh].some(([id,x])=>(!x.packId||x.packId===model.id)&&!d.items.some(a=>a.id===id))?`<label class="pack-field">Добавить из загруженных ранее<select data-padd><option value="">Выбери работу</option>${[...fresh].filter(([id,x])=>(!x.packId||x.packId===model.id)&&!d.items.some(a=>a.id===id)).map(([id,a])=>`<option value="${id}">${esc(a.title||'Арт '+id.slice(0,8))}</option>`).join('')}</select></label>`:''}
- <ol class="pack-list">${d.items.map((a,i)=>`<li class="pack-studio-item">${studioThumbnail(a.id)}<div class="pack-studio-item-fields"><strong>${i+1}. ${esc(editorTitle(a)||'Без названия')}</strong>${`<label class="pack-field">Название кадра (необязательно)<input data-ptitle="${i}" value="${esc(editorTitle(a))}" maxlength="90" placeholder="Можно оставить пустым"></label>`}<div class="pack-row"><button type="button" data-pstudio-frame="${i}">Посмотреть</button><button type="button" data-pmove="${i}:-1" ${i===0?'disabled':''} aria-label="Поднять">↑</button><button type="button" data-pmove="${i}:1" ${i===d.items.length-1?'disabled':''} aria-label="Опустить">↓</button><button type="button" data-premove="${i}">Убрать</button></div>${d.mode==='mixed'?'<select data-part-tier="'+i+'" aria-label="Уровень арта">'+opts(a.tier,arts.get(a.id)?.tier??0)+'</select>':''}</div></li>`).join('')}</ol>
+ <ol class="pack-list">${d.items.map((a,i)=>`<li class="pack-studio-item">${studioThumbnail(a,i)}<div class="pack-studio-item-fields"><strong>${i+1}. ${esc(editorTitle(a)||'Без названия')}</strong>${`<label class="pack-field">Название кадра (необязательно)<input data-ptitle="${i}" value="${esc(editorTitle(a))}" maxlength="90" placeholder="Можно оставить пустым"></label>`}<div class="pack-row"><button type="button" data-pstudio-frame="${i}">Посмотреть</button><button type="button" data-pmove="${i}:-1" ${i===0?'disabled':''} aria-label="Поднять">↑</button><button type="button" data-pmove="${i}:1" ${i===d.items.length-1?'disabled':''} aria-label="Опустить">↓</button><button type="button" data-premove="${i}">Убрать</button></div>${d.mode==='mixed'?'<select data-part-tier="'+i+'" aria-label="Уровень арта">'+opts(a.tier,arts.get(a.id)?.tier??0)+'</select>':''}</div></li>`).join('')}</ol>
  <div data-pack-catalogue>${catalogueMarkup(d)}</div>${warning}</fieldset>
  <fieldset><legend>Героини коллекции</legend><div class="pack-row">${Object.entries(heroNames).map(([id,name])=>`<label><input type="checkbox" data-phero="${id}" ${(d.heroes??[]).includes(id)?'checked':''}> ${name}</label>`).join('')}</div><small>Коллекция попадёт в фильтры выбранных героинь, а также героинь уже опубликованных артов внутри.</small></fieldset>
  <h3>Обложки витрин</h3><div class="pack-fields">${covers}</div><div class="pack-row"><label><input type="checkbox" name="pin" ${d.pin?'checked':''}> Закрепить на Главной</label><label><input type="checkbox" name="popular" ${d.popular?'checked':''}> Участвует в «Популярных»</label></div>
  <div class="pack-row">${!saved?'<button name="result" value="draft">Сохранить черновик</button>':''}<button name="result" value="${draft?'draft':saveValue}" class="pack-primary">${saveLabel}</button>${draft?'<button name="result" value="published" type="submit">Опубликовать</button>':''}</div></form>`,true);
  if(uploading||studioBusy){for(const x of dialog.querySelectorAll('input,textarea,select,button:not([data-pclose])'))x.disabled=true;}
- paintPreviews();paintStudioThumbnails();
+ paintPreviews();paintStudioThumbnails();syncOrder();
 }
 function updateBook(res){archiveAsk=false;for(const x of res.data?.items??[])if(fresh.has(x.id))fresh.get(x.id).packId=res.id;books=[res,...books.filter(p=>p.id!==res.id)];model=structuredClone(res);savedEditorData=JSON.stringify(model.data);studioPaint();refresh(true);window.dispatchEvent(new Event('foxie:gallery-packs-changed'));}
 document.addEventListener('error',e=>{if(e.target.matches?.('img[data-pack-img]'))e.target.hidden=true;},true);
@@ -427,7 +479,7 @@ document.addEventListener('click',async e=>{
  const d=b.dataset;
  if(d.popen){if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();return openPack(d.popen,b,viewer?.contains(b)?pendingFocus:null);}
  if('pstudio' in d)return studioOpen(b);
- if('pclose' in d){if(dismissStudioPreview())return;if(!studio||mayLeaveEditor())close();return;}
+ if('pclose' in d){if(dismissStudioPreview()||finishOrder(false))return;if(!studio||mayLeaveEditor())close();return;}
  if('plogin' in d)return signIn();
  if('pback' in d||'preloadFrame' in d)return showFrame(index);
  if('pinfo' in d){ticket++;return detail();}
@@ -439,8 +491,17 @@ document.addEventListener('click',async e=>{
   try{const r=await call('detail/'+p.id+'/like',{liked:!p.liked});if(pack!==p||!viewer?.open)return;Object.assign(p,r);b.textContent='♡ '+p.likes;b.setAttribute('aria-pressed',String(p.liked));refresh(true);}catch(e){alert(e.message);}finally{b.disabled=false;}return;
  }
  if(!studio||!admin()||uploading||studioBusy)return;
- function startEdit(p,ask=false){if(!p)return;model=structuredClone(p);savedEditorData=JSON.stringify(model.data);uploadErrors=[];archiveAsk=ask;dialog.scrollTop=0;studioPaint();if(ask)$('[data-ptransition=archive]')?.focus();}
+ function startEdit(p,ask=false){if(!p)return;model=structuredClone(p);order=null;savedEditorData=JSON.stringify(model.data);uploadErrors=[];archiveAsk=ask;dialog.scrollTop=0;studioPaint();if(ask)$('[data-ptransition=archive]')?.focus();}
+ if('porderStart' in d)return beginOrder();
+ if('porderCancel' in d)return finishOrder(false);
+ if('porderApply' in d)return finishOrder(true);
+ if(d.porderThumb){
+  if(e.detail&&skipThumbClick?.button===b&&performance.now()<skipThumbClick.until){skipThumbClick=null;return;}
+  if(order)return toggleOrder(d.porderThumb);
+  return studioFrame(model?.data.items.findIndex(a=>a.id===d.porderThumb),b);
+ }
  if(d.pstudioFrame!==undefined)return studioFrame(Number(d.pstudioFrame),b);
+ if(order&&('pstudioList' in d||'premove' in d||'pmove' in d||'ptransition' in d||'parchive' in d))return;
  if('pretry' in d)return addFiles(uploadErrors);
  if('pstudioList' in d){if(!mayLeaveEditor())return;model=null;savedEditorData='';uploadErrors=[];archiveAsk=false;dialog.scrollTop=0;return studioPaint();}
  if('pnew' in d)return startEdit({data:defaults()});
@@ -489,7 +550,7 @@ document.addEventListener('submit',async e=>{
  const f=e.target;if(!dialog.contains(f)&&!(viewer?.contains(f)&&f.matches('[data-pcomment]')))return;
  e.preventDefault();const b=e.submitter;if(!b)return;b.disabled=true;
  try{
-  if('pform' in f.dataset&&studio&&admin()&&!uploading&&!studioBusy){
+  if('pform' in f.dataset&&studio&&admin()&&!uploading&&!studioBusy&&!order){
    const t=ticket,m=model,intent=b.value;
    studioBusy=true;studioPaint();alert('Сохраняю…');
    try{
@@ -506,7 +567,26 @@ document.addEventListener('submit',async e=>{
   }
  }catch(e){alert(e.message);}finally{b.disabled=false;}
 });
-dialog.addEventListener('cancel',e=>{e.preventDefault();if(!dismissStudioPreview()&&(!studio||mayLeaveEditor()))close();});
+dialog.addEventListener('pointerdown',e=>{
+ const button=e.target.closest('[data-porder-thumb]');
+ if(!button||!e.isPrimary||e.button!==0||!orderAvailable())return;
+ clearThumbPress();skipThumbClick=null;
+ const press={id:e.pointerId,x:e.clientX,y:e.clientY,button,timer:setTimeout(()=>{
+  if(thumbPress!==press||!button.isConnected||!orderAvailable())return;
+  skipThumbClick={button,until:Infinity};beginOrder(button.dataset.porderThumb);
+ },480)};
+ thumbPress=press;
+});
+window.addEventListener('pointermove',e=>{
+ if(thumbPress?.id===e.pointerId&&Math.hypot(e.clientX-thumbPress.x,e.clientY-thumbPress.y)>9)clearThumbPress();
+},{passive:true});
+for(const event of ['pointerup','pointercancel'])window.addEventListener(event,e=>{
+ if(!e.isPrimary)return;
+ if(skipThumbClick)skipThumbClick.until=performance.now()+500;
+ if(thumbPress?.id===e.pointerId)clearThumbPress();
+});
+dialog.addEventListener('contextmenu',e=>{if(e.target.closest('[data-porder-thumb]'))e.preventDefault();});
+dialog.addEventListener('cancel',e=>{e.preventDefault();if(!dismissStudioPreview()&&!finishOrder(false)&&(!studio||mayLeaveEditor()))close();});
  new MutationObserver(ping).observe(root,{childList:true,subtree:true});
  addEventListener('hashchange',()=>{if(dialog.open)close();ping();try{const p=JSON.parse(sessionStorage.getItem('fox-pack-return'));if(p?.id&&(route()==='gallery'||route()===p.origin)){sessionStorage.removeItem('fox-pack-return');openPack(p.id,null,p.focus??(p.art?{id:p.art}:null));}}catch{}});
  for(const type of ['foxie:club-session-cleared','foxie:feed-account-change','foxie:club-access-changed'])addEventListener(type,()=>{if(studio&&!admin())close();else if(viewId&&viewer?.open)openPack(viewId,opener,currentFocus(),info);ping();});
