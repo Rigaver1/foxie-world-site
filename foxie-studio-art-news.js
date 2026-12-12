@@ -32,8 +32,8 @@ dialog.innerHTML=`<div class="foxie-publisher-heading"><h2 id="fsap-title">Пу�
 <aside><details class="fsap-drafts"><summary>Незавершённое и опубликованное</summary><button type="button" data-action="new">Новый арт</button><ul data-part="drafts"></ul></details></aside>
 <section><div data-part="asset"><div class="fsap-file"><label for="fsap-art-image"><span class="fsap-file-button">Выбрать арты</span><input id="fsap-art-image" type="file" name="image" multiple accept="image/png,image/jpeg,image/webp" aria-describedby="fsap-file-limits"></label><small id="fsap-file-limits">PNG, JPEG или WebP. От 1 до 20 файлов, до 8 МиБ на файл и до 40 МиБ вместе. Оригиналы хранятся закрыто.</small></div><p data-part="fileSummary" class="fsap-file-summary"></p>
 <section data-part="batch" hidden aria-label="Очередь артов"><h3>Очередь артов</h3><p data-part="batchStatus" role="status" aria-live="polite"></p><ul data-part="batchRows"></ul></section>
-<div class="fsap-actions"><button type="button" data-action="review" hidden>Загрузить предпросмотр</button><button type="button" data-action="reload" hidden>Обновить версию, не теряя текст</button></div>
-<div data-part="uploadProgress" hidden><label>Отправка оригинала <progress max="1" value="0"></progress></label> <button type="button" data-action="cancelUpload">Остановить загрузку</button></div><figure data-part="preview" hidden><img alt="Предпросмотр одного арта"><figcaption>Предпросмотр · не публикует материал</figcaption><small class="fsap-format" data-part="imageFormat" hidden></small></figure>
+<div class="fsap-actions"><button type="button" data-action="showPreview" hidden>Посмотреть арт</button><button type="button" data-action="review" hidden>Загрузить предпросмотр</button><button type="button" data-action="reload" hidden>Обновить версию, не теряя текст</button></div>
+<div data-part="uploadProgress" hidden><label>Отправка оригинала <progress max="1" value="0"></progress></label> <button type="button" data-action="cancelUpload">Остановить загрузку</button></div><figure data-part="preview" hidden><img alt="Предпросмотр одного арта"><figcaption>Предпросмотр · не публикует материал</figcaption><small class="fsap-format" data-part="imageFormat" hidden></small><button type="button" data-action="previewBack">← Назад к редактированию</button></figure>
 <form data-part="form" id="fsap-art-form" hidden><label>Название (необязательно)<input name="title" maxlength="120" placeholder="Можно оставить пустым"></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label><div data-part="attribution" hidden><label>От чьего имени<select name="author"></select></label><fieldset data-part="heroes"><legend>Кто на арте</legend></fieldset><div><strong>Теги</strong><ul data-part="tags" aria-label="Автоматические теги"></ul></div><label>В какую подборку<select name="collectionId"></select></label><div class="fsap-actions"><button type="button" data-action="collectionsRetry" hidden>Обновить список подборок</button></div><details data-part="newCollection"><summary>Создать подборку</summary><label>Название новой подборки<input name="collectionName" maxlength="80"></label><button type="button" data-action="collectionCreate">Создать</button></details></div><div data-part="accessMode" hidden><label>Доступ к арту<select name="access"><option value="free">Бесплатно</option><option value="paid">Платный арт</option></select></label><label data-part="clubTierField" hidden>Минимальный тариф<select name="clubTier"><option value="1">Basic</option><option value="2">Premium</option><option value="3">VIP</option></select></label><small data-part="accessHelp"></small></div></form>
 <div data-part="queueActions" class="fsap-actions" hidden><div class="fsap-actions"><button type="button" data-action="batchApply" hidden>Применить настройки ко всем</button><button type="button" data-action="batchUpload">Опубликовать арт</button><button type="button" data-action="batchRetry" hidden>Повторить только ошибки</button></div></div><div class="fsap-actions"><button type="button" data-action="generateTeaser" hidden>Подготовить размытое превью</button><button type="button" data-action="generateHd" hidden>Подготовить чёткую копию для просмотра</button><button type="button" data-action="archive" hidden>Архивировать арт</button></div>
 <div data-part="archiveConfirm" hidden><p>Арт исчезнет из Галереи и Ленты. Файлы и прежние связи останутся.</p><div class="fsap-actions"><button type="button" data-action="archiveYes">Подтвердить архив</button><button type="button" data-action="archiveNo">Отмена</button></div></div>
@@ -271,7 +271,7 @@ function sameAccess(row,want){
 }
 function expectedAccess(want){return paidArtEnabled?{expectedAccess:want.access,...(want.access==='club'?{expectedClubTier:want.clubTier}:{})}: {};}
 function dirty(){const f=fields();return model?(f.title!==displayArtTitle(model.title)||f.body!==model.body||(attributionEnabled&&(f.author!==(model.author||'studio')||f.heroIds.join()!==normalizedHeroes(model.heroIds).join()||f.collectionId!==(model.collectionId||null)))||(!sameAccess(model,f))):!!(f.title||f.body||f.author&&f.author!=='studio'||f.heroIds?.length||f.collectionId||f.access&&f.access!=='free');}
-function clearPreview(){if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';approved='';part('preview').hidden=true;part('preview').querySelector('img').removeAttribute('src');showArtworkFormat(part('preview').querySelector('img'),0,0);}
+function clearPreview(){if(previewURL)URL.revokeObjectURL(previewURL);previewURL='';approved='';part('preview').hidden=true;action('showPreview').hidden=true;part('preview').querySelector('img').removeAttribute('src');showArtworkFormat(part('preview').querySelector('img'),0,0);}
 let conflict=false;
 function controls(){
  const archived=model?.state==='archived', lock=working||!!pending, selected=!!localFile, settingsLock=lock||archived||!!localRow?.started;
@@ -303,6 +303,7 @@ function controls(){
  action('new').disabled=lock;action('reload').hidden=!conflict||!model;action('reload').disabled=lock;
  for(const cell of part('drafts').querySelectorAll('button'))cell.disabled=lock;
  const retryCreate=selected&&pending?.operation==='create';
+ action('showPreview').hidden=!hasPreviewImage()||!part('preview').hidden;
  action('review').hidden=!!localRow||prepared||archived||conflict||!(selected?localReady:!!model?.checkId);
  action('review').disabled=working||!!pending&&!retryCreate;
  action('review').textContent=selected&&!attachedCheck?'Загрузить для предпросмотра':'Загрузить предпросмотр';
@@ -432,7 +433,16 @@ function open(t){
  status('Выберите файл. Предпросмотр появится автоматически.');part('drafts').replaceChildren();dialog.showModal();file.focus();
  void syncList(lifetime);void syncCollections(lifetime);
 }
-function close(){if(mayDiscard())dialog.close();else if(pending)status('Результат команды не подтверждён. Повторите то же действие, чтобы его узнать.');}
+function hasPreviewImage(){return !!part('preview').querySelector('img').getAttribute('src');}
+function backFromPreview(){
+ const panel=part('preview');if(panel.hidden)return false;
+ panel.hidden=true;action('showPreview').hidden=!hasPreviewImage();
+ const title=form.elements.title;if(!form.hidden&&!title.disabled)title.focus();else if(!action('showPreview').hidden)action('showPreview').focus();
+ return true;
+}
+action('previewBack').addEventListener('click',backFromPreview);
+action('showPreview').addEventListener('click',()=>{if(!hasPreviewImage())return;part('preview').hidden=false;action('showPreview').hidden=true;action('previewBack').focus();});
+function close(){if(backFromPreview())return;if(mayDiscard())dialog.close();else if(pending)status('Результат команды не подтверждён. Повторите то же действие, чтобы его узнать.');}
 action('close').addEventListener('click',close);
 dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
 dialog.addEventListener('close',()=>{galleryEdit=null;dialog.classList.remove('fox-gallery-edit');action('publish').textContent='Опубликовать арт';action('archive').textContent='В архив';lifetime++;uploadController?.abort();working=false;removeQueue();resetLocal();install(null);part('drafts').replaceChildren();if(opener?.isConnected)opener.focus();});

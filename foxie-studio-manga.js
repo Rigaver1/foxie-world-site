@@ -236,7 +236,7 @@ function renderRows(){
   if(r.url){const img=document.createElement('img');img.src=r.url;img.alt='';img.loading='lazy';li.prepend(img);}
   const view=document.createElement('button');view.type='button';view.className='btn outline';view.dataset.previewPage='1';
   view.textContent='Смотреть';view.setAttribute('aria-label','Смотреть страницу '+(i+1));
-  view.onclick=()=>void task(t=>show(t,i));li.append(view);
+  view.onclick=()=>{previewTrigger=view;void task(t=>show(t,i));};li.append(view);
   for(const [k,title,glyph] of [['up','Выше','↑'],['down','Ниже','↓'],['remove','Убрать','×']]){
    const b=document.createElement('button');b.type='button';b.className='btn outline';b.dataset[k]='1';b.textContent=glyph;b.setAttribute('aria-label',title+': страница '+(i+1));li.append(b);
    b.addEventListener('click',()=>{if(b.disabled)return;
@@ -522,10 +522,13 @@ async function show(t,i){
  updatePreviewCaption();
  preview.hidden=false;preview.focus();
 }
-$('[data-preview]').onclick=()=>void task(t=>show(t,0));
+let previewTrigger=null;
+$('[data-preview]').onclick=()=>{previewTrigger=$('[data-preview]');void task(t=>show(t,0));};
 $('[data-prev]').onclick=()=>void task(t=>show(t,previewIndex-1));
 $('[data-next]').onclick=()=>void task(t=>show(t,previewIndex+1));
-$('[data-end-preview]').onclick=()=>{stopPreview();$('[data-preview]').focus();};
+function backFromPreview(){if(preview.hidden)return false;stopPreview();(previewTrigger?.isConnected?previewTrigger:$('[data-preview]')).focus();previewTrigger=null;return true;}
+$('[data-end-preview]').textContent='← Назад к редактированию';
+$('[data-end-preview]').onclick=backFromPreview;
 preview.tabIndex=-1;
 E.title.addEventListener('input',controls);
 E.freePages.addEventListener('input',controls);
@@ -543,8 +546,8 @@ pageTier.onchange=()=>applyTier(pageTier.value);
 $('[data-clear-fragment]').onclick=()=>{E.freePages.value='0';if(!preview.hidden)updatePreviewCaption();say('');controls();pageTier.focus();};
 F.onsubmit=e=>e.preventDefault();
 function mayClose(){return !busy&&!pending&&allowDiscard();}
-$('[data-close]').onclick=()=>{if(mayClose())doc.close();};
-doc.addEventListener('cancel',e=>{if(!mayClose())e.preventDefault();});
+$('[data-close]').onclick=()=>{if(!busy&&!backFromPreview()&&mayClose())doc.close();};
+doc.addEventListener('cancel',e=>{if(busy||backFromPreview()||!mayClose())e.preventDefault();});
 doc.addEventListener('close',()=>{life++;displayPause(false);pending=null;busy=false;catalogLoading=false;adopt(null);clearLibrary();if(opener?.isConnected)opener.focus();});
 function displayPause(value){
  paused=value;

@@ -13,7 +13,7 @@ dialog.innerHTML='<div class="foxie-publisher-heading"><h2 id="foxie-studio-news
  '<form id="foxie-news-form"><p data-info></p><label>Заголовок<input name="title" maxlength="120" required></label><label>Текст<textarea name="body" maxlength="2000" rows="6"></textarea></label>'+
  '<label>От кого<select name="byline"><option value="studio">FOXIE Studio</option><option value="MIA">Мия</option><option value="EMI">Эми</option><option value="RIN">Рин</option><option value="AKANE">Акане</option><option value="YUNA">Юна</option></select></label>'+
  '<label>Обложка из бесплатных артов<select name="cover"><option value="">Без обложки</option></select></label>'+
- '</form></div><section data-card hidden aria-label="Предпросмотр"><h3></h3><div data-byline></div><p></p><img alt="" hidden></section>'+
+ '</form></div><section data-card hidden aria-label="Предпросмотр"><h3></h3><div data-byline></div><p></p><img alt="" hidden><button type="button" class="btn outline" data-preview-back>← Назад к редактированию</button></section>'+
  '<div data-confirm hidden><p></p><button class="btn" type="button" data-confirm-yes>Подтвердить</button> <button class="btn outline" type="button" data-confirm-no>Отмена</button></div></div>'+
  '<div class="foxie-publisher-actions foxie-news-actions"><button class="btn outline" type="submit" form="foxie-news-form" data-save>Сохранить черновик</button><button class="btn outline" type="button" data-preview>Предпросмотр</button><button class="btn" type="button" data-publish>Опубликовать в Ленте</button><button class="btn outline" type="button" data-archive hidden>Убрать из Ленты</button></div>';
 document.body.append(dialog);
@@ -152,8 +152,10 @@ function write(kind){
   try{await browse(t,true);}catch{if(alive(t))text(status,message+' Не удалось обновить список.');}
  });
 }
-$('[data-close]').addEventListener('click',()=>{if(!busy&&!pending&&(!dirty()||window.confirm('Закрыть редактор без сохранения изменений?')))dialog.close();});
-dialog.addEventListener('cancel',e=>{if(busy||pending||dirty()&&!window.confirm('Закрыть редактор без сохранения изменений?'))e.preventDefault();});
+function backFromPreview(){if(card.hidden)return false;card.hidden=true;(busy||pending?fields.title:$('[data-preview]')).focus();return true;}
+$('[data-preview-back]').addEventListener('click',backFromPreview);
+$('[data-close]').addEventListener('click',()=>{if(backFromPreview())return;if(!busy&&!pending&&(!dirty()||window.confirm('Закрыть редактор без сохранения изменений?')))dialog.close();});
+dialog.addEventListener('cancel',e=>{if(backFromPreview()||busy||pending||dirty()&&!window.confirm('Закрыть редактор без сохранения изменений?'))e.preventDefault();});
 $('[data-new]').addEventListener('click',()=>{if(!busy&&!pending&&(!dirty()||window.confirm('Очистить форму без сохранения изменений?'))){adopt(null);fields.title.focus();}});
 $('[data-more]').addEventListener('click',()=>{if(cursor)void task(t=>browse(t,false));});
 $('[data-preview]').addEventListener('click',preview);

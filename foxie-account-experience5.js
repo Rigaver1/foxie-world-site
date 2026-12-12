@@ -1176,7 +1176,7 @@ if(resumeToken)renew(true);else if(!admin())goHomeIfAdmin();
 /* Optional Manga loader; keep the existing HTML and legacy script order unchanged. */
 (()=>{
  if(location.origin!=='https://miafan.ru'||window.foxieStudioConfig?.enabled!==true)return;
- const load=()=>{const script=document.createElement('script');script.src='/manga-bootstrap.js?v=experience5.5';document.head.append(script);};
+ const load=()=>{const script=document.createElement('script');script.src='/manga-bootstrap.js?v=preview-back1';document.head.append(script);};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();
 })();
 

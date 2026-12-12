@@ -286,7 +286,9 @@
     });else void refresh();
     return true;
   }
+  function backFromPreview(){const p=el('preview');if(p.hidden||el('work').hidden)return false;p.hidden=true;el('review').focus();return true;}
   function close(){
+    if(backFromPreview())return;
     if(busy&&active())return;
     if((dirty()||pending)&&!window.confirm(pending?'Закрыть редактор? Последний запрос мог завершиться на сервере.':'Закрыть редактор без сохранения правок?'))return;
     modal.close();
@@ -375,16 +377,17 @@
     const coverNote=create('p','Обложка: '+humanLabel(chosen),{className:'fox-set-help'});
     const nativeMarkup=window.foxieShopStudioDraftPreview?.({...item,kind,coverUrl:preview,
       items:item.entries.map(humanLabel),hasVolume:item.entries.some(entry=>entry.kind==='volume')});
+    const back=button('← Назад к редактированию',backFromPreview);
     if(nativeMarkup){
       const host=create('div');
       host.innerHTML=nativeMarkup;
-      p.replaceChildren(heading,coverNote,host);p.hidden=false;heading.focus();return;
+      p.replaceChildren(heading,coverNote,host,back);p.hidden=false;heading.focus();return;
     }
     const contents=[heading,coverNote,create('h4',item.title)];
     if(item.edition==='premium')contents.push(create('span','Премиум'));
     if(preview){const image=create('img',null,{src:preview,alt:'Предпросмотр выбранной обложки',loading:'lazy',referrerPolicy:'no-referrer'});image.addEventListener('error',()=>image.remove());contents.push(image);}
     contents.push(create('p',item.description),create('strong',new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB'}).format(item.priceMinor/100)),list);
-    p.replaceChildren(...contents);p.hidden=false;heading.focus();
+    p.replaceChildren(...contents,back);p.hidden=false;heading.focus();
   });
   function mount(){
     if(modal.open){
