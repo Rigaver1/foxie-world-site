@@ -184,7 +184,7 @@ async function galleryPackRequest(path,body){
  if(location.origin!=='https://miafan.ru'||(API!==STUDIO_ORIGIN&&API!==STUDIO_ORIGIN+'/'))throw Error('Коллекции недоступны на этом сайте.');
  const uuid='[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
  const write=body!==undefined,upload=body instanceof FormData,studio=/^(?:studio(?:[-/]|$)|upload\/|create$)/.test(path);
- const rx=upload?'^upload/'+uuid+'$':write?'^(?:create|studio/'+uuid+'/(?:save|archive|restore)|detail/'+uuid+'/(?:like|comment))$':'^(?:list|studio|studio-image/'+uuid+'|detail/'+uuid+'|asset/'+uuid+'/'+uuid+'/(?:image|teaser))$';
+ const rx=upload?'^(?:upload|studio-cover)/'+uuid+'$':write?'^(?:create|studio/'+uuid+'/(?:save|archive|restore)|detail/'+uuid+'/(?:like|comment))$':'^(?:list|studio|studio-image/'+uuid+'|detail/'+uuid+'|asset/'+uuid+'/'+uuid+'/(?:image|teaser))$';
  if(typeof path!=='string'||!new RegExp(rx).test(path))throw Error('Недопустимый запрос коллекций.');
  if(studio&&!admin()||write&&!isSignedIn())throw Error('Войди с подходящими правами.');
  const guestPath=path==='list',active=!(guestPath)&&isSignedIn()?current:null,ticket=epoch,h=new Headers();
