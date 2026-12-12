@@ -31,8 +31,9 @@ dialog.foxpack-view{width:min(1100px,100%);max-height:100dvh;background:#0b0a10}
 @media(max-width:550px){dialog.foxpack-view{margin:auto 0;border-radius:0;padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));width:100%}.foxpack-view .pack-photo{height:clamp(180px,64dvh,640px);max-height:none}.foxpack-view .pack-locked-copy{padding:.5rem;max-width:calc(100% - 96px)}}
 @media(max-height:520px){.foxpack-view .pack-photo{height:54dvh}}
 .foxpack.pack-feed-cover{display:block;color:inherit;text-decoration:none}
-#lf2 .pack-feed-cover .pack-cover{aspect-ratio:auto;min-height:180px;max-height:72dvh}
-#lf2 .pack-feed-cover .pack-cover img{width:100%;height:auto;max-height:72dvh;object-fit:contain}
+#lf2 .pack-feed-cover .pack-cover{aspect-ratio:auto}
+#lf2 .pack-feed-cover .pack-cover:not(:has(img:not([hidden]))){min-height:180px}
+#lf2 .pack-feed-cover .pack-cover img{display:block;width:100%;height:auto;max-height:none;aspect-ratio:auto 2/3;object-fit:contain}
 .fm3-collection-view .pack-native-teaser{filter:blur(clamp(12px,4.2vw,28px))!important;image-rendering:auto;opacity:.82}
 .fm3-collection-view .fm3-film .pack-cover{display:block;width:100%;height:100%}
 .fm3-collection-view .fm3-film img[data-pack-allowed]:not([src]){visibility:hidden}
@@ -76,5 +77,9 @@ dialog.foxpack.foxpack-studio-preview[open]{display:flex;flex-direction:column}
 .foxpack .pack-cover-blurred img{filter:blur(clamp(5px,1.3vw,10px));transform:scale(1.08);image-rendering:auto}
 .foxpack.pack-feed-cover .pack-cover-blurred img{filter:blur(clamp(12px,4.2vw,28px))}
 .foxpack .pack-cover-clear{background:#08080d}
-.foxpack .pack-cover-clear img,.foxpack-editor .pack-studio-covers-clear .pack-crop{object-fit:contain;object-position:center!important;background:#08080d;filter:none}
+/* A clear poster fills the fixed Home frame; only Feed follows its source ratio. */
+.foxpack .pack-cover-clear img,.foxpack-editor .pack-studio-covers-clear .pack-crop{object-fit:contain;object-position:center;background:#08080d;filter:none}
+.foxpack-vitrine[data-pack-route=home] .pack-cover-clear img,
+.foxpack-editor .pack-studio-covers-clear .pack-crop[data-surface=home],
+.foxpack-editor .pack-studio-covers-clear .pack-crop[data-surface=default]{object-fit:cover}
 .foxpack-editor .pack-studio-covers-blur .pack-crop{filter:blur(clamp(5px,1.3vw,10px));clip-path:inset(0 round 5px)}

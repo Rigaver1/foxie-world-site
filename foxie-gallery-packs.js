@@ -294,12 +294,12 @@ function frameCover(a){
 }
 const safePath=s=>typeof s==='string'&&/^asset\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/(?:image|teaser|cover|cover-soft)$/.test(s)?endpoint+s:'';
 const teaserPath=s=>typeof s==='string'&&/\/(teaser|cover-soft)$/.test(s)?safePath(s):'';
-function cover(v){
+function cover(v,surface){
  const s=safePath(v?.path),blurred=!!teaserPath(v?.path),clear=s&&v.clear===true&&v.path.endsWith('/cover');
- return '<span class="pack-cover'+(blurred?' pack-cover-blurred':clear?' pack-cover-clear':'')+'">'+(s?`<img alt="" loading="lazy" src="${s}" style="object-position:${clear?'50% 50%':(Number(v.x)||0)+'% '+(Number(v.y)||0)+'%'}" data-pack-img>`:'')+'</span>';
+ return '<span class="pack-cover'+(blurred?' pack-cover-blurred':clear?' pack-cover-clear':'')+'">'+(s?`<img alt="" loading="lazy" src="${s}" style="object-position:${clear&&surface!=='home'?'50% 50%':(Number(v.x)||0)+'% '+(Number(v.y)||0)+'%'}" data-pack-img>`:'')+'</span>';
 }
 function packLink(id){const u=new URL(location.href);u.searchParams.set('collection',id);return u.pathname+u.search+'#gallery';}
-function card(p,k){return `<a class="pack-card ${k==='gallery'?'pack-portrait':''}" data-popen="${p.id}" href="${esc(packLink(p.id))}">${cover(p.covers[k])}<span class="pack-caption"><small class="pack-tag">Коллекция · ${p.count} арт.${p.tier?' · '+labels[p.tier]:''}</small><strong>${esc(p.title)}</strong>${k==='feed'?'<span>Открыть коллекцию →</span>':''}</span></a>`;}
+function card(p,k){return `<a class="pack-card ${k==='gallery'?'pack-portrait':''}" data-popen="${p.id}" href="${esc(packLink(p.id))}">${cover(p.covers[k],k)}<span class="pack-caption"><small class="pack-tag">Коллекция · ${p.count} арт.${p.tier?' · '+labels[p.tier]:''}</small><strong>${esc(p.title)}</strong>${k==='feed'?'<span>Открыть коллекцию →</span>':''}</span></a>`;}
 function section(title,rows,k){return rows.length?`<h2>${title}</h2><div class="pack-grid">${rows.map(p=>card(p,k)).join('')}</div>`:'';}
 function sync(){
  const r=route(),shell=root.querySelector('.foxie-studio-shell');
@@ -505,7 +505,7 @@ function studioPaint(){
    return `<fieldset><legend>${name}</legend>${item?.upload?`<img class="pack-crop" data-private-preview="${g.id}" data-surface="${k}" style="object-position:${g.x}% ${g.y}%" alt="">`:img?`<img class="pack-crop" data-surface="${k}" src="${img}" style="object-position:${g.x}% ${g.y}%" alt="" data-pack-img>`:''}
    <select data-pcover="${k}" aria-label="Кадр: ${name}"><option value="">${k==='default'?'Первый арт':'Общая обложка'}</option>${d.items.map((a,i)=>`<option value="${a.id}" ${f?.id===a.id?'selected':''}>${esc(editorTitle(a)||'Кадр '+(i+1))}</option>`).join('')}</select>
    ${d.coverStyle&&g?`<details class="pack-cover-source"><summary>${coverSources.has(g.id)?'Файл обложки выбран':'Выбрать файл кадра при необходимости'}</summary><label class="pack-field">Файл того же кадра<input type="file" data-pcover-source="${g.id}" accept="image/jpeg,image/png,image/webp"></label></details>`:''}
-   ${f&&d.coverStyle!=='clear'?`<label class="pack-field">По горизонтали<input type="range" min="0" max="100" value="${f.x}" data-ppos="${k}:x"></label><label class="pack-field">По вертикали<input type="range" min="0" max="100" value="${f.y}" data-ppos="${k}:y"></label>`:''}</fieldset>`;
+   ${f&&(d.coverStyle!=='clear'||k==='home'||k==='default')?`<label class="pack-field">По горизонтали<input type="range" min="0" max="100" value="${f.x}" data-ppos="${k}:x"></label><label class="pack-field">По вертикали<input type="range" min="0" max="100" value="${f.y}" data-ppos="${k}:y"></label>`:''}</fieldset>`;
  }).join('');
  dlg(head+`<div class="pack-studio-tools"><div data-porder-regular class="pack-row">${toolBar}${d.items.length>1?'<button type="button" data-porder-start>Расставить арты</button>':''}</div><div data-porder-controls hidden><p>Нажимай на миниатюры в нужном порядке.</p><div class="pack-row"><button type="button" class="pack-primary" data-porder-apply>Применить</button><button type="button" data-porder-cancel>Отмена</button><small data-porder-count aria-live="polite"></small></div></div>${status()}</div>`+confirm+`<form id="fox-pack-editor" data-pform><label class="pack-field">Название<input name="title" value="${esc(d.title)}" maxlength="90" required></label><label class="pack-field">Описание<textarea name="description" maxlength="1200">${esc(d.description)}</textarea></label>
  <div class="pack-fields"><label class="pack-field">Доступ<select name="mode"><option value="open" ${d.mode==='open'?'selected':''}>Открытая</option><option value="mixed" ${d.mode==='mixed'?'selected':''}>Смешанная</option><option value="club" ${d.mode==='club'?'selected':''}>Целиком по подписке</option></select></label>${d.mode==='club'?'<label class="pack-field">Уровень всей коллекции<select name="tier">'+opts(d.tier,1)+'</select></label>':''}</div>
