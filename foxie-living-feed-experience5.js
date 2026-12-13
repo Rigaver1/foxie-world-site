@@ -614,7 +614,10 @@ enter();
    const tier=access==='club'?tiers[raw.clubTier]:'';
    const label=news?'Новость':lock?(labels[access]||'Закрытый арт')+(tier?' · '+tier:''):'Иллюстрация';
    const image=lock?'':publicImage(news?raw.coverArtId:artId,client);
-   ordered.push({feedId:raw.feedId.toLowerCase(),artId,title:raw.title.trim(),date,news,label,image,lock});
+   // Use only the server-produced public teaser, never the protected source.
+   const teaser=lock&&tier==='VIP'&&raw.type==='art'&&location.origin==='https://miafan.ru'
+     ?'https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/artworks/'+artId.toLowerCase()+'/teaser':'';
+   ordered.push({feedId:raw.feedId.toLowerCase(),artId,title:raw.title.trim(),date,news,label,image,lock,teaser});
   }
   ordered.sort((a,b)=>b.date-a.date||b.feedId.localeCompare(a.feedId));
   const feeds=new Set(),arts=new Set(),chapters=new Set();
@@ -651,6 +654,14 @@ enter();
    if(!row.lock)visual.append(node('strong','',row.title));
    if(row.manga){visual.dataset.manga='';visual.append(node('small','',row.series+(row.tier?' · '+row.tier:'')));}
    target.append(visual);
+   if(row.teaser){
+    target.classList.add('foxie-home-vip-cover');
+    const image=node('img','foxie-home-vip-teaser');
+    image.alt='';image.loading='lazy';image.decoding='async';image.referrerPolicy='no-referrer';
+    image.addEventListener('load',()=>{if(image.naturalWidth)target.dataset.foxieHomeVipReady='1';},{once:true});
+    image.addEventListener('error',()=>image.remove(),{once:true});
+    target.prepend(image);image.src=row.teaser;
+   }
   }
  }
  function control(cls,caption,click,accessible){
@@ -748,6 +759,11 @@ enter();
  .foxie-home-feed-placeholder{display:grid;align-content:center;justify-items:center;gap:7px;min-height:100%;height:100%;padding:12px;box-sizing:border-box;text-align:center;overflow-wrap:anywhere;color:#f8eadd;background:radial-gradient(ellipse at 68% 28%,#373042,#211923 66%,#17141b)}
  .foxie-home-feed-placeholder[data-manga]{background:radial-gradient(ellipse at 30% 15%,#4a2d4d,#281d32 62%,#15111d);}
  .foxie-home-feed-placeholder small{font-size:.72rem;color:#ddd0bd}.foxie-home-feed-placeholder strong{font-size:.95rem;line-height:1.26}
+ #app .foxie-home-vip-cover{position:relative;overflow:hidden;isolation:isolate}
+ #app .foxie-home-vip-cover>.foxie-home-vip-teaser{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;filter:blur(clamp(5px,1.3vw,10px));transform:scale(1.08)}
+ #app .foxie-home-vip-cover[data-foxie-home-vip-ready]>.foxie-home-vip-teaser{opacity:1}
+ #app .foxie-home-vip-cover[data-foxie-home-vip-ready]>.foxie-home-feed-placeholder{position:relative;z-index:1;background:linear-gradient(transparent,#0a080ed9);align-content:end;padding-bottom:12px}
+ #app .foxie-home-vip-cover[data-foxie-home-vip-ready]>.foxie-home-feed-placeholder small{border-radius:999px;padding:4px 8px;background:#110e15c7;color:#ffdfaa}
  .foxie-home-feed-status{grid-column:1/-1}.foxie-home-feed-status button{color:inherit;text-decoration:underline}
  #lf2 [data-studio-feed-id]{scroll-margin-top:85px}
  #lf2 .lf-post.lf-server-chapter .lf-chapter-cover{display:block;width:100%;height:auto;max-height:none;aspect-ratio:auto}
