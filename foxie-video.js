@@ -197,20 +197,46 @@ function studio(){
  let selected=null,selectedFile=null,busy=false;
  f.elements.pack.onchange=()=>{f.elements.access.disabled=!!f.elements.pack.value;if(f.elements.pack.value)f.elements.access.value='vip';};
  window.foxieAccount.galleryPackRequest('studio').then(ask).then(r=>{for(const pack of (r.packs||[]))if(oid(pack.id)&&pack.status==='published'){const o=el('option',pack.data?.title||'Коллекция');o.value=pack.id;f.elements.pack.append(o);}}).catch(()=>{});
- async function update(){
-  const {items}=await req('list');if(!d.open)return;list.replaceChildren();
-  for(const item of items.filter(valid)){
-   const box=el('p'),text=item.title||'Черновик видео';box.append(text+' · '+({draft:'Черновик',published:'Опубликовано',archived:'В архиве'}[item.status]||''));
-   if(item.status==='draft'){
-    const use=el('button','Использовать');use.onclick=()=>{selected=item;selectedFile=null;f.elements.video.value='';status.textContent='Черновик выбран.';};box.append(' ',use);
+ function renderList(items){
+  if(!d.open)return;
+  list.replaceChildren();
+  const validItems=items.filter(valid);
+  for(const [state,title] of [['published','Опубликованные видео'],['draft','Черновики'],['archived','В архиве']]){
+   const group=validItems.filter(item=>item.status===state);
+   if(!group.length&&state!=='published')continue;
+   const section=el('section'),heading=el('h3',title),entries=el('ul');
+   heading.id='fox-video-list-'+state;section.setAttribute('aria-labelledby',heading.id);
+   section.append(heading);list.append(section);
+   if(!group.length){section.append(el('p','Опубликованных видео пока нет.'));continue;}
+   section.append(entries);
+   for(const item of group){
+    const box=el('li'),text=item.title||'Черновик видео';box.append(el('strong',text));
+    if(item.status==='draft'){
+     const use=el('button','Использовать');use.type='button';use.onclick=()=>{if(busy)return;selected=item;selectedFile=null;f.elements.video.value='';status.textContent='Черновик выбран.';};box.append(' ',use);
+    }
+    if(item.status!=='archived'){
+     const p=el('button','Посмотреть');p.type='button';p.onclick=async()=>{try{const q=await req('preview?id='+item.id),src=signedURL(q.url,item.id);if(!d.open)return;if(!src)throw Error('Видео недоступно.');const v=modal('Предпросмотр видео'),m=el('video');m.src=src;m.controls=true;m.playsInline=true;v.append(m);v.showModal();v.addEventListener('close',()=>{m.pause();m.removeAttribute('src');m.load();},{once:true});}catch(e){status.textContent=e.message;}};
+     const a=el('button',state==='published'?'Удалить видео':'В архив');a.type='button';
+     a.setAttribute('aria-label',(state==='published'?'Удалить видео: ':'В архив: ')+text);
+     a.onclick=async()=>{
+      if(busy||!isAdmin()||!confirm('Убрать «'+text+'» '+(state==='published'?'с сайта':'из черновиков')+'? Файл останется в архиве.'))return;
+      const submit=f.querySelector('button[type=submit]');busy=true;a.disabled=true;submit.disabled=true;
+      try{
+       await req('archive',{method:'POST',body:{id:item.id}});
+       if(selected?.id===item.id){selected=null;selectedFile=null;}
+       renderList(validItems.map(v=>v.id===item.id?{...v,status:'archived'}:v));
+       status.textContent=state==='published'?'Видео убрано с сайта. Файл в архиве.':'Черновик в архиве.';
+       await refresh(true);
+      }catch(e){if(d.open)status.textContent=e.message;}finally{busy=false;a.disabled=false;submit.disabled=false;}
+     };
+     box.append(' ',p,' ',a);
+    }
+    entries.append(box);
    }
-   if(item.status!=='archived'){
-    const p=el('button','Посмотреть');p.onclick=async()=>{try{const q=await req('preview?id='+item.id),src=signedURL(q.url,item.id);if(!src)throw Error('Видео недоступно.');const v=modal('Предпросмотр видео'),m=el('video');m.src=src;m.controls=true;m.playsInline=true;v.append(m);v.showModal();v.addEventListener('close',()=>{m.pause();m.removeAttribute('src');m.load();},{once:true});}catch(e){status.textContent=e.message;}};
-    const a=el('button','В архив');a.onclick=async()=>{if(busy||!confirm('Убрать видеопубликацию с витрин?'))return;try{await req('archive',{method:'POST',body:{id:item.id}});await refresh(true);await update();}catch(e){status.textContent=e.message;}};
-    box.append(' ',p,' ',a);
-   }
-   list.append(box);
   }
+ }
+ async function update(){
+  const {items}=await req('list');renderList(Array.isArray(items)?items:[]);
  }
  f.onsubmit=async e=>{
   e.preventDefault();if(busy||!isAdmin())return;
