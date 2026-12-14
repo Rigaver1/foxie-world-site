@@ -12656,15 +12656,23 @@ mrClose=function(back=true){
     history.pushState({...history.state,fm3Layer:kind},'',location.href);
     el.className='fm3-dialog fm3-'+kind+'-dialog';
     document.documentElement.classList.add('fm3-modal-open');
+    if(kind==='view'){
+      const screen=document.createElement('div');screen.className='fm3-view-screen';el.replaceChildren(screen);
+    }
     el.showModal();
+    if(kind==='view'&&button instanceof HTMLElement&&navigator.userActivation?.isActive&&
+       document.documentElement.dataset.foxMobile2==='phone'&&!document.fullscreenElement){
+      const screen=el.firstElementChild;
+      if(screen?.requestFullscreen)void screen.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
+    }
     return true;
   }
   function end(){
     const y=snapshot,collection=session?.collection;
     const videoParent=session?.videoParent?.collection;
     const next=afterClose;afterClose=null;closing=false;
+    if(overlay?.contains(document.fullscreenElement))document.exitFullscreen?.().catch(()=>{});
     if(overlay?.open){overlay.querySelector('video')?.pause();overlay.close();overlay.setAttribute('aria-labelledby','fm3-dialog-title');overlay.replaceChildren();}
-    if(document.fullscreenElement===overlay)document.exitFullscreen?.().catch(()=>{});
     clearInterval(rightsTimer);rightsTimer=undefined;session=null;gesture=null;snapshot=null;
     document.documentElement.classList.remove('fm3-modal-open');
     collection?.closed?.();
@@ -12750,7 +12758,7 @@ mrClose=function(back=true){
     if(!session?.collection||!overlay?.open||Boolean(session.video)!==video)return;
     const [prev,next]=nav;
     if(panel)session.clean=false;
-    overlay.innerHTML=`<div class="fm3-viewer"><header class="fm3-view-head">${btn('‹ Назад','dismiss')}<span>${esc(position)}</span>${btn('⛶','fullscreen','','fm3-fullscreen')}${btn('×','dismiss','','fm3-close')}</header>
+    overlay.firstElementChild.innerHTML=`<div class="fm3-viewer"><header class="fm3-view-head">${btn('‹ Назад','dismiss')}<span>${esc(position)}</span>${btn('⛶','fullscreen','','fm3-fullscreen')}${btn('×','dismiss','','fm3-close')}</header>
       ${panel||`<div class="fm3-stage" data-g-stage data-zoom="1" tabindex="0">${stage}${prev?btn('‹','prev','','fm3-prev'):''}${next?btn('›','next','','fm3-next'):''}</div>`}
       <footer class="fm3-view-info" ${panel?'hidden':''}><div class="fm74-title"><div><small>${esc(label||'Коллекция')}</small><h2 id="fm3-dialog-title">${esc(title)}</h2></div><span class="fm74-kind">${esc(meta||'')}</span></div>
       <div class="fm3-v-actions">${actions}</div>${film?`<div class="fm3-film" aria-label="Кадры коллекции">${film}</div>`:''}</footer></div>`;
@@ -12789,7 +12797,7 @@ mrClose=function(back=true){
     const thumbnails=session.queue;
     const vip=thumbnails.find(id=>studioLockTier(record(id))===3);
     overlay.querySelector('video')?.pause();
-    overlay.innerHTML=`<div class="fm3-viewer">
+    overlay.firstElementChild.innerHTML=`<div class="fm3-viewer">
     <header class="fm3-view-head">${btn('‹ Назад','dismiss')}<span>${x+1} / ${session.queue.length}</span>${btn('⛶','fullscreen','', 'fm3-fullscreen')}${btn('×','dismiss','','fm3-close')}</header>
     <div class="fm3-stage" data-g-stage data-zoom="1" tabindex="0" aria-label="Скрыть панели просмотра">${media||'<p class="fm3-no-art">Превью недоступно</p>'}
      ${lockedStudio?`<div class="fm3-lock fm3-studio-lock-glass fx5-lock-view"><div class="fx5-lock-stack">${window.foxieClubLockDesign.copy(studioTierName(a),a.access==='club')}${btn(window.foxieClubLockDesign.action(studioTierName(a),a.access==='club'),'studio-locked',a.id,'fx5-lock-cta')}</div></div>`:!open?`<div class="fm3-lock"><b>${esc(r.label)}</b>${r.basis==='paid'?'<span>'+esc(money(a.price))+'</span>':''}${btn(r.basis==='club'?'Посмотреть тарифы':'Тестовая покупка','locked',r.basis)}</div>`:''}
@@ -12869,7 +12877,7 @@ mrClose=function(back=true){
   },true);
   document.addEventListener('click',async e=>{
     const b=e.target.closest('.fm3-gallery [data-g-action], .fm3-dialog [data-g-action]');
-    if(!b||!active())return;
+    if(!b||(!active()&&!(overlay?.open&&overlay.contains(b)&&['dismiss','fullscreen'].includes(b.dataset.gAction))))return;
     const {gAction:k,id}=b.dataset;
     if(k==='mode'&&modes.some(m=>m[0]===id)){state.view=id;try{localStorage.setItem('foxie-gallery-columns',id)}catch{}update(b,true);}
     else if(k==='tab'&&tabs.some(t=>t[0]===id))switchTab(id,b);
@@ -12884,7 +12892,10 @@ mrClose=function(back=true){
     else if(k==='dismiss')close();else if(k==='next'||k==='prev')step(k==='next'?1:-1);
     else if(k==='jump'&&session?.queue.includes(id)&&record(id)){session.id=id;session.zoom=1;draw();overlay.querySelector('[aria-current=true]')?.focus({preventScroll:true});}
 
-     else if(k==='fullscreen'){try{if(document.fullscreenElement)await document.exitFullscreen();else if(overlay.requestFullscreen)await overlay.requestFullscreen({navigationUI:'hide'});else toast('Полноэкранный режим недоступен.');}catch{toast('Полноэкранный режим недоступен.');}}
+     else if(k==='fullscreen'){
+      const screen=overlay?.querySelector('.fm3-view-screen');
+      try{if(screen&&document.fullscreenElement===screen)await document.exitFullscreen();else if(screen?.requestFullscreen)await screen.requestFullscreen({navigationUI:'hide'});else toast('Полноэкранный режим недоступен.');}catch{toast('Полноэкранный режим недоступен.');}
+    }
     else if(k==='studio-locked'&&session?.id===id){
       const art=record(id),studioId=studioLockId(art),tier=studioLockTier(art);
       if(!studioId||b.disabled)return;
@@ -16227,5 +16238,5 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
  for(const e of ['foxie:feed-account-change','foxie:club-session-cleared','foxie:club-access-changed'])addEventListener(e,reset);
  queue();
 })();
-</script><script defer src="./foxie-public-search.js?v=2"></script><link rel="stylesheet" href="./foxie-gallery-packs.css?v=video-screen2"><script defer src="./foxie-gallery-packs.js?v=video-screen1"></script><script defer src="./foxie-video.js?v=3"></script><script defer src="./foxie-gallery-manage.js?v=1"></script>
+</script><script defer src="./foxie-public-search.js?v=2"></script><link rel="stylesheet" href="./foxie-gallery-packs.css?v=immersive1"><script defer src="./foxie-gallery-packs.js?v=video-screen1"></script><script defer src="./foxie-video.js?v=3"></script><script defer src="./foxie-gallery-manage.js?v=1"></script>
 <style>#foxie-offline-hint{position:fixed;z-index:1100;inset:auto 12px calc(5rem + env(safe-area-inset-bottom)) 12px;margin:0 auto;width:max-content;max-width:calc(100% - 24px);padding:8px 13px;border:1px solid #5b4864;border-radius:12px;background:#1a1521;color:#f8edf7;font:14px/1.35 system-ui;box-sizing:border-box;pointer-events:none}</style><p id="foxie-offline-hint" role="status" hidden>Нет подключения к интернету.</p><script>(()=>{const el=document.querySelector('#foxie-offline-hint');const update=()=>{el.hidden=navigator.onLine;};addEventListener('online',update);addEventListener('offline',update);update();})();</script><script>(()=>{let timer;const refresh=()=>{clearTimeout(timer);timer=setTimeout(()=>dispatchEvent(new Event('foxie:studio-public-change')),130);};addEventListener('online',refresh);})();</script></body></html>

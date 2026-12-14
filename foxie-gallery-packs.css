@@ -115,3 +115,7 @@ html body .fm3-view-dialog.fm3-video-view .fox-video-tap-sound{
 html body .fm3-view-dialog.fm3-video-view.fm3-clean :is(.fm3-view-head,.fm3-view-info){
  visibility:hidden;opacity:0;pointer-events:none;transition:none!important;
 }
+/* A stable, non-dialog element keeps native fullscreen active across viewer renders. */
+.fm3-view-screen{position:relative;width:100%;height:100%;min-height:0}
+.fm3-view-screen:fullscreen{width:100%;height:100%;background:#09080d}
+.fm3-view-screen::backdrop{background:#09080d}
