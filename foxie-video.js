@@ -95,6 +95,8 @@ function open(r,trigger,resume){
  const gallery=window.fm2Gallery;
  const title=r.title||'Видео коллекции';
  let active=true,refreshed=false,requesting=false,full=false;
+ let wantsSound=Boolean(trigger&&(navigator.userActivation?.isActive??true));
+ let playAttempt=0;
  const close=next=>gallery.closeCollection(next);
  const overlay=gallery.openVideo(trigger,{step(){},closed(){
   active=false;v.pause();v.removeAttribute('src');v.load();
@@ -103,10 +105,12 @@ function open(r,trigger,resume){
  if(!overlay)return;
  view={overlay,vip:r.access==='vip',close,upgrade:()=>{if(active&&!full&&!lockedBox.hidden)void playback();}};
  gallery.paintCollection({video:true,title,label:'FOXIE Studio · Видео',meta:r.access==='vip'?'VIP':'Бесплатно',
-  stage:'<video data-fox-video-stage autoplay muted playsinline preload="auto" aria-label="Видео"></video><div data-fox-video-gate class="fox-video-gate" hidden></div>',
+  stage:'<video data-fox-video-stage muted playsinline preload="auto" aria-label="Видео"></video><div data-fox-video-gate class="fox-video-gate" hidden></div><button type="button" class="fox-video-tap-sound" hidden>Включить звук</button>',
   actions:'<button type="button" data-fox-play hidden>Пауза</button><button type="button" data-fox-sound hidden>Включить звук</button><label class="fox-video-seek" hidden>Перемотка <input type="range" min="0" max="0" step="0.05" value="0" aria-label="Перемотка видео"></label><output data-fox-time hidden></output><p data-fox-status role="status"></p><button type="button" data-fox-retry hidden>Повторить</button>'});
  const v=overlay.querySelector('[data-fox-video-stage]'),status=overlay.querySelector('[data-fox-status]'),lockedBox=overlay.querySelector('[data-fox-video-gate]');
  const retry=overlay.querySelector('[data-fox-retry]'),play=overlay.querySelector('[data-fox-play]'),sound=overlay.querySelector('[data-fox-sound]');
+ const tapSound=overlay.querySelector('.fox-video-tap-sound');
+ const stage=overlay.querySelector('.fm3-stage');
  const seek=overlay.querySelector('.fox-video-seek input'),time=overlay.querySelector('[data-fox-time]');
  const fmt=t=>Number.isFinite(t)?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'0:00';
  let scrubbing=false;
@@ -119,19 +123,34 @@ function open(r,trigger,resume){
   }
  }
  for(const event of ['playing','pause','ended','loadedmetadata','timeupdate','volumechange'])v.addEventListener(event,controls);
- play.onclick=()=>{if(v.paused)void v.play().catch(()=>{status.textContent='Нажми «Воспроизвести», чтобы продолжить.';});else v.pause();};
- sound.onclick=()=>{v.muted=!v.muted;if(v.paused)void v.play().catch(()=>{v.muted=true;});};
+ play.onclick=()=>{if(v.paused)tryPlay(wantsSound);else {playAttempt++;v.pause();}};
+ sound.onclick=()=>{wantsSound=v.muted;tryPlay(wantsSound);};
+ tapSound.onclick=()=>{wantsSound=true;tryPlay(true);};
  seek.addEventListener('pointerdown',()=>{scrubbing=true;});
  seek.addEventListener('pointercancel',()=>{scrubbing=false;});
  seek.addEventListener('change',()=>{if(Number.isFinite(v.duration))v.currentTime=Number(seek.value);scrubbing=false;});
  seek.addEventListener('input',()=>{time.textContent=fmt(Number(seek.value))+' / '+fmt(v.duration);});
- function tryPlay(){
-  void v.play().catch(()=>{if(active&&v.paused&&full){status.textContent='Браузер ждёт нажатия «Воспроизвести».';controls();}});
+ function togglePanels(){stage?.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));}
+ function revealPanels(){if(overlay.classList.contains('fm3-clean'))togglePanels();}
+ function tryPlay(withSound=false){
+  const attempt=++playAttempt;
+  v.muted=!withSound;tapSound.hidden=true;
+  const current=()=>active&&attempt===playAttempt;
+  const failed=e=>{
+   if(current()&&e?.name==='NotAllowedError'&&full){status.textContent='Нажми «Воспроизвести», чтобы запустить видео.';revealPanels();controls();}
+  };
+  void v.play().catch(e=>{
+   if(!current())return;
+   if(withSound&&e?.name==='NotAllowedError'){
+    v.muted=true;tapSound.hidden=false;
+    void v.play().catch(failed);
+   }else failed(e);
+  });
  }
  v.muted=true;
  const setControls=show=>{for(const t of [play,sound,seek.parentElement,time])t.hidden=!show;};
  function locked(){
-  full=false;setControls(false);retry.hidden=true;v.muted=true;v.loop=true;v.classList.add('fox-video-blur');
+  full=false;tapSound.hidden=true;setControls(false);retry.hidden=true;v.muted=true;v.loop=true;v.classList.add('fox-video-blur');
   v.poster=mediaURL(r,'poster');v.src=mediaURL(r,'teaser');status.textContent='';lockedBox.hidden=false;
   const note=el('strong','Полный ролик доступен с VIP.');
   const club=el('button','Открыть FOXIE CLUB');
@@ -146,19 +165,19 @@ function open(r,trigger,resume){
    const src=signedURL(q.url,r.id);if(!src)throw Error('Видео недоступно.');
    if(!active)return;
    if(pos)v.addEventListener('loadedmetadata',()=>{if(active&&Number.isFinite(v.duration))v.currentTime=Math.min(pos,v.duration);},{once:true});
-   full=true;lockedBox.hidden=true;v.loop=false;v.classList.remove('fox-video-blur');v.poster=mediaURL(r,'poster');
-   setControls(true);v.src=src;status.textContent='';controls();tryPlay();
-  }catch(e){if(active){if([401,403].includes(e.status))locked();else{status.textContent=e.message;retry.hidden=false;}}}
+   full=true;lockedBox.hidden=true;v.loop=true;v.classList.remove('fox-video-blur');v.poster=mediaURL(r,'poster');
+   setControls(true);v.src=src;status.textContent='';tryPlay(wantsSound);controls();
+  }catch(e){if(active){if([401,403].includes(e.status))locked();else{status.textContent=e.message;retry.hidden=false;revealPanels();}}}
   finally{requesting=false;}
  }
  v.addEventListener('error',()=>{
   if(!active)return;
   if(full&&!refreshed){refreshed=true;void playback(true);}
-  else {status.textContent='Не удалось загрузить видео.';retry.hidden=false;}
+  else {status.textContent='Не удалось загрузить видео.';retry.hidden=false;revealPanels();}
  });
  retry.onclick=()=>{refreshed=false; if(full||r.access==='free'||window.foxieAccount?.isSignedIn?.())void playback(true);else locked();};
- v.addEventListener('click',()=>overlay.querySelector('.fm3-stage')?.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})));
- overlay.querySelector('[data-g-action="dismiss"]')?.focus({preventScroll:true});
+ v.addEventListener('click',togglePanels);
+ stage?.focus({preventScroll:true});
  if(r.access==='free'||window.foxieAccount?.isSignedIn?.())void playback();else locked();
 }
 async function stage(file){

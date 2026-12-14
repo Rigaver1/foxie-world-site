@@ -106,3 +106,12 @@ html body .fm3-view-dialog.fm3-video-view .fm3-stage{background:#09080d}
 .fm3-video-view [data-fox-status]{margin:0}.fm3-video-view [data-fox-status]:empty{display:none}
 .fox-video-gate{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:12px;padding:24px;text-align:center;background:#0005;color:#fff;z-index:2;pointer-events:none}
 .fox-video-gate button{pointer-events:auto;background:#23212c;color:#fff;border:1px solid #ffffff3d;border-radius:12px;padding:10px 14px;font:inherit}
+.fm3-video-view .fox-video-tap-sound[hidden]{display:none!important}
+html body .fm3-view-dialog.fm3-video-view .fox-video-tap-sound{
+ position:absolute;z-index:3;top:auto;bottom:max(12px,env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right));left:auto;
+ background:#18151e;color:#fff;border:1px solid #62566b;padding:8px 13px;border-radius:20px;
+}
+.fm3-video-view:not(.fm3-clean) .fox-video-tap-sound{display:none!important}
+html body .fm3-view-dialog.fm3-video-view.fm3-clean :is(.fm3-view-head,.fm3-view-info){
+ visibility:hidden;opacity:0;pointer-events:none;transition:none!important;
+}
