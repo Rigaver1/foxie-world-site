@@ -7,7 +7,7 @@ function waitFor(element,name,ms){
   element.addEventListener(name,yes,{once:true});element.addEventListener('error',no,{once:true});
  });
 }
-export async function makeCoverPreview(file,{mp4Only=false}={}){
+export async function makeCoverPreview(file,{mp4Only=false,blur=false}={}){
  if(document.hidden)throw Error('Открой вкладку Studio и оставь её активной.');
  const mime=(mp4Only?['video/mp4;codecs=avc1.42001f','video/mp4']:['video/mp4;codecs=avc1.42001f','video/webm;codecs=vp8','video/webm']).find(t=>globalThis.MediaRecorder?.isTypeSupported(t));
  if(!mime||!HTMLCanvasElement.prototype.captureStream)throw Error('Для подготовки тизера открой Studio в современном Chrome или Edge.');
@@ -20,7 +20,14 @@ export async function makeCoverPreview(file,{mp4Only=false}={}){
    throw Error('Нужно видео от 0,25 до 60 секунд, не больше 4096 px по стороне.');
   const size=Math.min(1,384/Math.max(w,h)),canvas=document.createElement('canvas');
   canvas.width=Math.max(2,Math.round(w*size/2)*2);canvas.height=Math.max(2,Math.round(h*size/2)*2);
-  const c=canvas.getContext('2d',{alpha:false}),draw=()=>c.drawImage(v,0,0,canvas.width,canvas.height);
+  const c=canvas.getContext('2d',{alpha:false});
+  const low=blur?document.createElement('canvas'):null;
+  if(low){const scale=Math.min(1,24/Math.max(w,h));low.width=Math.max(2,Math.round(w*scale));low.height=Math.max(2,Math.round(h*scale));}
+  const tiny=low?.getContext('2d',{alpha:false});
+  const draw=()=>{
+   if(low){tiny.drawImage(v,0,0,low.width,low.height);c.imageSmoothingQuality='high';c.drawImage(low,0,0,canvas.width,canvas.height);}
+   else c.drawImage(v,0,0,canvas.width,canvas.height);
+  };
   draw();
   const poster=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.78));
   if(!poster||poster.type!=='image/webp')throw Error('Не удалось подготовить кадр для обложки.');

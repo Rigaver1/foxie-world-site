@@ -180,11 +180,12 @@ function open(r,trigger,resume){
  stage?.focus({preventScroll:true});
  if(r.access==='free'||window.foxieAccount?.isSignedIn?.())void playback();else locked();
 }
-async function stage(file){
+async function stage(file,slide=false){
  if(!file?.size||file.size>32*1024*1024||!/^video\/mp4$/.test(file.type))throw Error(messages.format);
- const {makeCoverPreview}=await import('./foxie-video-preview.mjs');
- const media=await makeCoverPreview(file,{mp4Only:true});
+ const {makeCoverPreview}=await import('./foxie-video-preview.mjs?v=slides1');
+ const media=await makeCoverPreview(file,{mp4Only:true,blur:slide});
  const f=new FormData();f.append('full',file,'full.mp4');f.append('preview',media.preview,'loop.mp4');f.append('poster',media.poster,'poster.webp');
+ if(slide)f.append('usage','collection');
  return (await req('stage',{method:'POST',body:f})).item;
 }
 function studio(){
@@ -227,7 +228,64 @@ function studio(){
  d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});d.querySelector('button').addEventListener('click',e=>{if(busy)e.stopImmediatePropagation();},{capture:true});
  void update().catch(e=>status.textContent=e.message);
 }
-window.foxieVideo=Object.freeze({coverForPack:id=>teaser(byPack.get(id)??{}),records,standaloneTile,openCover:(id,trigger,resume)=>open(byPack.get(id),trigger,resume),hasPack:id=>byPack.has(id)});
+async function collectionSlides(id){
+ if(!oid(id))return [];
+ const data=await get('collection?id='+id);
+ return (Array.isArray(data.items)?data.items:[]).filter(r=>visible(r)&&r.packId===id).slice(0,8);
+}
+function slideMarkup(r){
+ return '<video data-fox-pack-video muted playsinline loop preload="metadata" aria-label="Видео"></video><div data-fox-slide-repair class="fox-slide-repair" hidden><button type="button">Запустить видео</button></div><div class="fox-video-gate" data-fox-slide-gate hidden><strong>Полный ролик доступен с VIP.</strong><button type="button" data-pclub>Открыть FOXIE CLUB</button></div>';
+}
+function mountSlide(r,stage){
+ const v=stage?.querySelector('[data-fox-pack-video]');if(!v||!visible(r))return ()=>{};
+ const gate=stage.querySelector('[data-fox-slide-gate]'),repair=stage.querySelector('[data-fox-slide-repair]'),btn=repair.querySelector('button');
+ const preferredSound=navigator.userActivation?.hasBeenActive===true;
+ let alive=true,seq=0,locked=true;
+ const current=n=>alive&&v.isConnected&&n===seq;
+ function notice(label,action){btn.textContent=label;btn.onclick=action;repair.hidden=false;}
+ async function startMedia(sound,n){
+  repair.hidden=true;v.muted=!sound;
+  try{await v.play();}
+  catch(e){
+   if(!current(n))return;
+   if(sound&&e?.name==='NotAllowedError'){
+    v.muted=true;
+    try{await v.play();if(current(n))notice('Включить звук',()=>void startMedia(true,n));}
+    catch{if(current(n))notice('Запустить видео',()=>void startMedia(true,n));}
+   }else notice('Запустить видео',()=>void startMedia(!locked,n));
+  }
+ }
+ function paint(src,teaser,n){
+  if(!current(n))return;
+  locked=teaser;gate.hidden=!teaser;
+  v.classList.toggle('fox-video-blur',teaser);
+  v.poster=mediaURL(r,'poster');v.src=src;
+  void startMedia(!teaser&&preferredSound,n);
+ }
+ async function load(){
+  const n=++seq;repair.hidden=true;
+  if(r.access==='vip'&&tier()<3){paint(mediaURL(r,'teaser'),true,n);return;}
+  try{
+   const q=await (r.access==='free'?get('play?id='+r.id):req('play?id='+r.id));
+   const src=signedURL(q.url,r.id);if(!src)throw Error('missing');
+   paint(src,false,n);
+  }catch(e){
+   if(!current(n))return;
+   if(r.access==='vip'&&[401,403,404].includes(e.status))paint(mediaURL(r,'teaser'),true,n);
+   else notice('Повторить загрузку',()=>void load());
+  }
+ }
+ v.addEventListener('error',()=>{if(alive&&v.isConnected)notice('Повторить загрузку',()=>void load());});
+ void load();
+ return ()=>{alive=false;seq++;btn.onclick=null;v.pause();v.removeAttribute('src');v.load();};
+}
+async function previewCollectionDraft(id){
+ if(!oid(id))throw Error('Ролик недоступен.');
+ const res=await req('preview?id='+id),src=signedURL(res.url,id);
+ if(!src)throw Error('Ролик недоступен.');
+ return src;
+}
+window.foxieVideo=Object.freeze({coverForPack:id=>teaser(byPack.get(id)??{}),records,standaloneTile,openCover:(id,trigger,resume)=>open(byPack.get(id),trigger,resume),hasPack:id=>byPack.has(id),collectionSlides,slideMarkup,mountSlide,stageForCollection:file=>stage(file,true),previewCollectionDraft});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fox-video-open]');if(!b||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();e.stopPropagation();open(select(b.dataset.foxVideoOpen),b);},true);
 new MutationObserver(changes=>{
  for(const change of changes)for(const node of change.removedNodes)if(node.nodeType===1&&!node.isConnected){

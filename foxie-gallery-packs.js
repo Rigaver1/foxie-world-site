@@ -21,6 +21,41 @@ let studioBusy=false,archiveAsk=false,cataloguePending=false,catalogueError='',r
 let fresh=new Map(),previews=new Map(),previewJobs=new Map(),uploading=false,uploadErrors=[],uploadRun=0,previewEpoch=0;
 let savedEditorData='',studioThumbObserver=null;
 const coverSources=new Map();
+const timelineModule=()=>import('./foxie-collection-video-timeline.mjs?v=1');
+let stopSlide=null;
+function disposeSlide(){stopSlide?.();stopSlide=null;}
+function mixedRefs(d){
+ const arts=new Set(d.items.map(a=>a.id)),videos=new Set((d.videoSlots??[]).map(v=>v.id)),seen=new Set();
+ const out=[];
+ for(const a of d.timeline??[]){const ids=a.type==='art'?arts:a.type==='video'?videos:null,k=a.type+':'+a.id;if(ids?.has(a.id)&&!seen.has(k)){seen.add(k);out.push(a);}}
+ for(const [type,ids] of [['art',arts],['video',videos]])for(const id of ids)if(!seen.has(type+':'+id))out.push({type,id});
+ return out;
+}
+function saveMixedRefs(d,refs){
+ if(!d.videoSlots?.length){delete d.timeline;delete d.videoSlots;return;}
+ const byId=new Map(d.items.map(x=>[x.id,x]));
+ d.timeline=refs;d.items=refs.filter(a=>a.type==='art').map(a=>byId.get(a.id));
+}
+function videoLabel(d,v){return d.mode==='club'?'VIP':d.mode==='open'||v.access==='free'?'Бесплатно':'VIP';}
+function stageVideoFiles(files){
+ if(!studio||!admin()||!model||order||uploading||!window.foxieVideo?.stageForCollection)return;
+ const m=model,t=++uploadRun;uploading=true;studioPaint();
+ const errors=[];
+ void (async()=>{
+  for(const file of files){
+   if(m!==model||t!==uploadRun||!admin())return;
+   if((m.data.videoSlots?.length??0)>=8){errors.push('В коллекции максимум 8 видео.');break;}
+   try{
+    alert('Готовлю видео: '+file.name);
+    const v=await window.foxieVideo.stageForCollection(file);
+    if(m!==model||t!==uploadRun||!admin())return;
+    if(!idOK(v?.id))throw Error('Сервер не подтвердил загрузку видео.');
+    const d=m.data;d.videoSlots??=[];d.videoSlots.push({id:v.id,title:[...file.name.replace(/\.mp4$/i,'').trim()].slice(0,120).join('')||'Видео коллекции',access:d.mode==='open'?'free':'vip'});
+    d.timeline=mixedRefs(d);
+   }catch(e){errors.push(file.name+': '+e.message);}
+  }
+ })().finally(()=>{if(m===model&&t===uploadRun){uploading=false;studioPaint();alert(errors.length?errors.join(' · '):'Видео добавлены. Сохрани коллекцию, чтобы опубликовать новый порядок.',!errors.length);}});
+}
 let order=null,thumbPress=null,skipThumbClick=null;
 const hasUnsavedEditor=()=>!!model&&(JSON.stringify(model.data)!==savedEditorData||uploadErrors.length>0||coverSources.size>0);
 function mayLeaveEditor(){return !uploading&&!studioBusy&&(!hasUnsavedEditor()||window.confirm('Выйти из редактора без сохранения коллекции?'));}
@@ -138,7 +173,7 @@ function syncOrder(){
   if(order)thumb.setAttribute('aria-pressed',String(!!n));else thumb.removeAttribute('aria-pressed');
   thumb.setAttribute('aria-label',(order?(n?'Снять номер '+n+': ':'Выбрать: '):'Посмотреть: ')+title);
  }
- if(order)for(const el of dialog.querySelectorAll('[data-pcover-source],[data-pfiles],[data-padd],[data-pretry],[data-pmove],[data-premove],button[value=draft],button[value=published],button[value=archived], [data-ptransition], [data-parchive]'))el.disabled=true;
+ if(order)for(const el of dialog.querySelectorAll('[data-pcover-source],[data-pfiles],[data-padd],[data-pretry],[data-pmove],[data-premove],button[value=draft],button[value=published],button[value=archived], [data-ptransition],[data-pvideo-files],[data-pshift],[data-pvideo-remove], [data-parchive]'))el.disabled=true;
 }
 function beginOrder(id){
  if(!orderAvailable())return;
@@ -157,7 +192,9 @@ function finishOrder(apply){
   const items=new Map(model.data.items.map(a=>[a.id,a]));
   if(order.some(id=>!items.has(id)))return false;
   const marked=new Set(order),selected=order.map(id=>items.get(id));
-  let i=0;model.data.items=model.data.items.map(a=>marked.has(a.id)?selected[i++]:a);
+  const d=model.data,refs=mixedRefs(d);
+  let i=0;d.items=d.items.map(a=>marked.has(a.id)?selected[i++]:a);
+  if(d.videoSlots?.length){let j=0;saveMixedRefs(d,refs.map(a=>a.type==='art'?{type:'art',id:d.items[j++].id}:a));}
  }
  order=null;skipThumbClick=null;clearThumbPress();
  studioPaint();
@@ -227,6 +264,7 @@ function dismissStudioPreview(restore=true){
  if(!studioPreview)return false;
  const panel=studioPreview, trigger=previewTrigger;
  studioPreview=null;previewTrigger=null;
+ panel.querySelector('video')?.pause();
  if(panel.open)panel.close();
  panel.remove();
  if(restore&&dialog.open&&trigger?.isConnected)trigger.focus({preventScroll:true});
@@ -242,6 +280,20 @@ function studioFrame(i,trigger){
  panel.addEventListener('cancel',e=>{e.preventDefault();dismissStudioPreview();});
  panel.addEventListener('click',e=>{if(e.target.closest('[data-pstudio-back],[data-pstudio-preview-close]'))dismissStudioPreview();});
  document.body.append(panel);panel.showModal();paintPreviews(panel);
+}
+function studioVideo(v,trigger){
+ if(!v||studioPreview)return;
+ const panel=document.createElement('dialog');panel.className='foxpack foxpack-studio-preview';
+ panel.setAttribute('aria-label','Предпросмотр видео');
+ panel.innerHTML='<div class="pack-row pack-between"><button type="button" data-pstudio-back autofocus>← Назад к редактированию</button><button type="button" data-pstudio-preview-close aria-label="Закрыть предпросмотр">✕</button></div><p role="status">Загружаю видео…</p><video controls playsinline></video>';
+ studioPreview=panel;previewTrigger=trigger;
+ panel.addEventListener('cancel',e=>{e.preventDefault();dismissStudioPreview();});
+ panel.addEventListener('click',e=>{if(e.target.closest('[data-pstudio-back],[data-pstudio-preview-close]'))dismissStudioPreview();});
+ document.body.append(panel);panel.showModal();
+ void window.foxieVideo.previewCollectionDraft(v.id).then(src=>{
+  if(studioPreview!==panel||!panel.open)return;
+  panel.querySelector('p').textContent='';panel.querySelector('video').src=src;
+ }).catch(e=>{if(studioPreview===panel)panel.querySelector('p').textContent=e.message;});
 }
 const dialog=document.createElement('dialog');dialog.className='foxpack foxpack-editor';dialog.setAttribute('aria-label','Коллекция FOXIE');document.body.append(dialog);
 let viewer=null;
@@ -299,7 +351,7 @@ function cover(v,surface){
  return '<span class="pack-cover'+(blurred?' pack-cover-blurred':clear?' pack-cover-clear':'')+'">'+(s?`<img alt="" loading="lazy" src="${s}" style="object-position:${clear&&surface!=='home'?'50% 50%':(Number(v.x)||0)+'% '+(Number(v.y)||0)+'%'}" data-pack-img>`:'')+'</span>';
 }
 function packLink(id){const u=new URL(location.href);u.searchParams.set('collection',id);return u.pathname+u.search+'#gallery';}
-function card(p,k){return `<a class="pack-card ${k==='gallery'?'pack-portrait':''}" data-popen="${p.id}" href="${esc(packLink(p.id))}">${(window.foxieVideo?.coverForPack(p.id)||cover(p.covers[k],k))}<span class="pack-caption"><small class="pack-tag">Коллекция · ${p.count} арт.${p.tier?' · '+labels[p.tier]:''}</small><strong>${esc(p.title)}</strong>${k==='feed'?'<span>Открыть коллекцию →</span>':''}</span></a>`;}
+function card(p,k){return `<a class="pack-card ${k==='gallery'?'pack-portrait':''}" data-popen="${p.id}" href="${esc(packLink(p.id))}">${(window.foxieVideo?.coverForPack(p.id)||cover(p.covers[k],k))}<span class="pack-caption"><small class="pack-tag">Коллекция · ${mediaCount(p.count,p.videoCount)}${p.tier?' · '+labels[p.tier]:''}</small><strong>${esc(p.title)}</strong>${k==='feed'?'<span>Открыть коллекцию →</span>':''}</span></a>`;}
 function section(title,rows,k){return rows.length?`<h2>${title}</h2><div class="pack-grid">${rows.map(p=>card(p,k)).join('')}</div>`:'';}
 function sync(){
  const r=route(),shell=root.querySelector('.foxie-studio-shell');
@@ -328,16 +380,16 @@ function sync(){
 window.foxieGalleryPacks=Object.freeze({
  galleryRecords(){return (cache??[]).map(p=>({id:'pack-'+p.id,packId:p.id,galleryPack:true,kind:'arts',title:p.title,desc:p.description,
   publishedAt:Date.parse(p.publishedAt)||0,heroes:(p.heroes??[]).map(h=>heroNames[h]).filter(Boolean),collection:p.title,
-  access:p.hasClub&&!p.hasFree?'club':'free',hasClub:!!p.hasClub,hasFree:!!p.hasFree,poster:p.covers.gallery,count:p.count}));},
+  access:p.hasClub&&!p.hasFree?'club':'free',hasClub:!!p.hasClub,hasFree:!!p.hasFree,poster:p.covers.gallery,count:p.count,videoCount:p.videoCount}));},
  feedRecords(){return (cache??[]).map(p=>({id:'pack-'+p.id,packId:p.id,galleryPack:true,serverKind:'art',serverFeed:true,type:'Иллюстрации',title:p.title,desc:p.description,
-  publishedAt:Date.parse(p.publishedAt)||0,heroes:(p.heroes??[]).map(h=>heroNames[h]).filter(Boolean),teamPost:true,poster:p.covers.feed,count:p.count}));},
- feedTile(a){if(a.foxVideo)return window.foxieVideo?.standaloneTile(a,'feed')||'';return `<article class="lf-post lf-type-collection" data-lf-post="${esc(a.id)}"><header class="lf-editorial-head"><span class="lf-editorial-kicker">Коллекция · ${artCount(a.count)}</span></header><a class="foxpack pack-feed-cover" data-popen="${a.packId}" href="${esc(packLink(a.packId))}" aria-label="${esc('Открыть коллекцию «'+a.title+'»')}">${(window.foxieVideo?.coverForPack(a.packId)||cover(a.poster))}</a><div class="lf-copy"><h3>${esc(a.title)}</h3>${a.desc?`<p>${esc(a.desc)}</p>`:''}<a class="lf-btn" data-popen="${a.packId}" href="${esc(packLink(a.packId))}">Открыть коллекцию →</a></div></article>`;},
+  publishedAt:Date.parse(p.publishedAt)||0,heroes:(p.heroes??[]).map(h=>heroNames[h]).filter(Boolean),teamPost:true,poster:p.covers.feed,count:p.count,videoCount:p.videoCount}));},
+ feedTile(a){if(a.foxVideo)return window.foxieVideo?.standaloneTile(a,'feed')||'';return `<article class="lf-post lf-type-collection" data-lf-post="${esc(a.id)}"><header class="lf-editorial-head"><span class="lf-editorial-kicker">Коллекция · ${mediaCount(a.count,a.videoCount)}</span></header><a class="foxpack pack-feed-cover" data-popen="${a.packId}" href="${esc(packLink(a.packId))}" aria-label="${esc('Открыть коллекцию «'+a.title+'»')}">${(window.foxieVideo?.coverForPack(a.packId)||cover(a.poster))}</a><div class="lf-copy"><h3>${esc(a.title)}</h3>${a.desc?`<p>${esc(a.desc)}</p>`:''}<a class="lf-btn" data-popen="${a.packId}" href="${esc(packLink(a.packId))}">Открыть коллекцию →</a></div></article>`;},
  openGalleryPack(trigger,id,focus){
   if(route()!=='gallery'||account()?.isAdmin()!==true||!root.contains(trigger)||!idOK(id)||dialog.open||viewer?.open)return false;
   quickPack=true;dialog.classList.add('fox-gallery-edit');void studioOpen(trigger,id,focus);return true;
  },
  invalidate(){refresh(true);},
- galleryTile(a){if(a.foxVideo)return window.foxieVideo?.standaloneTile(a,'gallery')||'';return `<article class="fm3-tile foxpack foxpack-inline" data-g-card="${a.id}"><a class="fm3-open" href="${esc(packLink(a.packId))}" data-popen="${a.packId}" aria-label="${esc(a.title+' · Коллекция')}">${(window.foxieVideo?.coverForPack(a.packId)||cover(a.poster))}<span class="pack-gallery-label">Коллекция · ${a.count}</span></a></article>`;}
+ galleryTile(a){if(a.foxVideo)return window.foxieVideo?.standaloneTile(a,'gallery')||'';return `<article class="fm3-tile foxpack foxpack-inline" data-g-card="${a.id}"><a class="fm3-open" href="${esc(packLink(a.packId))}" data-popen="${a.packId}" aria-label="${esc(a.title+' · Коллекция')}">${(window.foxieVideo?.coverForPack(a.packId)||cover(a.poster))}<span class="pack-gallery-label">Коллекция · ${mediaCount(a.count,a.videoCount)}</span></a></article>`;}
 });
 function ping(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;sync();});}
 function refresh(force=false){
@@ -358,7 +410,7 @@ async function call(path,body,media=false){
 function status(){return '<p role="status" data-status class="pack-status"></p>';}
 function signIn(){const trigger=opener;if(viewer?.open)window.fm2Gallery.closeCollection(()=>account()?.openLogin?.(trigger));else{close();account()?.openLogin?.(trigger);}}
 function clearViewer(){
- ticket++;clearThumbnails();opener=null;viewId=null;pendingFocus=null;index=-1;slides=[];info=false;pack=null;viewer=null;
+ disposeSlide();ticket++;clearThumbnails();opener=null;viewId=null;pendingFocus=null;index=-1;slides=[];info=false;pack=null;viewer=null;
 }
 function close(){
  if(viewer?.open){window.fm2Gallery.closeCollection();return;}
@@ -368,6 +420,7 @@ function loginBox(){return '<p>Войди, чтобы поставить лай�
 const opts=(n,min=0)=>labels.map((v,i)=>i<min?'':`<option value="${i}" ${i===n?'selected':''}>${v}</option>`).join('');
 const lockIcon='<svg class="pack-lock-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/></svg>';
 const artCount=n=>n+' '+(n%100>=11&&n%100<=14?'артов':n%10===1?'арт':n%10>=2&&n%10<=4?'арта':'артов');
+const mediaCount=(n,v)=>artCount(n)+(Number.isInteger(v)&&v>0&&v<=8?' · '+v+' видео':'');
 function projection(p){
  if(!p.allows)return [{gate:true,whole:true,count:p.count,tiers:[p.tier],cover:p.lockedCover??p.covers.default??{}}];
  const locked=p.entries.filter(a=>!a.allowed);
@@ -395,36 +448,44 @@ async function openPack(id,trigger,selected,keepInfo=false){
   },closed:clearViewer,cancel(){if(info){showFrame(index);return true;}return false;}});
   if(!viewer)return;
  }
- clearThumbnails();studio=false;viewId=id;pendingFocus=selected;index=-1;slides=[];pack=null;info=false;reqKey=null;lastComment=null;
+ disposeSlide();clearThumbnails();studio=false;viewId=id;pendingFocus=selected;index=-1;slides=[];pack=null;info=false;reqKey=null;lastComment=null;
  const t=++ticket;
  paint({title:'Коллекция FOXIE',stage:'<p class="fm3-no-art" role="status">Загружаю коллекцию…</p>'});
  try{
   const p=await call('detail/'+id);if(t!==ticket)return;pack=p;
   slides=projection(p);
-  const i=viewerStart(p,selected);if(i<0)throw Error('В коллекции пока нет артов.');
+  if(p.videoCount&&Array.isArray(p.timeline)&&window.foxieVideo?.collectionSlides){
+   try{
+    const [{projectTimeline},videos]=await Promise.all([timelineModule(),window.foxieVideo.collectionSlides(id)]);
+    if(t!==ticket)return;
+    slides=projectTimeline({artSlides:slides,videoSlides:videos.map(v=>({...v,isVideo:true})),order:p.timeline,collectionLocked:!p.allows,wholeGate:p.allows?null:slides[0]});
+   }catch{if(t!==ticket)return;alert('Видео не загрузились. Открой коллекцию снова, чтобы повторить.');}
+  }
+  const i=!p.allows&&!selected&&slides.length?0:viewerStart(p,selected);if(i<0)throw Error('В коллекции пока нет артов.');
   pendingFocus=null;
   if(keepInfo){index=i;detail();}else showFrame(i);
  }catch(e){if(t===ticket){paint({title:'Не удалось открыть коллекцию',stage:`<div class="pack-native-empty" role="status"><p>${esc(e.message)}</p><button class="lf-btn" type="button" data-popen="${id}">Повторить</button></div>`});}}
 }
 function comments(){return `<h3>Комментарии</h3><ul class="pack-list">${pack.comments.map(c=>`<li><strong>${esc(c.name)}</strong> · ${esc(c.text)}</li>`).join('')}</ul>${account()?.isSignedIn()?'<form data-pcomment><label class="pack-field">Твой комментарий<textarea name="comment" maxlength="800" required></textarea></label><button>Отправить</button></form>':loginBox()}`;}
-function detail(keep=false){info=true;
+function detail(keep=false){disposeSlide();info=true;
  const y=keep?$('.pack-native-panel')?.scrollTop:0;
  paint({title:pack.title,panel:`<section class="foxpack pack-native-panel"><button type="button" data-pback>← К просмотру</button><h2 id="fox-pack-info-title">${esc(pack.title)}</h2><p class="pack-tag">${artCount(pack.count)}</p><p class="pack-desc">${esc(pack.description)}</p><div class="pack-row"><button type="button" data-plike aria-pressed="${pack.liked}">♡ ${pack.likes}</button><a class="pack-btn" href="${esc(packLink(pack.id))}">Ссылка на коллекцию</a></div>${comments()}${status()}</section>`});
  $('.pack-native-panel').scrollTop=y||0;
  $('[data-pback]')?.focus({preventScroll:true});
 }
 function showFrame(i){
- const a=slides[i];if(!a)return;index=i;info=false;const t=++ticket;
+ const a=slides[i];if(!a)return;disposeSlide();index=i;info=false;const t=++ticket;
  const title=a.gate?(a.whole?'Коллекция · '+artCount(a.count):'Ещё '+artCount(a.count)):frameTitle(a.title,a.id);
  const tierText=a.gate?a.tiers.map(t=>labels[t]).join(' · '):'';
  const previous=viewer.querySelector('.fm3-film')?.contains(document.activeElement);
  const gate=a.gate?`<div class="fm3-lock fm3-studio-lock-glass pack-native-lock"><div class="pack-native-stack">${lockIcon}<strong>${title}</strong><span>${tierText}</span><button type="button" class="fx5-lock-cta" data-pclub>Открыть FOXIE CLUB</button></div></div>`:'';
  const src=a.gate?teaserPath(a.cover.path):'';
- const stage=a.gate?`${src?`<img class="pack-native-teaser" alt="" src="${src}" style="object-position:${Number(a.cover.x??50)}% ${Number(a.cover.y??50)}%" data-pack-img>`:''}${gate}`:'<div class="fm3-no-art" role="status" data-pack-photo>Загружаю арт…</div>';
- const film=slides.length>1?slides.map((v,j)=>`<button type="button" data-pframe="${j}" aria-label="${esc(v.gate?'Ещё '+artCount(v.count):frameTitle(v.title,v.id)||'Кадр '+(j+1))}" ${j===i?'aria-current="true"':''}>${v.gate?`<span class="pack-strip-more">+${v.count}</span>`:frameCover(v)}</button>`).join(''):'';
- paint({title:pack.title,label:a.gate?'Коллекция · '+artCount(pack.count):title?'Коллекция · '+title:'Коллекция',meta:a.gate?tierText:artCount(pack.count),position:slides.length>1?`${i+1} / ${slides.length}`:'',stage,film,nav:[i>0,i<slides.length-1],actions:'<button type="button" data-pinfo>О коллекции</button>'+(window.foxieVideo?.hasPack(pack.id)?'<button type="button" data-pplay-video>Смотреть видео</button>':'')});
+ const stage=a.isVideo?window.foxieVideo.slideMarkup(a):a.gate?`${src?`<img class="pack-native-teaser" alt="" src="${src}" style="object-position:${Number(a.cover.x??50)}% ${Number(a.cover.y??50)}%" data-pack-img>`:''}${gate}`:'<div class="fm3-no-art" role="status" data-pack-photo>Загружаю арт…</div>';
+ const film=slides.length>1?slides.map((v,j)=>`<button type="button" data-pframe="${j}" aria-label="${esc(v.gate?'Ещё '+artCount(v.count):frameTitle(v.title,v.id)||'Кадр '+(j+1))}" ${j===i?'aria-current="true"':''}>${v.gate?`<span class="pack-strip-more">+${v.count}</span>`:v.isVideo?`<span class="pack-video-thumb"><img alt="" src="${esc(v.poster)}"><small>▶</small></span>`:frameCover(v)}</button>`).join(''):'';
+ paint({title:pack.title,label:a.gate?'Коллекция · '+artCount(pack.count):title?'Коллекция · '+title:'Коллекция',meta:a.isVideo?(a.access==='vip'?'Видео · VIP':'Видео'):a.gate?tierText:artCount(pack.count),position:slides.length>1?`${i+1} / ${slides.length}`:'',stage,film,nav:[i>0,i<slides.length-1],actions:'<button type="button" data-pinfo>О коллекции</button>'+(window.foxieVideo?.hasPack(pack.id)?'<button type="button" data-pplay-video>Смотреть видео</button>':'')});
  if(previous)$('[aria-current=true]')?.focus({preventScroll:true});else if(!viewer.contains(document.activeElement))$('[data-g-action=dismiss]')?.focus({preventScroll:true});
- if(!a.gate){
+ if(a.isVideo)stopSlide=window.foxieVideo.mountSlide(a,$('.fm3-stage'));
+ else if(!a.gate){
   const ready=a.tier>0?frameMedia(pack.id,a.id):Promise.resolve(safePath(a.shot));
   void ready.then(src=>{
    if(t!==ticket||!viewer?.open)return;
@@ -512,9 +573,17 @@ function studioPaint(){
  <fieldset><legend>Работы и порядок</legend>
  <label class="pack-field">Загрузить новые арты<input type="file" data-pfiles multiple accept="image/jpeg,image/png,image/webp,.jpeg,.jpg,.png,.webp" ${uploading?'disabled':''}></label>
  <small>JPG, PNG или WebP, до 32 МБ за файл. Выбрать можно сразу несколько.</small>
+ ${window.foxieVideo?.stageForCollection?'<label class="pack-field">Добавить видео<input type="file" data-pvideo-files multiple accept="video/mp4,.mp4"></label><small>MP4 до 32 МБ и 60 секунд, максимум 8 видео. Обложка коллекции не меняется.</small>':''}
  ${uploadErrors.length?`<ul class="pack-list">${uploadErrors.map(x=>`<li>${esc(x.file.name)}: ${esc(x.error)}</li>`).join('')}</ul><button type="button" data-pretry>Повторить неудачные загрузки</button>`:''}
  ${[...fresh].some(([id,x])=>(!x.packId||x.packId===model.id)&&!d.items.some(a=>a.id===id))?`<label class="pack-field">Добавить из загруженных ранее<select data-padd><option value="">Выбери работу</option>${[...fresh].filter(([id,x])=>(!x.packId||x.packId===model.id)&&!d.items.some(a=>a.id===id)).map(([id,a])=>`<option value="${id}">${esc(a.title||'Арт '+id.slice(0,8))}</option>`).join('')}</select></label>`:''}
- <ol class="pack-list">${d.items.map((a,i)=>`<li class="pack-studio-item">${studioThumbnail(a,i)}<div class="pack-studio-item-fields"><strong>${i+1}. ${esc(editorTitle(a)||'Без названия')}</strong>${`<label class="pack-field">Название кадра (необязательно)<input data-ptitle="${i}" value="${esc(editorTitle(a))}" maxlength="90" placeholder="Можно оставить пустым"></label>`}<div class="pack-row"><button type="button" data-pstudio-frame="${i}">Посмотреть</button><button type="button" data-pmove="${i}:-1" ${i===0?'disabled':''} aria-label="Поднять">↑</button><button type="button" data-pmove="${i}:1" ${i===d.items.length-1?'disabled':''} aria-label="Опустить">↓</button><button type="button" data-premove="${i}">Убрать</button></div>${d.mode==='mixed'?'<select data-part-tier="'+i+'" aria-label="Уровень арта">'+opts(a.tier,arts.get(a.id)?.tier??0)+'</select>':''}</div></li>`).join('')}</ol>
+ <ol class="pack-list">${mixedRefs(d).map((ref,pos,refs)=>{
+ const movement=`<button type="button" data-pshift="${pos}:-1" ${pos===0?'disabled':''} aria-label="Поднять">↑</button><button type="button" data-pshift="${pos}:1" ${pos===refs.length-1?'disabled':''} aria-label="Опустить">↓</button>`;
+ if(ref.type==='video'){
+  const v=d.videoSlots.find(s=>s.id===ref.id);
+  return `<li class="pack-studio-item"><span class="pack-video-item-mark" aria-hidden="true">▶</span><div class="pack-studio-item-fields"><strong>${pos+1}. Видео · ${esc(videoLabel(d,v))}</strong><label class="pack-field">Название видео<input data-pvideo-title="${v.id}" value="${esc(v.title)}" maxlength="120" required></label>${d.mode==='mixed'?`<label class="pack-field">Доступ видео<select data-pvideo-access="${v.id}"><option value="free" ${v.access==='free'?'selected':''}>Бесплатно</option><option value="vip" ${v.access==='vip'?'selected':''}>VIP</option></select></label>`:''}<div class="pack-row"><button type="button" data-pvideo-preview="${v.id}">Посмотреть</button>${movement}<button type="button" data-pvideo-remove="${v.id}">Убрать</button></div></div></li>`;
+ }
+ const i=d.items.findIndex(a=>a.id===ref.id),a=d.items[i];
+ return `<li class="pack-studio-item">${studioThumbnail(a,i)}<div class="pack-studio-item-fields"><strong>${pos+1}. ${esc(editorTitle(a)||'Без названия')}</strong>${`<label class="pack-field">Название кадра (необязательно)<input data-ptitle="${i}" value="${esc(editorTitle(a))}" maxlength="90" placeholder="Можно оставить пустым"></label>`}<div class="pack-row"><button type="button" data-pstudio-frame="${i}">Посмотреть</button>${movement}<button type="button" data-premove="${i}">Убрать</button></div>${d.mode==='mixed'?'<select data-part-tier="'+i+'" aria-label="Уровень арта">'+opts(a.tier,arts.get(a.id)?.tier??0)+'</select>':''}</div></li>`;}).join('')}</ol>
  <div data-pack-catalogue>${catalogueMarkup(d)}</div>${warning}</fieldset>
  <fieldset><legend>Героини коллекции</legend><div class="pack-row">${Object.entries(heroNames).map(([id,name])=>`<label><input type="checkbox" data-phero="${id}" ${(d.heroes??[]).includes(id)?'checked':''}> ${name}</label>`).join('')}</div><small>Коллекция попадёт в фильтры выбранных героинь, а также героинь уже опубликованных артов внутри.</small></fieldset>
  <h3>Обложки витрин</h3><label class="pack-field">Вид обложек для всех<select name="coverStyle"><option value="" ${d.coverStyle?'':'selected'}>Как сейчас</option><option value="blur" ${d.coverStyle==='blur'?'selected':''}>Размытые</option><option value="clear" ${d.coverStyle==='clear'?'selected':''}>Чёткие, целиком</option></select></label><p class="pack-desc">Для Главной, Ленты и Галереи. Чёткая обложка видна всем, но платный кадр в просмотрщике останется закрытым.</p><div class="pack-fields ${d.coverStyle==='clear'?'pack-studio-covers-clear':d.coverStyle==='blur'?'pack-studio-covers-blur':''}">${covers}</div><div class="pack-row"><label><input type="checkbox" name="pin" ${d.pin?'checked':''}> Закрепить на Главной</label><label><input type="checkbox" name="popular" ${d.popular?'checked':''}> Участвует в «Популярных»</label></div>
@@ -566,6 +635,14 @@ document.addEventListener('click',async e=>{
  if('parchiveCancel' in d){archiveAsk=false;return studioPaint();}
  if(!model)return;
  const data=model.data;
+ if(d.pvideoPreview)return studioVideo(data.videoSlots?.find(v=>v.id===d.pvideoPreview),b);
+ if(d.pvideoRemove){if(order)return;data.videoSlots=data.videoSlots?.filter(v=>v.id!==d.pvideoRemove);saveMixedRefs(data,mixedRefs(data));return studioPaint();}
+ if(d.pshift){
+  if(order)return;
+  const refs=mixedRefs(data),[i,delta]=d.pshift.split(':').map(Number),j=i+delta;
+  if(refs[i]&&refs[j]){[refs[i],refs[j]]=[refs[j],refs[i]];if(data.videoSlots?.length)saveMixedRefs(data,refs);else{const m=new Map(data.items.map(a=>[a.id,a]));data.items=refs.map(r=>m.get(r.id));}}
+  return studioPaint();
+ }
  if(d.premove!==undefined){const [a]=data.items.splice(+d.premove,1);for(const k of Object.keys(data.covers))if(data.covers[k].id===a.id)delete data.covers[k];return studioPaint();}
  if(d.pmove){const [i,n]=d.pmove.split(':').map(Number),j=i+n;if(data.items[j])[data.items[i],data.items[j]]=[data.items[j],data.items[i]];return studioPaint();}
  if('pmore' in d){void loadArts();syncCatalogue();return;}
@@ -583,11 +660,14 @@ document.addEventListener('click',async e=>{
 dialog.addEventListener('input',e=>{
  if(!studio||!model||!admin())return;const a=e.target,d=model.data;
  if(['title','description'].includes(a.name))d[a.name]=a.value;
+ if(a.dataset.pvideoTitle){const v=d.videoSlots?.find(v=>v.id===a.dataset.pvideoTitle);if(v)v.title=a.value;}
  if(a.dataset.ptitle!==undefined)d.items[Number(a.dataset.ptitle)].title=frameTitle(a.value,d.items[Number(a.dataset.ptitle)].id);
  if(a.dataset.ppos){const [k,p]=a.dataset.ppos.split(':');d.covers[k][p]=Number(a.value);for(const im of dialog.querySelectorAll('.pack-crop')){const f=d.covers[im.dataset.surface]??d.covers.default;if(f)im.style.objectPosition=f.x+'% '+f.y+'%';}}
 });
 dialog.addEventListener('change',e=>{
  if(!studio||!model||!admin())return;const a=e.target,d=model.data;
+ if('pvideoFiles' in a.dataset&&a.files?.length)return stageVideoFiles([...a.files]);
+ if(a.dataset.pvideoAccess){const v=d.videoSlots?.find(v=>v.id===a.dataset.pvideoAccess);if(v)v.access=a.value;return studioPaint();}
  if('pfiles' in a.dataset&&a.files?.length)return addFiles([...a.files].map(file=>({file,id:crypto.randomUUID()})));
  if(a.dataset.pcoverSource&&d.items.some(x=>x.id===a.dataset.pcoverSource)){
   const file=a.files?.[0];if(!file)return;
@@ -613,7 +693,12 @@ document.addEventListener('submit',async e=>{
    try{
     const alive=()=>t===ticket&&studio&&model===m&&admin();
     if(m.data.coverStyle)alert('Готовлю обложки…');
-    const data=await prepareCoverMedia(m.data,alive);
+    const compiled={...m.data};
+    if(m.data.videoSlots?.length){
+     compiled.videoSlots=m.data.videoSlots.map(v=>({...v,title:v.title.trim()||'Видео коллекции',access:m.data.mode==='club'?'vip':m.data.mode==='open'?'free':v.access}));
+     compiled.timeline=mixedRefs(m.data);
+    }
+    const data=await prepareCoverMedia(compiled,alive);
     if(!alive())return;
     const res=await call(m.id?'studio/'+m.id+'/save':'create',{...data,status:intent,revision:m.revision});
     if(t!==ticket||!admin())return;
@@ -650,7 +735,7 @@ dialog.addEventListener('contextmenu',e=>{if(e.target.closest('[data-porder-thum
 dialog.addEventListener('cancel',e=>{e.preventDefault();if(!dismissStudioPreview()&&!finishOrder(false)&&(!studio||mayLeaveEditor()))close();});
  new MutationObserver(ping).observe(root,{childList:true,subtree:true});
  addEventListener('hashchange',()=>{if(dialog.open)close();ping();try{const p=JSON.parse(sessionStorage.getItem('fox-pack-return'));if(p?.id&&(route()==='gallery'||route()===p.origin)){sessionStorage.removeItem('fox-pack-return');openPack(p.id,null,p.focus??(p.art?{id:p.art}:null));}}catch{}});
- for(const type of ['foxie:club-session-cleared','foxie:feed-account-change','foxie:club-access-changed'])addEventListener(type,()=>{if(studio&&!admin())close();else if(viewId&&viewer?.open)openPack(viewId,opener,currentFocus(),info);ping();});
+ for(const type of ['foxie:club-session-cleared','foxie:feed-account-change','foxie:club-access-changed','foxie:club-status-confirmed'])addEventListener(type,()=>{if(studio&&!admin())close();else if(viewId&&viewer?.open)openPack(viewId,opener,currentFocus(),info);ping();});
  addEventListener('focus',()=>refresh());
  addEventListener('foxie:studio-public-change',()=>refresh(true));
  const link=new URL(location.href).searchParams.get('collection');if(idOK(link))openPack(link);ping();

@@ -12626,7 +12626,7 @@ mrClose=function(back=true){
     });
     overlay.addEventListener('pointerdown',e=>{
       const stage=e.target.closest('.fm3-stage');
-      if(!stage||!session||!e.isPrimary||e.button!==0||e.target.closest('button,video'))return;
+      if(!stage||!session||!e.isPrimary||e.button!==0||e.target.closest('button,video:not([data-fox-pack-video])'))return;
       // Artwork taps are handled by pointerup only; do not generate a native focus/compatibility mouse action.
       if(e.pointerType==='touch'||e.pointerType==='pen')e.preventDefault();
       gesture={id:e.pointerId,x:e.clientX,y:e.clientY};stage.setPointerCapture?.(e.pointerId);
@@ -12640,10 +12640,10 @@ mrClose=function(back=true){
     });
     // Cancel the synthetic tap on the picture, not taps on buttons or video controls.
     overlay.addEventListener('touchend',e=>{
-      if(session&&e.target.closest('.fm3-stage')&&!e.target.closest('button,video')&&e.cancelable)e.preventDefault();
+      if(session&&e.target.closest('.fm3-stage')&&!e.target.closest('button,video:not([data-fox-pack-video])')&&e.cancelable)e.preventDefault();
     },{passive:false});
     overlay.addEventListener('click',e=>{
-      if(session&&e.target.closest('.fm3-stage')&&!e.target.closest('button,video')){e.preventDefault();e.stopPropagation();}
+      if(session&&e.target.closest('.fm3-stage')&&!e.target.closest('button,video:not([data-fox-pack-video])')){e.preventDefault();e.stopPropagation();}
     },true);
     document.body.append(overlay);
     return overlay;
@@ -16238,5 +16238,5 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
  for(const e of ['foxie:feed-account-change','foxie:club-session-cleared','foxie:club-access-changed'])addEventListener(e,reset);
  queue();
 })();
-</script><script defer src="./foxie-public-search.js?v=2"></script><link rel="stylesheet" href="./foxie-gallery-packs.css?v=immersive1"><script defer src="./foxie-gallery-packs.js?v=video-screen1"></script><script defer src="./foxie-video.js?v=3"></script><script defer src="./foxie-gallery-manage.js?v=1"></script>
+</script><script defer src="./foxie-public-search.js?v=2"></script><link rel="stylesheet" href="./foxie-gallery-packs.css?v=mixed-slide1"><script defer src="./foxie-gallery-packs.js?v=mixed-slide1"></script><script defer src="./foxie-video.js?v=4"></script><script defer src="./foxie-gallery-manage.js?v=1"></script>
 <style>#foxie-offline-hint{position:fixed;z-index:1100;inset:auto 12px calc(5rem + env(safe-area-inset-bottom)) 12px;margin:0 auto;width:max-content;max-width:calc(100% - 24px);padding:8px 13px;border:1px solid #5b4864;border-radius:12px;background:#1a1521;color:#f8edf7;font:14px/1.35 system-ui;box-sizing:border-box;pointer-events:none}</style><p id="foxie-offline-hint" role="status" hidden>Нет подключения к интернету.</p><script>(()=>{const el=document.querySelector('#foxie-offline-hint');const update=()=>{el.hidden=navigator.onLine;};addEventListener('online',update);addEventListener('offline',update);update();})();</script><script>(()=>{let timer;const refresh=()=>{clearTimeout(timer);timer=setTimeout(()=>dispatchEvent(new Event('foxie:studio-public-change')),130);};addEventListener('online',refresh);})();</script></body></html>
