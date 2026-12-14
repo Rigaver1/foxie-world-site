@@ -21,34 +21,98 @@ function signedURL(value,id){
 }
 const canView=r=>r.access==='free'||tier()>=3;
 function valid(x){return oid(x?.id)&&(x.packId===null||oid(x.packId))&&['vip','free'].includes(x.access)&&typeof x.title==='string'&&x.title.length<=120&&Number.isInteger(x.width)&&Number.isInteger(x.height)&&x.width>=1&&x.width<=4096&&x.height>=1&&x.height<=4096;}
-const visible=x=>valid(x)&&x.status==='published'&&mediaURL(x,'poster')&&mediaURL(x,'teaser');
+const visible=x=>valid(x)&&x.status==='published'&&mediaURL(x,'poster')&&(!x.packId||mediaURL(x,'teaser'));
 async function ask(r){
  let d;try{d=await r.json();}catch{}if(!r.ok||!d)throw Object.assign(Error(messages[d?.error]||'Не удалось выполнить запрос. Попробуй ещё раз.'),{status:r.status});return d;
 }
 const req=(p,opts)=>window.foxieAccount.studioVideoRequest(p,opts).then(ask);
 const get=p=>fetch(api+p,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(9000)}).then(ask);
 function select(r){return rows.find(x=>x.id===r);}
-function teaser(r){
+function teaser(r,fullCard=false){
  const poster=mediaURL(r,'poster');
  if(!poster)return '';
- return `<span class="pack-video-cover fox-release-video" data-fox-media="${r.id}" style="--cover-ratio:${r.width/r.height}"><img src="${poster}" loading="lazy" decoding="async" alt=""><video muted playsinline loop hidden preload="none" aria-hidden="true"></video>${r.access==='vip'?'<small class="pack-video-lock">🔒 FOXIE CLUB · VIP</small>':''}</span>`;
+ return `<span class="pack-video-cover fox-release-video" data-fox-media="${r.id}"${fullCard?' data-fox-full-card':''} style="--cover-ratio:${r.width/r.height}"><img src="${poster}" loading="lazy" decoding="async" alt=""><video muted playsinline loop hidden preload="none" aria-hidden="true"></video>${r.access==='vip'?'<small class="pack-video-lock">🔒 FOXIE CLUB · VIP</small>':''}</span>`;
 }
+const visibleCards=new Map();
+const fullCardRoute=()=>location.hash==='#feed'||location.hash==='#gallery';
+let playingCard=null, cardGeneration=0, cardFrame=0;
+function resetCardMedia(node){
+ const v=node?.querySelector('video');if(!v)return;
+ v.onerror=null;v.pause();v.hidden=true;
+ if(v.hasAttribute('src')){v.removeAttribute('src');v.load();}
+}
+function stopCard(){
+ if(!playingCard)return;
+ const {node}=playingCard;playingCard=null;cardGeneration++;
+ resetCardMedia(node);
+}
+function pickCard(){
+ cardFrame=0;
+ if(document.hidden||view||!fullCardRoute()||matchMedia('(prefers-reduced-motion: reduce)').matches){stopCard();return;}
+ let best=null,score=-Infinity;
+ for(const [node,ratio] of visibleCards){
+  if(!node.isConnected){visibleCards.delete(node);continue;}
+  if(ratio<.35)continue;
+  const r=node.getBoundingClientRect();
+  const next=ratio-Math.abs(r.y+r.height/2-innerHeight/2)/Math.max(innerHeight,1)*.25;
+  if(next>score){best=node;score=next;}
+ }
+ const row=best&&select(best.dataset.foxMedia);
+ const full=row&&canView(row);
+ if(!row){stopCard();return;}
+ if(playingCard?.node===best&&playingCard.row.id===row.id&&playingCard.row.access===row.access&&playingCard.full===full)return;
+ stopCard();
+ const slot={node:best,row,full};playingCard=slot;
+ const generation=++cardGeneration,v=best.querySelector('video');
+ let retried=false;
+ const active=()=>generation===cardGeneration&&playingCard===slot&&best.isConnected&&!document.hidden&&!view&&fullCardRoute()&&select(row.id)?.access===row.access&&(!slot.full||canView(row));
+ function put(src){
+  if(!active()||!src)return;
+  v.muted=true;v.src=src;
+  void v.play().then(()=>{if(active())v.hidden=false;}).catch(()=>{});
+ }
+ function locked(){
+  if(!active())return;
+  best.dataset.locked='true';
+  resetCardMedia(best);
+  v.onerror=()=>{if(active())resetCardMedia(best);};
+  put(mediaURL(row,'teaser'));
+ }
+ async function startFull(){
+  try{
+   const q=await (row.access==='free'?get('play?id='+row.id):req('play?id='+row.id));
+   if(!active())return;
+   const src=signedURL(q.url,row.id);if(!src)throw Error('Видео недоступно.');
+   best.dataset.locked='false';
+   v.onerror=()=>{if(active()){if(!retried){retried=true;v.hidden=true;void startFull();}else resetCardMedia(best);}};
+   put(src);
+  }catch(e){
+   if(!active())return;
+   resetCardMedia(best);
+   if(row.access==='vip'&&[401,403].includes(e.status)){slot.denied=true;locked();}
+  }
+ }
+ if(full)void startFull();else locked();
+}
+function scheduleCard(){if(!cardFrame)cardFrame=requestAnimationFrame(pickCard);}
 const io='IntersectionObserver'in window?new IntersectionObserver(es=>{
  for(const e of es){
   const node=e.target,v=node.querySelector('video'),r=select(node.dataset.foxMedia);
-  if(!v||!r||!node.isConnected){io.unobserve(node);continue;}
+  if(!v||!r||!node.isConnected){io.unobserve(node);visibleCards.delete(node);continue;}
+  if('foxFullCard' in node.dataset){if(e.isIntersecting)visibleCards.set(node,e.intersectionRatio);else visibleCards.delete(node);continue;}
   if(e.isIntersecting&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    if(!v.getAttribute('src'))v.src=mediaURL(r,'teaser');
    void v.play().then(()=>{v.hidden=false;}).catch(()=>{});
   }else if(!v.paused)v.pause();
  }
-},{threshold:.2}):null;
+ scheduleCard();
+},{threshold:[0,.2,.35,.55,.75,1]}):null;
 function clipLinks(r){const u=new URL(location.href);u.searchParams.delete('collection');u.searchParams.set('video',r.id);u.hash='gallery';return u.pathname+u.search+u.hash;}
 const records=()=>rows.filter(r=>!r.packId).map(r=>({id:'video-'+r.id,videoId:r.id,galleryPack:true,foxVideo:true,format:'Видео',kind:'arts',serverKind:'art',serverFeed:true,type:'Видео',title:r.title,desc:'',heroes:[],createdAt:r.publishedAt,publishedAt:Date.parse(r.publishedAt)||0,access:r.access==='vip'?'club':'free',hasClub:r.access==='vip',hasFree:r.access==='free'}));
 function standaloneTile(record,surface){
  const r=select(record.videoId);if(!r)return '';
  const caption=`<span class="pack-caption"><small class="pack-tag">Видео${r.access==='vip'?' · VIP':''}</small><strong>${esc(r.title)}</strong></span>`;
- const link=`<a class="${surface==='gallery'?'fm3-open':'pack-card'}" data-fox-video-open="${r.id}" aria-label="${esc('Открыть видео: '+r.title)}" href="${esc(clipLinks(r))}">${teaser(r)}${caption}</a>`;
+ const link=`<a class="${surface==='gallery'?'fm3-open':'pack-card'}" data-fox-video-open="${r.id}" aria-label="${esc('Открыть видео: '+r.title)}" href="${esc(clipLinks(r))}">${teaser(r,surface==='feed'||surface==='gallery')}${caption}</a>`;
  return surface==='home'?link:`<article class="${surface==='gallery'?'fm3-tile foxpack foxpack-inline':'lf-post foxpack'}" data-${surface==='gallery'?'g-card':'lf-post'}="${esc(record.id)}">${link}</article>`;
 }
 function refresh(force=false){
@@ -79,10 +143,11 @@ function sync(){
  if(tier()!==lastTier){const lost=lastTier>=3&&tier()<3;lastTier=tier();if(lost&&view?.vip)view.close();else if(lastTier>=3&&view?.vip)view.upgrade?.();}
  for(const node of root.querySelectorAll('[data-fox-media]')){
   const row=select(node.dataset.foxMedia);if(!row)continue;
-  const locked=!canView(row);
+  const locked=!canView(row)||playingCard?.node===node&&playingCard.denied===true;
   if(node.dataset.locked!==String(locked))node.dataset.locked=String(locked);
   if(!node.hasAttribute('data-observed')){node.setAttribute('data-observed','');io?.observe(node);}
  }
+ scheduleCard();
 }
 function modal(title){
  const d=el('dialog'),head=el('h2',title),close=el('button','Закрыть');d.className='fox-video-dialog';close.type='button';
@@ -101,8 +166,10 @@ function open(r,trigger,resume){
  const overlay=gallery.openVideo(trigger,{step(){},closed(){
   active=false;v.pause();v.removeAttribute('src');v.load();
   if(view?.overlay===overlay)view=null;
+  scheduleCard();
  }},resume);
  if(!overlay)return;
+ stopCard();
  view={overlay,vip:r.access==='vip',close,upgrade:()=>{if(active&&!full&&!lockedBox.hidden)void playback();}};
  gallery.paintCollection({video:true,title,label:'FOXIE Studio · Видео',meta:r.access==='vip'?'VIP':'Бесплатно',
   stage:'<video data-fox-video-stage muted playsinline preload="auto" aria-label="Видео"></video><div data-fox-video-gate class="fox-video-gate" hidden></div><button type="button" class="fox-video-tap-sound" hidden>Включить звук</button>',
@@ -151,10 +218,14 @@ function open(r,trigger,resume){
  const setControls=show=>{for(const t of [play,sound,seek.parentElement,time])t.hidden=!show;};
  function locked(){
   full=false;tapSound.hidden=true;setControls(false);retry.hidden=true;v.muted=true;v.loop=true;v.classList.add('fox-video-blur');
-  v.poster=mediaURL(r,'poster');v.src=mediaURL(r,'teaser');status.textContent='';lockedBox.hidden=false;
+  v.pause();v.poster=mediaURL(r,'poster');
+  const src=mediaURL(r,'teaser');
+  if(src&&!matchMedia('(prefers-reduced-motion: reduce)').matches){v.src=src;tryPlay();}
+  else if(v.hasAttribute('src')){v.removeAttribute('src');v.load();}
+  status.textContent='';lockedBox.hidden=false;
   const note=el('strong','Полный ролик доступен с VIP.');
   const club=el('button','Открыть FOXIE CLUB');
-  club.onclick=()=>close(()=>{location.hash='club';});lockedBox.replaceChildren(note,club);tryPlay();
+  club.onclick=()=>close(()=>{location.hash='club';});lockedBox.replaceChildren(note,club);
  }
  async function playback(reload=false){
   if(requesting||!active)return;requesting=true;retry.hidden=true;
@@ -180,10 +251,10 @@ function open(r,trigger,resume){
  stage?.focus({preventScroll:true});
  if(r.access==='free'||window.foxieAccount?.isSignedIn?.())void playback();else locked();
 }
-async function stage(file,slide=false){
+async function stage(file,slide=false,blur=slide){
  if(!file?.size||file.size>32*1024*1024||!/^video\/mp4$/.test(file.type))throw Error(messages.format);
  const {makeCoverPreview}=await import('./foxie-video-preview.mjs?v=slides1');
- const media=await makeCoverPreview(file,{mp4Only:true,blur:slide});
+ const media=await makeCoverPreview(file,{mp4Only:true,blur});
  const f=new FormData();f.append('full',file,'full.mp4');f.append('preview',media.preview,'loop.mp4');f.append('poster',media.poster,'poster.webp');
  if(slide)f.append('usage','collection');
  return (await req('stage',{method:'POST',body:f})).item;
@@ -194,7 +265,7 @@ function studio(){
  d.classList.add('fox-video-studio');const status=el('p'),list=el('div');status.setAttribute('role','status');
  const f=el('form');f.innerHTML='<label>Название <input name="title" maxlength="120" required></label><label>Файл MP4 <input name="video" type="file" accept=".mp4,video/mp4"></label><label>Назначение <select name="pack"><option value="">Отдельное видео</option></select></label><label>Доступ <select name="access"><option value="vip">VIP</option><option value="free">Бесплатно</option></select></label><button type="submit">Опубликовать видео</button>';
  d.append(status,f,list);d.showModal();
- let selected=null,selectedFile=null,busy=false;
+ let selected=null,selectedFile=null,selectedAccess=null,busy=false;
  f.elements.pack.onchange=()=>{f.elements.access.disabled=!!f.elements.pack.value;if(f.elements.pack.value)f.elements.access.value='vip';};
  window.foxieAccount.galleryPackRequest('studio').then(ask).then(r=>{for(const pack of (r.packs||[]))if(oid(pack.id)&&pack.status==='published'){const o=el('option',pack.data?.title||'Коллекция');o.value=pack.id;f.elements.pack.append(o);}}).catch(()=>{});
  function renderList(items){
@@ -244,7 +315,7 @@ function studio(){
   if(!title||!file&&!selected){status.textContent='Укажи название и выбери файл или черновик.';return;}
   const button=f.querySelector('button');busy=true;button.disabled=true;
   try{
-   if(file&&file!==selectedFile){status.textContent='Готовлю тизер и загружаю MP4…';selected=await stage(file);selectedFile=file;}
+   if(file&&(file!==selectedFile||access!==selectedAccess)){status.textContent='Готовлю превью и загружаю MP4…';selected=await stage(file,false,access==='vip');selectedFile=file;selectedAccess=access;}
    if(!d.open||!isAdmin())return;
    status.textContent='Публикую…';await req('publish',{method:'POST',body:{id:selected.id,title,packId,access}});
    status.textContent='Видео опубликовано.';selected=null;selectedFile=null;f.reset();f.elements.access.disabled=false;
@@ -315,17 +386,20 @@ window.foxieVideo=Object.freeze({coverForPack:id=>teaser(byPack.get(id)??{}),rec
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fox-video-open]');if(!b||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();e.stopPropagation();open(select(b.dataset.foxVideoOpen),b);},true);
 new MutationObserver(changes=>{
  for(const change of changes)for(const node of change.removedNodes)if(node.nodeType===1&&!node.isConnected){
-   if(node.matches('[data-fox-media]'))io?.unobserve(node);
-   for(const v of node.querySelectorAll('[data-fox-media]'))io?.unobserve(v);
+   if(node.matches('[data-fox-media]')){io?.unobserve(node);visibleCards.delete(node);}
+   for(const v of node.querySelectorAll('[data-fox-media]')){io?.unobserve(v);visibleCards.delete(v);}
+   if(playingCard&&!playingCard.node.isConnected)stopCard();
    for(const v of node.querySelectorAll('video'))if(!v.paused)v.pause();
  }
  schedule();
 }).observe(root,{childList:true,subtree:true});
 window.addEventListener('hashchange',schedule);
+window.addEventListener('scroll',()=>{if(visibleCards.size)scheduleCard();},{capture:true,passive:true});
+window.addEventListener('resize',scheduleCard,{passive:true});
 window.addEventListener('foxie:club-status-confirmed',schedule);
-window.addEventListener('foxie:club-session-cleared',()=>{if(view?.vip)view.close();schedule();});
+window.addEventListener('foxie:club-session-cleared',()=>{if(playingCard?.row.access==='vip')stopCard();if(view?.vip)view.close();schedule();});
 window.addEventListener('foxie:feed-account-change',schedule);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const v of root.querySelectorAll('[data-fox-media] video'))v.pause();else for(const node of root.querySelectorAll('[data-fox-media]')){io?.unobserve(node);io?.observe(node);}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCard();scheduleCard();if(document.hidden)for(const v of root.querySelectorAll('[data-fox-media] video'))v.pause();else for(const node of root.querySelectorAll('[data-fox-media]')){io?.unobserve(node);io?.observe(node);}});
 const deep=new URL(location.href).searchParams.get('video');
 if(oid(deep))void refresh(true)?.then(()=>open(select(deep)));
 schedule();
