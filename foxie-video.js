@@ -14,7 +14,10 @@ let rows=[],byPack=new Map(),job=null,loaded=0,frame=0,lastTier=-1,view,editor;
 function mediaURL(row,part){
  if(!oid(row.id))return '';
  const u='https://storage.yandexcloud.net/miafan-public-interface/studio-video/preview/'+row.id+'/'+(part==='poster'?'poster.webp':'loop.mp4');
- return row[part]===u?u:'';
+ if(row[part]!==u)return '';
+ // The owner refreshed the first frame of this already-public standalone clip.
+ if(part==='poster'&&row.id==='401073fc-3230-4eb7-a9b1-f59a116602e6'&&row.access==='free'&&row.packId===null)return '/assets/video-posters/401073fc-first-frame-v1.webp';
+ return u;
 }
 function signedURL(value,id){
  try{const u=new URL(value);return u.origin==='https://storage.yandexcloud.net'&&u.pathname==='/miafan-studio-private/studio-video/original/'+id+'/full.mp4'&&u.searchParams.get('X-Amz-Expires')==='60'&&u.searchParams.has('X-Amz-Signature')?u.href:'';}catch{return '';}
