@@ -12661,12 +12661,14 @@ mrClose=function(back=true){
   }
   function end(){
     const y=snapshot,collection=session?.collection;
+    const videoParent=session?.videoParent?.collection;
     const next=afterClose;afterClose=null;closing=false;
     if(overlay?.open){overlay.querySelector('video')?.pause();overlay.close();overlay.setAttribute('aria-labelledby','fm3-dialog-title');overlay.replaceChildren();}
     if(document.fullscreenElement===overlay)document.exitFullscreen?.().catch(()=>{});
     clearInterval(rightsTimer);rightsTimer=undefined;session=null;gesture=null;snapshot=null;
     document.documentElement.classList.remove('fm3-modal-open');
     collection?.closed?.();
+    if(videoParent&&videoParent!==collection)videoParent.closed?.();
     if(y&&y.origin===route()&&!next){
       if(route()==='gallery'&&(state.tab==='fav'||state.tab==='personal'||state.access==='fav'))update(null,true);
       requestAnimationFrame(()=>{
@@ -12683,6 +12685,14 @@ mrClose=function(back=true){
     if(history.state?.fm3Layer)history.back();else end();
   }
   addEventListener('popstate',e=>{
+    if(overlay?.open&&session?.videoParent&&e.state?.fm3Layer&&!e.state.fm3Video){
+      const old=session,next=afterClose;afterClose=null;closing=false;
+      old.collection?.closed?.();session=old.videoParent;overlay.classList.remove('fm3-video-view');
+      if(next){close(next);return;}
+      old.resume?.();
+      if(old.from?.isConnected)old.from.focus({preventScroll:true});
+      return;
+    }
     if(overlay?.open&&!e.state?.fm3Layer)end();
     else if(!overlay?.open&&e.state?.fm3Layer)history.replaceState({...e.state,fm3Layer:null},'',location.href);
   });
@@ -12723,8 +12733,20 @@ mrClose=function(back=true){
     overlay.classList.add('fm3-collection-view');
     return overlay;
   }
-  function paintCollection({title,label,meta,position='',stage='',actions='',film='',nav=[],panel=''}){
-    if(!session?.collection||!overlay?.open)return;
+  function openVideo(button,controller,resume){
+    if(overlay?.open){
+      if(!session?.collection||session.video||typeof resume!=='function')return null;
+      history.pushState({...history.state,fm3Video:true},'',location.href);
+      session={collection:controller,clean:false,zoom:1,video:true,videoParent:session,from:button,resume};
+    }else{
+      if(!openCollection(button,controller))return null;
+      session.video=true;
+    }
+    overlay.classList.add('fm3-video-view');
+    return overlay;
+  }
+  function paintCollection({title,label,meta,position='',stage='',actions='',film='',nav=[],panel='',video=false}){
+    if(!session?.collection||!overlay?.open||Boolean(session.video)!==video)return;
     const [prev,next]=nav;
     if(panel)session.clean=false;
     overlay.innerHTML=`<div class="fm3-viewer"><header class="fm3-view-head">${btn('‹ Назад','dismiss')}<span>${esc(position)}</span>${btn('⛶','fullscreen','','fm3-fullscreen')}${btn('×','dismiss','','fm3-close')}</header>
@@ -12912,7 +12934,7 @@ mrClose=function(back=true){
     if(!active()&&overlay?.open)close();
     if(route()==='gallery'||route().startsWith('art-'))render(false);
   });
-  window.fm2Gallery={active,render:gallery,detail,view,openCollection,paintCollection,closeCollection(next){if(!session?.collection)return false;close(next);return true;},openClubWorks(){
+  window.fm2Gallery={active,render:gallery,detail,view,openCollection,openVideo,paintCollection,closeCollection(next){if(!session?.collection)return false;close(next);return true;},openClubWorks(){
     Object.assign(state,{tab:'exclusive',access:'club',hero:[],heroMulti:false,q:'',type:'',collection:'',tag:'',order:'new',settings:false});
     shown=bat;if(route()==='gallery'){render(false);scrollTo({top:0,behavior:'instant'});}else go('gallery');
   },refreshStudio(){
@@ -16204,5 +16226,5 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
  for(const e of ['foxie:feed-account-change','foxie:club-session-cleared','foxie:club-access-changed'])addEventListener(e,reset);
  queue();
 })();
-</script><script defer src="./foxie-public-search.js?v=2"></script><link rel="stylesheet" href="./foxie-gallery-packs.css?v=video-release1"><script defer src="./foxie-gallery-packs.js?v=video-release1"></script><script defer src="./foxie-video.js?v=1"></script><script defer src="./foxie-gallery-manage.js?v=1"></script>
+</script><script defer src="./foxie-public-search.js?v=2"></script><link rel="stylesheet" href="./foxie-gallery-packs.css?v=video-screen1"><script defer src="./foxie-gallery-packs.js?v=video-screen1"></script><script defer src="./foxie-video.js?v=2"></script><script defer src="./foxie-gallery-manage.js?v=1"></script>
 <style>#foxie-offline-hint{position:fixed;z-index:1100;inset:auto 12px calc(5rem + env(safe-area-inset-bottom)) 12px;margin:0 auto;width:max-content;max-width:calc(100% - 24px);padding:8px 13px;border:1px solid #5b4864;border-radius:12px;background:#1a1521;color:#f8edf7;font:14px/1.35 system-ui;box-sizing:border-box;pointer-events:none}</style><p id="foxie-offline-hint" role="status" hidden>Нет подключения к интернету.</p><script>(()=>{const el=document.querySelector('#foxie-offline-hint');const update=()=>{el.hidden=navigator.onLine;};addEventListener('online',update);addEventListener('offline',update);update();})();</script><script>(()=>{let timer;const refresh=()=>{clearTimeout(timer);timer=setTimeout(()=>dispatchEvent(new Event('foxie:studio-public-change')),130);};addEventListener('online',refresh);})();</script></body></html>

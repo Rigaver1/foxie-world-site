@@ -76,7 +76,7 @@ function sync(){
   const neighbor=root.querySelector('[data-pack-route=home],[data-bd-section=feed],.fx44-home-feed');
   if(neighbor)neighbor.after(block);else root.append(block);
  }else if(r!=='home')home?.remove();
- if(tier()!==lastTier){lastTier=tier();if(view?.open&&view.dataset.vip==='true'&&lastTier<3)view.close();}
+ if(tier()!==lastTier){const lost=lastTier>=3&&tier()<3;lastTier=tier();if(lost&&view?.vip)view.close();else if(lastTier>=3&&view?.vip)view.upgrade?.();}
  for(const node of root.querySelectorAll('[data-fox-media]')){
   const row=select(node.dataset.foxMedia);if(!row)continue;
   const locked=!canView(row);
@@ -90,35 +90,75 @@ function modal(title){
  close.addEventListener('click',()=>d.close());d.append(head,close);document.body.append(d);
  d.addEventListener('close',()=>d.remove(),{once:true});return d;
 }
-function open(r){
- if(!r)return;view?.close();const d=modal(r.title||'Видео коллекции');view=d;
- d.dataset.vip=String(r.access==='vip');
- const v=el('video'),status=el('p'), retry=el('button','Повторить');status.setAttribute('role','status');
- v.controls=true;v.playsInline=true;v.preload='metadata';v.hidden=true;v.poster=mediaURL(r,'poster');retry.hidden=true;d.append(v,status,retry);d.showModal();
- let refreshed=false,requesting=false;
- const locked=()=>{
-   v.className='fox-video-blur';v.src=mediaURL(r,'teaser');v.muted=true;v.loop=true;v.controls=false;v.hidden=false;
-   status.textContent='Полный ролик доступен с VIP.';
-   const club=el('button','Открыть FOXIE CLUB');club.onclick=()=>{d.close();location.hash='club';};status.append(' ',club);
-   void v.play().catch(()=>{});
- };
+function open(r,trigger,resume){
+ if(!r||view||(typeof window.fm2Gallery?.openVideo!=='function'))return;
+ const gallery=window.fm2Gallery;
+ const title=r.title||'Видео коллекции';
+ let active=true,refreshed=false,requesting=false,full=false;
+ const close=next=>gallery.closeCollection(next);
+ const overlay=gallery.openVideo(trigger,{step(){},closed(){
+  active=false;v.pause();v.removeAttribute('src');v.load();
+  if(view?.overlay===overlay)view=null;
+ }},resume);
+ if(!overlay)return;
+ view={overlay,vip:r.access==='vip',close,upgrade:()=>{if(active&&!full&&!lockedBox.hidden)void playback();}};
+ gallery.paintCollection({video:true,title,label:'FOXIE Studio · Видео',meta:r.access==='vip'?'VIP':'Бесплатно',
+  stage:'<video data-fox-video-stage autoplay muted playsinline preload="auto" aria-label="Видео"></video><div data-fox-video-gate class="fox-video-gate" hidden></div>',
+  actions:'<button type="button" data-fox-play hidden>Пауза</button><button type="button" data-fox-sound hidden>Включить звук</button><label class="fox-video-seek" hidden>Перемотка <input type="range" min="0" max="0" step="0.05" value="0" aria-label="Перемотка видео"></label><output data-fox-time hidden></output><p data-fox-status role="status"></p><button type="button" data-fox-retry hidden>Повторить</button>'});
+ const v=overlay.querySelector('[data-fox-video-stage]'),status=overlay.querySelector('[data-fox-status]'),lockedBox=overlay.querySelector('[data-fox-video-gate]');
+ const retry=overlay.querySelector('[data-fox-retry]'),play=overlay.querySelector('[data-fox-play]'),sound=overlay.querySelector('[data-fox-sound]');
+ const seek=overlay.querySelector('.fox-video-seek input'),time=overlay.querySelector('[data-fox-time]');
+ const fmt=t=>Number.isFinite(t)?Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0'):'0:00';
+ let scrubbing=false;
+ function controls(){
+  play.textContent=v.paused?'Воспроизвести':'Пауза';
+  sound.textContent=v.muted?'Включить звук':'Выключить звук';
+  if(Number.isFinite(v.duration)){
+   seek.max=String(v.duration);if(!scrubbing)seek.value=String(v.currentTime);
+   time.textContent=fmt(v.currentTime)+' / '+fmt(v.duration);
+  }
+ }
+ for(const event of ['playing','pause','ended','loadedmetadata','timeupdate','volumechange'])v.addEventListener(event,controls);
+ play.onclick=()=>{if(v.paused)void v.play().catch(()=>{status.textContent='Нажми «Воспроизвести», чтобы продолжить.';});else v.pause();};
+ sound.onclick=()=>{v.muted=!v.muted;if(v.paused)void v.play().catch(()=>{v.muted=true;});};
+ seek.addEventListener('pointerdown',()=>{scrubbing=true;});
+ seek.addEventListener('pointercancel',()=>{scrubbing=false;});
+ seek.addEventListener('change',()=>{if(Number.isFinite(v.duration))v.currentTime=Number(seek.value);scrubbing=false;});
+ seek.addEventListener('input',()=>{time.textContent=fmt(Number(seek.value))+' / '+fmt(v.duration);});
+ function tryPlay(){
+  void v.play().catch(()=>{if(active&&v.paused&&full){status.textContent='Браузер ждёт нажатия «Воспроизвести».';controls();}});
+ }
+ v.muted=true;
+ const setControls=show=>{for(const t of [play,sound,seek.parentElement,time])t.hidden=!show;};
+ function locked(){
+  full=false;setControls(false);retry.hidden=true;v.muted=true;v.loop=true;v.classList.add('fox-video-blur');
+  v.poster=mediaURL(r,'poster');v.src=mediaURL(r,'teaser');status.textContent='';lockedBox.hidden=false;
+  const note=el('strong','Полный ролик доступен с VIP.');
+  const club=el('button','Открыть FOXIE CLUB');
+  club.onclick=()=>close(()=>{location.hash='club';});lockedBox.replaceChildren(note,club);tryPlay();
+ }
  async function playback(reload=false){
-  if(requesting||!d.open)return;requesting=true;retry.hidden=true;
+  if(requesting||!active)return;requesting=true;retry.hidden=true;
   const pos=reload?v.currentTime:0;
   try{
    status.textContent='Подключаю видео…';
    const q=r.access==='free'?await get('play?id='+r.id):await req('play?id='+r.id);
    const src=signedURL(q.url,r.id);if(!src)throw Error('Видео недоступно.');
-   if(!d.open)return;
-   if(pos)v.addEventListener('loadedmetadata',()=>{if(d.open&&Number.isFinite(v.duration))v.currentTime=Math.min(pos,v.duration);},{once:true});
-   v.src=src;v.hidden=false;status.textContent='';
-   if(reload)void v.play().catch(()=>{});
-  }catch(e){if(d.open){if([401,403].includes(e.status))locked();else{status.textContent=e.message;retry.hidden=false;}}}
+   if(!active)return;
+   if(pos)v.addEventListener('loadedmetadata',()=>{if(active&&Number.isFinite(v.duration))v.currentTime=Math.min(pos,v.duration);},{once:true});
+   full=true;lockedBox.hidden=true;v.loop=false;v.classList.remove('fox-video-blur');v.poster=mediaURL(r,'poster');
+   setControls(true);v.src=src;status.textContent='';controls();tryPlay();
+  }catch(e){if(active){if([401,403].includes(e.status))locked();else{status.textContent=e.message;retry.hidden=false;}}}
   finally{requesting=false;}
  }
- v.addEventListener('error',()=>{if(!d.open||!v.controls)return;if(!refreshed){refreshed=true;void playback(true);}else{status.textContent='Не удалось загрузить видео.';retry.hidden=false;}});
- retry.onclick=()=>{refreshed=false;void playback(true);};
- d.addEventListener('close',()=>{v.pause();v.removeAttribute('src');v.load();},{once:true});
+ v.addEventListener('error',()=>{
+  if(!active)return;
+  if(full&&!refreshed){refreshed=true;void playback(true);}
+  else {status.textContent='Не удалось загрузить видео.';retry.hidden=false;}
+ });
+ retry.onclick=()=>{refreshed=false; if(full||r.access==='free'||window.foxieAccount?.isSignedIn?.())void playback(true);else locked();};
+ v.addEventListener('click',()=>overlay.querySelector('.fm3-stage')?.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})));
+ overlay.querySelector('[data-g-action="dismiss"]')?.focus({preventScroll:true});
  if(r.access==='free'||window.foxieAccount?.isSignedIn?.())void playback();else locked();
 }
 async function stage(file){
@@ -168,8 +208,8 @@ function studio(){
  d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});d.querySelector('button').addEventListener('click',e=>{if(busy)e.stopImmediatePropagation();},{capture:true});
  void update().catch(e=>status.textContent=e.message);
 }
-window.foxieVideo=Object.freeze({coverForPack:id=>teaser(byPack.get(id)??{}),records,standaloneTile,openCover:id=>open(byPack.get(id)),hasPack:id=>byPack.has(id)});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-fox-video-open]');if(!b||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();e.stopPropagation();open(select(b.dataset.foxVideoOpen));},true);
+window.foxieVideo=Object.freeze({coverForPack:id=>teaser(byPack.get(id)??{}),records,standaloneTile,openCover:(id,trigger,resume)=>open(byPack.get(id),trigger,resume),hasPack:id=>byPack.has(id)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-fox-video-open]');if(!b||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();e.stopPropagation();open(select(b.dataset.foxVideoOpen),b);},true);
 new MutationObserver(changes=>{
  for(const change of changes)for(const node of change.removedNodes)if(node.nodeType===1&&!node.isConnected){
    if(node.matches('[data-fox-media]'))io?.unobserve(node);
@@ -180,7 +220,7 @@ new MutationObserver(changes=>{
 }).observe(root,{childList:true,subtree:true});
 window.addEventListener('hashchange',schedule);
 window.addEventListener('foxie:club-status-confirmed',schedule);
-window.addEventListener('foxie:club-session-cleared',()=>{if(view?.dataset.vip==='true')view.close();schedule();});
+window.addEventListener('foxie:club-session-cleared',()=>{if(view?.vip)view.close();schedule();});
 window.addEventListener('foxie:feed-account-change',schedule);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const v of root.querySelectorAll('[data-fox-media] video'))v.pause();else for(const node of root.querySelectorAll('[data-fox-media]')){io?.unobserve(node);io?.observe(node);}});
 const deep=new URL(location.href).searchParams.get('video');
