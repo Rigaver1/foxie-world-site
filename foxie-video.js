@@ -175,6 +175,8 @@ function open(r,trigger,resume){
   stage:'<video data-fox-video-stage muted playsinline preload="auto" aria-label="Видео"></video><div data-fox-video-gate class="fox-video-gate" hidden></div><button type="button" class="fox-video-tap-sound" hidden>Включить звук</button>',
   actions:'<button type="button" data-fox-play hidden>Пауза</button><button type="button" data-fox-sound hidden>Включить звук</button><label class="fox-video-seek" hidden>Перемотка <input type="range" min="0" max="0" step="0.05" value="0" aria-label="Перемотка видео"></label><output data-fox-time hidden></output><p data-fox-status role="status"></p><button type="button" data-fox-retry hidden>Повторить</button>'});
  const v=overlay.querySelector('[data-fox-video-stage]'),status=overlay.querySelector('[data-fox-status]'),lockedBox=overlay.querySelector('[data-fox-video-gate]');
+ v.poster=mediaURL(r,'poster');
+ v.classList.toggle('fox-video-blur',r.access==='vip');
  const retry=overlay.querySelector('[data-fox-retry]'),play=overlay.querySelector('[data-fox-play]'),sound=overlay.querySelector('[data-fox-sound]');
  const tapSound=overlay.querySelector('.fox-video-tap-sound');
  const stage=overlay.querySelector('.fm3-stage');
@@ -335,6 +337,8 @@ function slideMarkup(r){
 }
 function mountSlide(r,stage){
  const v=stage?.querySelector('[data-fox-pack-video]');if(!v||!visible(r))return ()=>{};
+ v.poster=mediaURL(r,'poster');
+ v.classList.toggle('fox-video-blur',r.access==='vip');
  const gate=stage.querySelector('[data-fox-slide-gate]'),repair=stage.querySelector('[data-fox-slide-repair]'),btn=repair.querySelector('button');
  const preferredSound=navigator.userActivation?.hasBeenActive===true;
  let alive=true,seq=0,locked=true;
