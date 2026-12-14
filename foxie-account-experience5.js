@@ -609,7 +609,17 @@ async function studioLaunchArchive(action,input={}){
  }
  return row;
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({galleryPackRequest,studioVideoRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
+async function visitorSummary(){
+ if(location.origin!=='https://miafan.ru'||API.replace(/\/$/,'')!==STUDIO_ORIGIN||!admin())throw Error('Статистика недоступна.');
+ const active=current,ticket=epoch;
+ const r=await fetch(STUDIO_ORIGIN+'/functions/v1/foxie-visitors/summary',{headers:{Authorization:'Bearer '+active.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(14000)});
+ if(ticket!==epoch||active!==current||!admin())throw Error('Сессия поменялась.');
+ if(!r.ok)throw Object.assign(Error('Статистика недоступна.'),{status:r.status});
+ const data=await r.json();
+ if(ticket!==epoch||active!==current||!admin())throw Error('Сессия поменялась.');
+ return data;
+}
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({visitorSummary,galleryPackRequest,studioVideoRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function openRegistration(el){
