@@ -195,6 +195,18 @@ async function galleryPackRequest(path,body){
  if(ticket!==epoch||active&&active!==current||studio&&!admin())throw Error('Сессия поменялась. Повтори действие.');
  return r;
 }
+async function studioVideoRequest(url,{method='GET',body}={}){
+ if(location.origin!=='https://miafan.ru'||API.replace(/\/$/,'')!==STUDIO_ORIGIN)throw Error('Видео недоступно.');
+ const uuid='[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
+ const route=String(url),upload=route==='stage';
+ const path=method==='GET'?new RegExp('^(?:list|(?:preview|play)\\?id='+uuid+')$'):method==='POST'?/^(?:stage|publish|archive)$/:null;
+ if(!path?.test(route)||upload&&!(body instanceof FormData)||route.startsWith('play?')&&!isSignedIn()||!route.startsWith('play?')&&!admin())throw Error('Войди с подходящими правами.');
+ const active=current,ticket=epoch,h=new Headers({Authorization:'Bearer '+active.token});
+ if(body!==undefined&&!upload)h.set('Content-Type','application/json');
+ const r=await fetch(STUDIO_ORIGIN+'/functions/v1/foxie-video-studio/'+route,{method,headers:h,body:upload?body:body===undefined?undefined:JSON.stringify(body),credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(upload?95000:20000)});
+ if(ticket!==epoch||active!==current||!route.startsWith('play?')&&!admin())throw Error('Сессия поменялась. Повтори действие.');
+ return r;
+}
 async function studioRequest(path,{method='GET',body,headers,onUploadProgress,signal}={}){
  const endpoint=studioPath(path,method), browserBase=studioDestination();
  const base=browserBase===STUDIO_EDGE&&endpoint.startsWith('studio/interface/')
@@ -597,7 +609,7 @@ async function studioLaunchArchive(action,input={}){
  }
  return row;
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({galleryPackRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({galleryPackRequest,studioVideoRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function openRegistration(el){

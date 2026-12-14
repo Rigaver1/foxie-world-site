@@ -3668,6 +3668,7 @@ html body dialog.fm3-studio-teaser-view.fm3-clean .fx5-lock-view{visibility:hidd
  window.foxieClubLockDesign=Object.freeze({copy,action});
 })();
 </script><meta name="foxie-nick-auth" content="enabled">
+<meta name="foxie-video-release" content="enabled">
 </head><body><div id="foxie-startup" role="status" aria-label="Загрузка FOXIE"><svg aria-hidden="true" focusable="false" viewBox="0 0 64 64">
  <path fill="currentColor" d="M9 10l15 10a24 24 0 0 1 16 0L55 10l-2 23c-3 15-13 18-21 23C24 51 14 48 11 33z"/>
  <path fill="#08080b" d="M15 17l3 13 6-7zm34 0-3 13-6-7zM20 33q7-1 9 5-6 2-9-5zm24 0q-7-1-9 5 6 2 9-5zM28 45q4-3 8 0l-4 4z"/>
@@ -12358,7 +12359,7 @@ mrClose=function(back=true){
   }
   const singleArtList=()=>foxPublicServerOnly?(window.foxieGalleryStudio?.records()||[]):[...new Map([...(window.foxieGalleryStudio?.records()||[]),...foxContentRepository.published(['arts'])].map(a=>[a.id,a])).values()];
   const isPack=a=>a?.galleryPack===true;
-  const artList=()=>[...singleArtList(),...(window.foxieGalleryPacks?.galleryRecords?.()??[])];
+  const artList=()=>[...singleArtList(),...(window.foxieGalleryPacks?.galleryRecords?.()??[]),...(window.foxieVideo?.records?.()??[])];
   const collection=a=>[...sources(a.collection),...sources(a.collections),...sources(a.collectionId),...sources(a.collectionIds),...sources(a.series)];
   const facets=(list,selector)=>[...new Set(list.flatMap(selector).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
   const text=a=>[a.title,a.desc,a.hero,...sources(a.heroes),...collection(a),...sources(a.tags)].map(norm).join(' ');
@@ -12400,7 +12401,7 @@ mrClose=function(back=true){
       (window.foxieGalleryManage?.match(a)??true)&&
       (state.tab!=='fav'||foxUserRepository.has('artFavorite',a.id))&&
       (!selected.length||selected.some(h=>linked(a,h)))&&
-      (!state.access||itemRight(a,state.access))&&(!state.type||(isPack(a)?state.type==='Иллюстрация':bundle(a)?bundleParts(a).some(x=>recordKind(x)==='arts'&&ivType(x)===state.type):ivType(a)===state.type))&&
+      (!state.access||itemRight(a,state.access))&&(!state.type||(isPack(a)?state.type===(a.foxVideo?'Видео':'Иллюстрация'):bundle(a)?bundleParts(a).some(x=>recordKind(x)==='arts'&&ivType(x)===state.type):ivType(a)===state.type))&&
       (!state.collection||[...collection(a),...bundleParts(a).flatMap(collection)].some(x=>norm(x)===norm(state.collection)))&&
       (!state.tag||[...sources(a.tags),...bundleParts(a).flatMap(x=>sources(x.tags))].some(x=>norm(x)===norm(state.tag)))&&
       query.every(token=>[text(a),...bundleParts(a).map(text)].join(' ').includes(token))
@@ -14719,7 +14720,7 @@ const root=()=>document.getElementById('lf2'),app=document.getElementById('app')
 const state={mode:'Новое',hero:'',cat:'Все',q:'',sort:'new',tag:'',collection:'',layout:'list',auto:true,count:5};const seen=new Set(),slides=new Map();let rows=[],obs,views,vidObs,prior='',scrollPos=0,dialog,modalOrigin,story=null;const pagesize=5;
 const post=id=>foxContentRepository.catalog('posts',id)||rows.find(p=>p.id===id)||null, target=p=>foxContentRepository.find(p.target), rights=x=>foxEntitlement(x), type=x=>recordKind(x), date=p=>{const raw=p?.publishedAt??p?.releaseAt??p?.createdAt??p?.date??'';if(typeof raw==='number'&&Number.isFinite(raw))return raw;const parsed=Date.parse(raw);return Number.isFinite(parsed)?parsed:0;};
 const sourcePosts=()=>{if(foxPublicServerOnly)return window.foxieLivingFeedServer?.posts()||[];const explicit=foxContentRepository.published(['posts']).filter(p=>!p.designDemo);const linked=new Set(explicit.map(p=>p.target).filter(Boolean));const chapters=foxContentRepository.published(['chapters']).filter(c=>!c.archived&&!c.draft&&c.status==='published'&&!linked.has(c.id)&&Array.isArray(c.pages)&&c.pages.length);const generated=chapters.map(c=>({id:'feed-'+c.id,title:c.title,type:'Новая глава',image:foxMangaChapterCover(c),desc:c.desc||'',target:c.id,hero:c.hero||'',heroes:Array.isArray(c.heroes)?c.heroes:(c.hero?[c.hero]:[]),author:'FOXIE Studio',authorRole:'team',teamPost:true,publishedAt:c.publishedAt||c.createdAt,createdAt:c.publishedAt||c.createdAt,date:c.date,feedGenerated:true}));const remote=window.foxieLivingFeedServer?.posts()||[], ids=new Set(remote.map(p=>p.id));return [...explicit.filter(p=>!ids.has(p.id)),...generated.filter(p=>!ids.has(p.id)),...remote].filter(p=>date(p)<=Date.now()&&(!p.target||!target(p)||foxPublic(target(p))));};
-const getPosts=()=>[...sourcePosts(),...(window.foxieGalleryPacks?.feedRecords?.()??[])];
+const getPosts=()=>[...sourcePosts(),...(window.foxieGalleryPacks?.feedRecords?.()??[]),...(window.foxieVideo?.records?.()??[])];
 const people=p=>heroes.filter(h=>foxHeroLinked(p,h,p.hero||postHero(p))||[p.author,p.authorHero].includes(h[0])||p.authorHero===h[1]||(target(p)&&foxHeroLinked(target(p),h)));
 const author=p=>p.authorRole==='team'||p.teamPost||p.author==='FOXIE Studio'?null:heroes.find(h=>[p.author,p.authorHero].includes(h[0])||p.authorHero===h[1])||(!p.author&&kind(p)==='Иллюстрации'?people(p)[0]:null);
 const kind=p=>{if(p.serverFeed===true)return p.serverKind==='chapter'?'Манга':p.serverKind==='news'?'Новости':'Иллюстрации';const t=target(p),k=t&&type(t),s=(String(p.type||'')+' '+String(p.category||'')+' '+String(p.title||'')).toLocaleLowerCase('ru');return /закулисье|процесс|behind/i.test(s)?'Закулисье':k==='chapters'||p.target==='manga'||/манга|глава/i.test(s)?'Манга':k==='arts'||/арт|иллюстрац|gif|видео/i.test(s)?'Иллюстрации':k==='products'||p.target==='shop'||/коллекц|подборк|каталог|набор/i.test(s)?'Коллекции':'Новости'};
@@ -16081,7 +16082,7 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
 #app .roy-kicker .foxie-brand-mark{width:30px;height:32px}
 @media(max-width:360px){body>header nav #logo.foxie-brand-wide{width:95px!important}}
 </style>
-<script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script><link rel="stylesheet" href="./foxie-interface-editor.css?v=stage1"><script type="module" src="./foxie-interface-bootstrap.mjs?v=max1"></script><script src="./foxie-account-experience5.js?v=studio-cover1"></script><script defer src="./vk-donut-pilot/panel-commercial.js?v=12"></script><script src="./foxie-studio-art-news.js?v=preview-back1"></script><link rel="stylesheet" href="./foxie-club-members.css?v=2"><script src="./foxie-club-members.js?v=2"></script><script src="./foxie-gallery-studio.js?v=lock8"></script><script src="./foxie-living-feed-experience5.js?v=4"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=preview-back1"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=preview-back1"></script><script src="./foxie-studio-content.js?v=content3"></script><script src="./foxie-shop-load.js?v=experience5.5"></script><script src="./foxie-hero-content.js?v=experience5.5"></script><script id="foxie-club-catalog-v3">(()=>{
+<script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script><link rel="stylesheet" href="./foxie-interface-editor.css?v=stage1"><script type="module" src="./foxie-interface-bootstrap.mjs?v=max1"></script><script src="./foxie-account-experience5.js?v=video-release1"></script><script defer src="./vk-donut-pilot/panel-commercial.js?v=12"></script><script src="./foxie-studio-art-news.js?v=preview-back1"></script><link rel="stylesheet" href="./foxie-club-members.css?v=2"><script src="./foxie-club-members.js?v=2"></script><script src="./foxie-gallery-studio.js?v=lock8"></script><script src="./foxie-living-feed-experience5.js?v=4"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=preview-back1"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=preview-back1"></script><script src="./foxie-studio-content.js?v=content3"></script><script src="./foxie-shop-load.js?v=experience5.5"></script><script src="./foxie-hero-content.js?v=experience5.5"></script><script id="foxie-club-catalog-v3">(()=>{
  const root=document.getElementById('app');
  if(!root)return;
  const uid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -16203,5 +16204,5 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
  for(const e of ['foxie:feed-account-change','foxie:club-session-cleared','foxie:club-access-changed'])addEventListener(e,reset);
  queue();
 })();
-</script><script defer src="./foxie-public-search.js?v=2"></script><link rel="stylesheet" href="./foxie-gallery-packs.css?v=cover-fit1"><script defer src="./foxie-gallery-packs.js?v=cover-fit1"></script><script defer src="./foxie-gallery-manage.js?v=1"></script>
+</script><script defer src="./foxie-public-search.js?v=2"></script><link rel="stylesheet" href="./foxie-gallery-packs.css?v=video-release1"><script defer src="./foxie-gallery-packs.js?v=video-release1"></script><script defer src="./foxie-video.js?v=1"></script><script defer src="./foxie-gallery-manage.js?v=1"></script>
 <style>#foxie-offline-hint{position:fixed;z-index:1100;inset:auto 12px calc(5rem + env(safe-area-inset-bottom)) 12px;margin:0 auto;width:max-content;max-width:calc(100% - 24px);padding:8px 13px;border:1px solid #5b4864;border-radius:12px;background:#1a1521;color:#f8edf7;font:14px/1.35 system-ui;box-sizing:border-box;pointer-events:none}</style><p id="foxie-offline-hint" role="status" hidden>Нет подключения к интернету.</p><script>(()=>{const el=document.querySelector('#foxie-offline-hint');const update=()=>{el.hidden=navigator.onLine;};addEventListener('online',update);addEventListener('offline',update);update();})();</script><script>(()=>{let timer;const refresh=()=>{clearTimeout(timer);timer=setTimeout(()=>dispatchEvent(new Event('foxie:studio-public-change')),130);};addEventListener('online',refresh);})();</script></body></html>
