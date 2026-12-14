@@ -258,7 +258,7 @@ function open(r,trigger,resume){
 }
 async function stage(file,slide=false,blur=slide){
  if(!file?.size||file.size>32*1024*1024||!/^video\/mp4$/.test(file.type))throw Error(messages.format);
- const {makeCoverPreview}=await import('./foxie-video-preview.mjs?v=slides1');
+ const {makeCoverPreview}=await import('./foxie-video-preview.mjs?v=sharp-poster1');
  const media=await makeCoverPreview(file,{mp4Only:true,blur});
  const f=new FormData();f.append('full',file,'full.mp4');f.append('preview',media.preview,'loop.mp4');f.append('poster',media.poster,'poster.webp');
  if(slide)f.append('usage','collection');

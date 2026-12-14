@@ -1,4 +1,28 @@
 const MAX=500*1024;
+const MAX_POSTER=256*1024;
+const MAX_POSTER_SIDE=1440;
+const webp=(canvas,quality)=>new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));
+
+async function makePoster(video,w,h){
+ const frame=document.createElement('canvas');
+ try{
+  for(const maxSide of [MAX_POSTER_SIDE,1200,960,768,576,384]){
+   const scale=Math.min(1,maxSide/Math.max(w,h));
+   const width=Math.max(1,Math.round(w*scale)),height=Math.max(1,Math.round(h*scale));
+   if(frame.width===width&&frame.height===height&&maxSide!==MAX_POSTER_SIDE)continue;
+   frame.width=width;frame.height=height;
+   const ctx=frame.getContext('2d',{alpha:false});
+   ctx.imageSmoothingQuality='high';
+   ctx.drawImage(video,0,0,width,height);
+   for(const quality of [.91,.84,.77]){
+    const blob=await webp(frame,quality);
+    if(!blob?.size||blob.type!=='image/webp')throw Error('Не удалось подготовить кадр для обложки.');
+    if(blob.size<=MAX_POSTER)return blob;
+   }
+  }
+  throw Error('Не удалось сохранить обложку в пределах 256 КБ.');
+ }finally{frame.width=frame.height=0;}
+}
 function waitFor(element,name,ms){
  return new Promise((ok,fail)=>{
   const finish=err=>{clearTimeout(timer);element.removeEventListener(name,yes);element.removeEventListener('error',no);err?fail(err):ok();};
@@ -29,7 +53,8 @@ export async function makeCoverPreview(file,{mp4Only=false,blur=false}={}){
    else c.drawImage(v,0,0,canvas.width,canvas.height);
   };
   draw();
-  const poster=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.78));
+  // The public VIP poster must only contain the already blurred pixels.
+  const poster=low?await webp(canvas,.78):await makePoster(v,w,h);
   if(!poster||poster.type!=='image/webp')throw Error('Не удалось подготовить кадр для обложки.');
   stream=canvas.captureStream(18);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:570000});
   const chunks=[];
