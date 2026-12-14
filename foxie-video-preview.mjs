@@ -31,7 +31,7 @@ function waitFor(element,name,ms){
   element.addEventListener(name,yes,{once:true});element.addEventListener('error',no,{once:true});
  });
 }
-export async function makeCoverPreview(file,{mp4Only=false,blur=false}={}){
+export async function makeCoverPreview(file,{mp4Only=false,blur=false,privatePoster=false}={}){
  if(document.hidden)throw Error('Открой вкладку Studio и оставь её активной.');
  const mime=(mp4Only?['video/mp4;codecs=avc1.42001f','video/mp4']:['video/mp4;codecs=avc1.42001f','video/webm;codecs=vp8','video/webm']).find(t=>globalThis.MediaRecorder?.isTypeSupported(t));
  if(!mime||!HTMLCanvasElement.prototype.captureStream)throw Error('Для подготовки тизера открой Studio в современном Chrome или Edge.');
@@ -54,7 +54,8 @@ export async function makeCoverPreview(file,{mp4Only=false,blur=false}={}){
   };
   draw();
   // The public VIP poster must only contain the already blurred pixels.
-  const poster=low?await webp(canvas,.78):await makePoster(v,w,h);
+  const firstFrame=!low||privatePoster?await makePoster(v,w,h):null;
+  const poster=low?await webp(canvas,.78):firstFrame;
   if(!poster||poster.type!=='image/webp')throw Error('Не удалось подготовить кадр для обложки.');
   stream=canvas.captureStream(18);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:570000});
   const chunks=[];
@@ -75,7 +76,7 @@ export async function makeCoverPreview(file,{mp4Only=false,blur=false}={}){
   const preview=await recording;
   if(document.hidden)throw Error('Вкладка была свёрнута. Повтори загрузку, оставив Studio открытой.');
   if(!preview.size||preview.size>MAX)throw Error('Тизер получился больше 500 КБ. Попробуй более короткий ролик.');
-  return {preview,poster,width:w,height:h};
+  return {preview,poster,sharp:low?firstFrame:null,width:w,height:h};
  }finally{
   clearInterval(timer);if(rec?.state==='recording')rec.stop();stream?.getTracks().forEach(x=>x.stop());
   v.pause();v.removeAttribute('src');v.load();URL.revokeObjectURL(source);
