@@ -177,7 +177,7 @@ function sync(){
  if(r==='home'&&!home&&records().length){
   const block=el('section');block.className='foxpack foxpack-vitrine';block.dataset.foxVideoHome='';
   block.innerHTML='<h2>Новые видео</h2><div class="pack-grid">'+records().slice(0,4).map(v=>standaloneTile(v,'home')).join('')+'</div>';
-  const neighbor=root.querySelector('[data-pack-route=home],[data-bd-section=feed],.fx44-home-feed');
+  const neighbor=root.querySelector('[data-pack-route=home]')||root.querySelector('.fx44-home-wrap > #home-gallery,[data-bd-section=feed],.fx44-home-feed');
   if(neighbor)neighbor.after(block);else root.append(block);
  }else if(r!=='home')home?.remove();
  if(tier()!==lastTier){
