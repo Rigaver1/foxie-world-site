@@ -1,4 +1,4 @@
-const profiles=['mia','emi','akane','rin','yuna'];
+const profiles=['mia','emi','akane','rin','yuna','ayame','alice','si'];
 export const isStageSlot=slot=>typeof slot==='string'&&slot.startsWith('characters.stage.')&&profiles.includes(slot.slice('characters.stage.'.length));
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
 const finite=(v,f)=>Number.isFinite(v)?v:f;

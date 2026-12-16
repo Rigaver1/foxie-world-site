@@ -18,7 +18,7 @@
   document.head.append(nativeFit);
   const uuid=/^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
   const prefix='studio-';
-  const heroNames=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна'});
+  const heroNames=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна',AYAME:'Аяме',ALICE:'Элис',SI:'Си'});
   let entries=new Map(), job=null, rerun=false, generation=0, refreshAt=0;
   let listed=false, failed=false, retry=0, retryAt=0;
   function retryGallery(){

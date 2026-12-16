@@ -69,7 +69,7 @@ function showArtworkFormat(img,w,h){
 }
 const part=name=>dialog.querySelector(`[data-part="${name}"]`);
 const action=name=>dialog.querySelector(`[data-action="${name}"]`);
-const heroNames=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна'});
+const heroNames=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна',AYAME:'Аяме',ALICE:'Элис',SI:'Си'});
 let attributionEnabled=false,paidArtEnabled=false,clubArtEnabled=false;
 const tierNames=Object.freeze({1:'Basic',2:'Premium',3:'VIP'});
 const form=part('form'),file=dialog.querySelector('[name=image]');

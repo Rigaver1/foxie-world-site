@@ -3,7 +3,7 @@
 'use strict';
 const base='https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/';
 const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-const routeHero=/^#hero-(MIA|EMI|AKANE|RIN|YUNA)$/;
+const routeHero=/^#hero-(MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI)$/;
 const related=()=>route()==='characters'||routeHero.test(location.hash);
 const tier=['','Basic','Premium','VIP'];
 const kinds={art:'Иллюстрация',chapter:'Манга',news:'История',shop:'Набор магазина'};
@@ -69,7 +69,7 @@ function redraw(){
   if(focus)[...el.querySelectorAll('[data-hero-item]')].find(x=>x.dataset.heroItem===focus)?.focus({preventScroll:true});
  }
 }
-const named=new Map([['MIA','Мия'],['EMI','Эми'],['AKANE','Акане'],['RIN','Рин'],['YUNA','Юна']]);
+const named=new Map([['MIA','Мия'],['EMI','Эми'],['AKANE','Акане'],['RIN','Рин'],['YUNA','Юна'],['AYAME','Аяме'],['ALICE','Элис'],['SI','Си']]);
 const op=(verb,payload)=>window.foxieAccount.heroLinks(verb,payload);
 const ref=row=>({kind:row.kind,id:row.targetId});
 const linkKey=row=>row.kind+':'+(row.targetId||row.id);

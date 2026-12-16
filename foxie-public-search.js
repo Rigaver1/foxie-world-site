@@ -20,7 +20,7 @@
  function art(row){
   const key=row?.artId,name=clean(row?.title,120);
   if(!UUID.test(key||'')||!dateOK(row.publishedAt)||!name)return null;
-  const heroines=(Array.isArray(row.heroIds)?row.heroIds:[]).slice(0,5).map(k=>heroineNames[k]||'');
+  const heroines=(Array.isArray(row.heroIds)?row.heroIds:[]).slice(0,8).map(k=>heroineNames[k]||'');
   return make('art:'+key.toLowerCase(),'art',name,[...heroines,clean(row.body,900)].filter(Boolean).join(' · '),'studio-art-'+key.toLowerCase());
  }
  function chapter(row){

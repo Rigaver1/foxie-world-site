@@ -74,7 +74,7 @@ function studioPath(path,method){
  if(!path.startsWith('/api/v1/'))return '';
  if(window.foxieInterfaceConfig?.enabled===true){
   const match=/^studio\/interface\/([a-z]+(?:[.][a-z]+){1,2})(?:\/(source|save|publish|restore|rollback))?$/.exec(endpoint);
-  const allow=new Set(['characters.quiz','home.hero','home.library','home.story','home.manga','home.collections','home.studio','feed.hero','feed.studio','manga.hero','manga.collector','shop.hero','home.heroines.mia','characters.stage.mia','characters.scene.mia','characters.profile.mia','characters.roster.mia','characters.compare.mia','feed.author.mia','gallery.filter.emi','home.heroines.emi','characters.stage.emi','characters.scene.emi','characters.profile.emi','characters.roster.emi','characters.compare.emi','feed.author.emi','gallery.filter.akane','home.heroines.akane','characters.stage.akane','characters.scene.akane','characters.profile.akane','characters.roster.akane','characters.compare.akane','feed.author.akane','gallery.filter.rin','home.heroines.rin','characters.stage.rin','characters.scene.rin','characters.profile.rin','characters.roster.rin','characters.compare.rin','feed.author.rin','gallery.filter.yuna','home.heroines.yuna','characters.stage.yuna','characters.scene.yuna','characters.profile.yuna','characters.roster.yuna','characters.compare.yuna','feed.author.yuna','characters.pick.gallery','characters.pick.manga','characters.pick.akane','characters.pick.feed','gallery.hero','gallery.filter.mia','club.hero','club.experience.arts','club.experience.chapters','club.experience.collections','club.experience.products','club.plan.basic','club.plan.premium','club.plan.vip','club.vault','club.lounge','club.promo']);
+  const allow=new Set(['characters.quiz','home.hero','home.library','home.story','home.manga','home.collections','home.studio','feed.hero','feed.studio','manga.hero','manga.collector','shop.hero','home.heroines.mia','characters.stage.mia','characters.scene.mia','characters.profile.mia','characters.roster.mia','characters.compare.mia','feed.author.mia','gallery.filter.emi','home.heroines.emi','characters.stage.emi','characters.scene.emi','characters.profile.emi','characters.roster.emi','characters.compare.emi','feed.author.emi','gallery.filter.akane','home.heroines.akane','characters.stage.akane','characters.scene.akane','characters.profile.akane','characters.roster.akane','characters.compare.akane','feed.author.akane','gallery.filter.rin','home.heroines.rin','characters.stage.rin','characters.scene.rin','characters.profile.rin','characters.roster.rin','characters.compare.rin','feed.author.rin','gallery.filter.yuna','home.heroines.yuna','characters.stage.yuna','characters.scene.yuna','characters.profile.yuna','characters.roster.yuna','characters.compare.yuna','feed.author.yuna','characters.pick.gallery','characters.pick.manga','characters.pick.akane','characters.pick.feed','gallery.hero','gallery.filter.mia','club.hero','club.experience.arts','club.experience.chapters','club.experience.collections','club.experience.products','club.plan.basic','club.plan.premium','club.plan.vip','club.vault','club.lounge','club.promo','gallery.filter.ayame','home.heroines.ayame','characters.stage.ayame','characters.scene.ayame','characters.profile.ayame','characters.roster.ayame','characters.compare.ayame','feed.author.ayame','gallery.filter.alice','home.heroines.alice','characters.stage.alice','characters.scene.alice','characters.profile.alice','characters.roster.alice','characters.compare.alice','feed.author.alice','gallery.filter.si','home.heroines.si','characters.stage.si','characters.scene.si','characters.profile.si','characters.roster.si','characters.compare.si','feed.author.si']);
   if(match&&allow.has(match[1])&&(method==='GET'&&(!match[2]||match[2]==='source')
      ||method==='POST'&&['save','publish','restore','rollback'].includes(match[2])))return endpoint;
  }
@@ -365,7 +365,7 @@ async function heroLinks(op,payload){
  let body;
  if(write){
   if(!admin()||!target(payload)||!Number.isSafeInteger(payload.version)||payload.version<0||payload.version>2147483647||
-    !Array.isArray(payload.heroIds)||payload.heroIds.length>5||payload.heroIds.some(h=>!['MIA','EMI','AKANE','RIN','YUNA'].includes(h)))throw Error('Invalid association');
+    !Array.isArray(payload.heroIds)||payload.heroIds.length>8||payload.heroIds.some(h=>!['MIA','EMI','AKANE','RIN','YUNA','AYAME','ALICE','SI'].includes(h)))throw Error('Invalid association');
   body={p_kind:payload.kind,p_id:payload.id,p_heroes:payload.heroIds,p_version:payload.version};
  }else{
   if(op!=='read'||!Array.isArray(payload)||payload.length>100||payload.some(x=>!target(x)))throw Error('Invalid associations');
@@ -399,7 +399,7 @@ async function profileCard(op,input={}){
  return row;
 }
 const profileAvatarOK=v=>typeof v==='string'&&v.length<=131072&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
-const HERO_IDS=['MIA','EMI','AKANE','RIN','YUNA'];
+const HERO_IDS=['MIA','EMI','AKANE','RIN','YUNA','AYAME','ALICE','SI'];
 async function heroPreference(op,input={}){
  if(location.origin!=='https://miafan.ru'||(API!==STUDIO_ORIGIN&&API!==STUDIO_ORIGIN+'/')||!isSignedIn())
   throw Error('Account required');
@@ -1110,10 +1110,10 @@ queue();
 (()=>{
 'use strict';
 if(location.origin!=='https://miafan.ru')return;
-const names={Мия:'MIA',Эми:'EMI',Акане:'AKANE',Рин:'RIN',Юна:'YUNA'};
+const names={Мия:'MIA',Эми:'EMI',Акане:'AKANE',Рин:'RIN',Юна:'YUNA',Аяме:'AYAME',Элис:'ALICE',Си:'SI'};
 const ids=new Set(Object.values(names)), account=()=>window.foxieAccount;
-const relevant=()=>/^#(?:characters$|hero-(?:MIA|EMI|AKANE|RIN|YUNA|compare)$|profile(?:$|-)|feed$|gallery$)/.test(location.hash);
-const redrawable=()=>/^#(?:characters$|hero-(?:MIA|EMI|AKANE|RIN|YUNA)$|profile(?:$|-))/.test(location.hash);
+const relevant=()=>/^#(?:characters$|hero-(?:MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI|compare)$|profile(?:$|-)|feed$|gallery$)/.test(location.hash);
+const redrawable=()=>/^#(?:characters$|hero-(?:MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI)$|profile(?:$|-))/.test(location.hash);
 const focusKeys=['data-cu-action','data-hero-profile-follow','data-hero-favorite','data-fh'];
 const state=()=>({follow:new Set(),favorite:new Set()});
 let lists=state(),generation=0,loaded=false,inflight=null,checked=0;

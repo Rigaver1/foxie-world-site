@@ -8,7 +8,7 @@ const idOK=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 const frameTitle=(value,id)=>value===id?'':String(value??'').trim().replace(/^[\s\u115f\u1160\u3164\uffa0\u200b\ufeff]*$/u,'');
 const editorTitle=(a)=>frameTitle(a.title??arts.get(a.id)?.title,a.id);
-const heroNames={MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна'};
+const heroNames={MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна',AYAME:'Аяме',ALICE:'Элис',SI:'Си'};
 const labels=['Бесплатно','Basic','Premium','VIP'],sides={default:'Общая',home:'Главная',feed:'Лента',gallery:'Галерея'};
 const route=()=>location.hash.replace(/^#/,'')||'home';
 const account=()=>window.foxieAccount;

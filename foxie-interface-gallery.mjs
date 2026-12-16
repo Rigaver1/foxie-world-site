@@ -1,9 +1,15 @@
 import {outputFrame} from './foxie-interface-zone.mjs?v=max1';
-import {getPreset, slots} from './foxie-interface-crop.mjs';
+import {getPreset, slots} from './foxie-interface-crop.mjs?v=heroes8a';
 const gallerySelectors = new Map([
   ['gallery.hero','.ob-gallery .ob-banner > img'],
   ['gallery.filter.mia','.ob-gallery .ob-heroes [data-g-action="hero"][data-id="Мия"] .ob-portrait > img']
 ]);
+const heroFallback=slot=>{
+ const match=/^(gallery\.filter|home\.heroines|characters\.(?:stage|scene|profile|roster|compare)|feed\.author)\.(ayame|alice|si)$/.exec(slot);
+ if(!match)return null;
+ const icon=/^(?:gallery\.filter|characters\.roster|feed\.author)$/.test(match[1]);
+ return './assets/heroines/'+match[2]+(icon?'-icon':'')+'.webp';
+};
 const backgroundProperty = slot=>slot.startsWith('characters.scene.')?'--cu-scene':slot==='characters.quiz'?'--quiz-cover':null;
 const selectorFor = slot=>gallerySelectors.get(slot) ?? (backgroundProperty(slot)?'[data-fui-bg="'+slot+'"]':'img[data-fui-image="'+slot+'"]');
 const findTargets = (root,slot)=>root.querySelectorAll
@@ -61,7 +67,7 @@ export async function applyGalleryAppearance(root, manifest, device, preload=dec
   let applied = 0;
   await Promise.all(Object.keys(slots).flatMap(slot => findTargets(root,slot).map(async node => {
     const property=backgroundProperty(slot);
-    const override=manifest.get(slot)?.[device];
+    const override=manifest.get(slot)?.[device]||heroFallback(slot);
     const intended=override||null;
     const previous=requested.get(node);
     if(previous?.url===intended&&previous.override===!!override&&!previous.failed)return;

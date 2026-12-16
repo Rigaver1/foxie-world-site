@@ -1,8 +1,8 @@
 import {mountInterfaceEditor} from './foxie-interface-editor.mjs?v=max1';
 import {mountStudioWorkflows} from './foxie-studio-workflows.mjs?v=2';
 import {mountStudioWorkspace} from './foxie-studio-workspace.mjs?v=2';
-import {interfaceTransport} from './foxie-interface-transport.mjs';
-import {applyGalleryAppearance,validateGalleryManifest,interfaceTargets} from './foxie-interface-gallery.mjs?v=max1';
+import {interfaceTransport} from './foxie-interface-transport.mjs?v=heroes8a';
+import {applyGalleryAppearance,validateGalleryManifest,interfaceTargets} from './foxie-interface-gallery.mjs?v=heroes8a';
 
 const origin='https://msrbkztfdemgntujpygh.supabase.co';
 const manifestUrl=origin+'/functions/v1/foxie-interface/foxie-interface/manifest';
@@ -56,7 +56,7 @@ function start(){
   if(priorDevice!==d || priorManifest!==appearance || priorRecheck!==recheck || targets.length!==priorTargets.length ||
      targets.some((node,i)=>node!==priorTargets[i])){
    priorTargets=targets;priorDevice=d;priorManifest=appearance;priorRecheck=recheck;
-   if(appearance)void applyGalleryAppearance(app,appearance,d);
+   void applyGalleryAppearance(app,appearance??new Map(),d);
   }
   if(!targets.length&&!host)return;
   refresh();

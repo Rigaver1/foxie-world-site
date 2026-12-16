@@ -7,7 +7,7 @@
  const el=(tag,text,cls)=>{const a=document.createElement(tag);if(text)a.textContent=text;if(cls)a.className=cls;return a;};
  const call=(op,input,signal)=>account().mangaRequest(op,input,signal);
  let view=null,state=null,flight=null,blobUrl='',swipe=null,announced=false,clubReturn=null;
- const canReturn=hash=>['#manga','#feed','#home'].includes(hash)||/^#hero-(MIA|EMI|AKANE|RIN|YUNA)$/.test(hash);
+ const canReturn=hash=>['#manga','#feed','#home'].includes(hash)||/^#hero-(MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI)$/.test(hash);
  const sameSeries=(a,b)=>a.seriesId&&a.seriesId===b.seriesId;
  const order=(a,b)=>a.volume-b.volume||a.number-b.number;
  const following=(items,ch)=>items.filter(c=>c.chapterId!==ch.chapterId&&sameSeries(c,ch)&&order(c,ch)>0).sort(order)[0]||null;

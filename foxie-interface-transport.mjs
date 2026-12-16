@@ -1,4 +1,4 @@
-import {slots} from './foxie-interface-crop.mjs';
+import {slots} from './foxie-interface-crop.mjs?v=heroes8a';
 function validSlot(slot){if(!Object.hasOwn(slots,slot))throw new RangeError('Неизвестный блок');return '/api/v1/studio/interface/'+slot;}
 const notices={STUDIO_REQUIRED:'Не удалось подтвердить доступ Studio.',REVISION_CONFLICT:'Этот блок уже изменён в другой вкладке. Откройте его заново: новый кадр не опубликован.',INVALID_IMAGE_OR_CROP:'Файл или кадр не прошёл проверку.',TOO_LARGE:'Файл слишком большой.',WRITE_RETRYABLE:'Хранилище не подтвердило запись. Кадр не опубликован; можно повторить.',UPLOAD_BUSY:'Идёт другая загрузка. Повторите через несколько секунд.'};
 export function interfaceTransport(account) {

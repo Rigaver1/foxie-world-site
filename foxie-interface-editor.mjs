@@ -1,7 +1,7 @@
-import {slots, getPreset, normalizeView, pixelRect} from './foxie-interface-crop.mjs';
+import {slots, getPreset, normalizeView, pixelRect} from './foxie-interface-crop.mjs?v=heroes8a';
 import {siteImageFrame,centeredCover,projectBox,imageBox,frameCenter,outputFrame,normalizeFrameView} from './foxie-interface-zone.mjs?v=max1';
 
-import {isStageSlot,makeStageSession,checkStageSource,drawStage} from './foxie-interface-stage.mjs?v=1';
+import {isStageSlot,makeStageSession,checkStageSource,drawStage} from './foxie-interface-stage.mjs?v=heroes8a';
 
 const devices = ['desktop','mobile'];
 export const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
