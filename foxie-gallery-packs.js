@@ -392,7 +392,18 @@ function sync(){
  if(!html)return;
  const shellMount=root.querySelector('[data-bd-section=feed],.fx44-home-feed');
  const box=document.createElement('section');box.className='foxpack foxpack-vitrine';box.dataset.packRoute=r;box.dataset.packMark=mark;box.innerHTML=html;
- if(shellMount)shellMount.after(box);else root.prepend(box);
+ const gallery=root.querySelector('.fx44-home-wrap > #home-gallery');
+ if(gallery){
+  // Group each shelf with its title so sparse collections share a row.
+  for(const heading of [...box.querySelectorAll('h2')]){
+   const group=document.createElement('div'), grid=heading.nextElementSibling;
+   group.className='pack-shelf';
+   heading.before(group);group.append(heading,grid);
+  }
+  gallery.after(box);
+  const videos=root.querySelector('[data-fox-video-home]');
+  if(videos)box.after(videos);
+ }else if(shellMount)shellMount.after(box);else root.prepend(box);
 }
 window.foxieGalleryPacks=Object.freeze({
  galleryRecords(){return (cache??[]).map(p=>({id:'pack-'+p.id,packId:p.id,galleryPack:true,kind:'arts',title:p.title,desc:p.description,
