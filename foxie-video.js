@@ -39,14 +39,14 @@ async function sharpPoster(row,still,apply){
 function clearPosterCard(node){
  if(!posterCards.delete(node))return;
  const row=select(node.dataset.foxMedia),img=node.querySelector('img');
- if(row&&img){img.src=mediaURL(row,'poster');delete node.dataset.sharpPoster;}
+ if(row&&img){img.src=mediaURL(row,'poster');delete node.dataset.sharpPoster;lockCard(node,row);}
 }
 function sharpPosterCard(node,row){
  if(row.access!=='vip'||tier()<3||!node.isConnected||posterCards.has(node))return;
  const marker={},img=node.querySelector('img');if(!img)return;
  posterCards.set(node,marker);
  void sharpPoster(row,()=>node.isConnected&&posterCards.get(node)===marker,url=>{
-  img.src=url;node.dataset.sharpPoster='true';
+  img.src=url;node.dataset.sharpPoster='true';lockCard(node,row);
  });
 }
 const canView=r=>r.access==='free'||tier()>=3;
@@ -61,14 +61,22 @@ function select(r){return rows.find(x=>x.id===r);}
 function teaser(r,fullCard=false){
  const poster=mediaURL(r,'poster');
  if(!poster)return '';
- return `<span class="pack-video-cover fox-release-video" data-fox-media="${r.id}"${fullCard?' data-fox-full-card':''} style="--cover-ratio:${r.width/r.height}"><img src="${poster}" loading="lazy" decoding="async" alt=""><video muted playsinline loop hidden preload="none" aria-hidden="true"></video>${r.access==='vip'?'<small class="pack-video-lock">🔒 FOXIE CLUB · VIP</small>':''}</span>`;
+ return `<span class="pack-video-cover fox-release-video" data-fox-media="${r.id}"${fullCard?' data-fox-full-card':''}${r.access==='vip'?' data-locked="true"':''} style="--cover-ratio:${r.width/r.height}"><img src="${poster}" loading="lazy" decoding="async" alt=""><video muted playsinline loop hidden preload="none" aria-hidden="true"></video>${r.access==='vip'?'<small class="pack-video-lock">🔒 FOXIE CLUB · VIP</small>':''}</span>`;
 }
 const visibleCards=new Map();
-const fullCardRoute=()=>location.hash==='#feed'||location.hash==='#gallery';
+const homeRoute=()=>['','#home'].includes(location.hash);
+const fullCardRoute=()=>homeRoute()&&tier()>=3||location.hash==='#feed'||location.hash==='#gallery';
+function lockCard(node,row){
+ if(row?.access!=='vip')return;
+ const managed=homeRoute()||'foxFullCard' in node.dataset;
+ const locked=tier()<3||playingCard?.node===node&&playingCard.denied||managed&&!node.dataset.sharpPoster&&!node.dataset.sharpVideo;
+ if(node.dataset.locked!==String(Boolean(locked)))node.dataset.locked=String(Boolean(locked));
+}
 let playingCard=null, cardGeneration=0, cardFrame=0;
 function resetCardMedia(node){
  const v=node?.querySelector('video');if(!v)return;
  v.onerror=null;v.pause();v.hidden=true;
+ delete node.dataset.sharpVideo;lockCard(node,select(node.dataset.foxMedia));
  if(v.hasAttribute('src')){v.removeAttribute('src');v.load();}
 }
 function stopCard(){
@@ -96,10 +104,10 @@ function pickCard(){
  const generation=++cardGeneration,v=best.querySelector('video');
  let retried=false;
  const active=()=>generation===cardGeneration&&playingCard===slot&&best.isConnected&&!document.hidden&&!view&&fullCardRoute()&&select(row.id)?.access===row.access&&(!slot.full||canView(row));
- function put(src){
+ function put(src,authorized=false){
   if(!active()||!src)return;
   v.muted=true;v.src=src;
-  void v.play().then(()=>{if(active())v.hidden=false;}).catch(()=>{});
+  void v.play().then(()=>{if(active()){v.hidden=false;if(authorized){best.dataset.sharpVideo='true';lockCard(best,row);}}}).catch(()=>{});
  }
  function locked(){
   if(!active())return;
@@ -113,9 +121,9 @@ function pickCard(){
    const q=await (row.access==='free'?get('play?id='+row.id):req('play?id='+row.id));
    if(!active())return;
    const src=signedURL(q.url,row.id);if(!src)throw Error('Видео недоступно.');
-   best.dataset.locked='false';
-   v.onerror=()=>{if(active()){if(!retried){retried=true;v.hidden=true;void startFull();}else resetCardMedia(best);}};
-   put(src);
+
+   v.onerror=()=>{if(active()){if(!retried){retried=true;v.hidden=true;delete best.dataset.sharpVideo;lockCard(best,row);void startFull();}else resetCardMedia(best);}};
+   put(src,row.access==='vip');
   }catch(e){
    if(!active())return;
    resetCardMedia(best);
@@ -129,10 +137,12 @@ const io='IntersectionObserver'in window?new IntersectionObserver(es=>{
  for(const e of es){
   const node=e.target,v=node.querySelector('video'),r=select(node.dataset.foxMedia);
   if(!v||!r||!node.isConnected){io.unobserve(node);visibleCards.delete(node);continue;}
-  if('foxFullCard' in node.dataset){if(e.isIntersecting){visibleCards.set(node,e.intersectionRatio);sharpPosterCard(node,r);}else{visibleCards.delete(node);clearPosterCard(node);}continue;}
+  if(homeRoute()?r.access==='vip'&&tier()>=3:'foxFullCard' in node.dataset){if(e.isIntersecting){visibleCards.set(node,e.intersectionRatio);sharpPosterCard(node,r);}else{visibleCards.delete(node);clearPosterCard(node);}continue;}
+  visibleCards.delete(node);clearPosterCard(node);
   if(e.isIntersecting&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    if(!v.getAttribute('src'))v.src=mediaURL(r,'teaser');
-   void v.play().then(()=>{v.hidden=false;}).catch(()=>{});
+   const publicSrc=mediaURL(r,'teaser');
+   void v.play().then(()=>{if(node.isConnected&&v.getAttribute('src')===publicSrc&&!(homeRoute()&&r.access==='vip'&&tier()>=3))v.hidden=false;}).catch(()=>{});
   }else if(!v.paused)v.pause();
  }
  scheduleCard();
@@ -170,11 +180,19 @@ function sync(){
   const neighbor=root.querySelector('[data-pack-route=home],[data-bd-section=feed],.fx44-home-feed');
   if(neighbor)neighbor.after(block);else root.append(block);
  }else if(r!=='home')home?.remove();
- if(tier()!==lastTier){const lost=lastTier>=3&&tier()<3;lastTier=tier();if(lost){posterEpoch++;for(const node of posterCards.keys())clearPosterCard(node);if(view?.vip)view.close();}else if(lastTier>=3){for(const node of visibleCards.keys()){const row=select(node.dataset.foxMedia);if(row)sharpPosterCard(node,row);}if(view?.vip)view.upgrade?.();}}
+ if(tier()!==lastTier){
+  const wasVIP=lastTier>=3;lastTier=tier();
+  if(wasVIP&&lastTier<3){if(playingCard?.row.access==='vip')stopCard();posterEpoch++;for(const node of posterCards.keys())clearPosterCard(node);if(view?.vip)view.close();}
+  else if(lastTier>=3){for(const node of visibleCards.keys()){const row=select(node.dataset.foxMedia);if(row)sharpPosterCard(node,row);}if(view?.vip)view.upgrade?.();}
+  if(homeRoute()&&wasVIP!==(lastTier>=3))for(const node of root.querySelectorAll('[data-fox-media][data-observed]')){
+   const row=select(node.dataset.foxMedia);
+   if(row?.access!=='vip')continue;
+   visibleCards.delete(node);resetCardMedia(node);io?.unobserve(node);io?.observe(node);
+  }
+ }
  for(const node of root.querySelectorAll('[data-fox-media]')){
   const row=select(node.dataset.foxMedia);if(!row)continue;
-  const locked=!canView(row)||playingCard?.node===node&&playingCard.denied===true;
-  if(node.dataset.locked!==String(locked))node.dataset.locked=String(locked);
+  lockCard(node,row);
   if(!node.hasAttribute('data-observed')){node.setAttribute('data-observed','');io?.observe(node);}
  }
  scheduleCard();
@@ -287,10 +305,10 @@ function open(r,trigger,resume){
  stage?.focus({preventScroll:true});
  if(r.access==='free'||window.foxieAccount?.isSignedIn?.()){requestPoster();void playback();}else locked();
 }
-async function stage(file,slide=false,blur=slide){
+async function stage(file,slide=false,blur=slide,coverFile=null){
  if(!file?.size||file.size>32*1024*1024||!/^video\/mp4$/.test(file.type))throw Error(messages.format);
- const {makeCoverPreview}=await import('./foxie-video-preview.mjs?v=private-poster-test1');
- const media=await makeCoverPreview(file,{mp4Only:true,blur,privatePoster:blur&&!slide});
+ const {makeCoverPreview}=await import('./foxie-video-preview.mjs?v=custom-vip-cover1');
+ const media=await makeCoverPreview(file,{mp4Only:true,blur,privatePoster:blur&&!slide,coverFile});
  const f=new FormData();f.append('full',file,'full.mp4');f.append('preview',media.preview,'loop.mp4');f.append('poster',media.poster,'poster.webp');
  if(media.sharp)f.append('sharp',media.sharp,'poster-hd.webp');
  if(slide)f.append('usage','collection');
@@ -300,10 +318,17 @@ function studio(){
  if(!isAdmin()||editor?.open)return;
  const d=modal('Видео FOXIE Studio');editor=d;
  d.classList.add('fox-video-studio');const status=el('p'),list=el('div');status.setAttribute('role','status');
- const f=el('form');f.innerHTML='<label>Название <input name="title" maxlength="120" required></label><label>Файл MP4 <input name="video" type="file" accept=".mp4,video/mp4"></label><label>Назначение <select name="pack"><option value="">Отдельное видео</option></select></label><label>Доступ <select name="access"><option value="vip">VIP</option><option value="free">Бесплатно</option></select></label><button type="submit">Опубликовать видео</button>';
+ const f=el('form');f.innerHTML='<label>Название <input name="title" maxlength="120" required></label><label>Файл MP4 <input name="video" type="file" accept=".mp4,video/mp4"></label><label>Назначение <select name="pack"><option value="">Отдельное видео</option></select></label><label>Доступ <select name="access"><option value="vip">VIP</option><option value="free">Бесплатно</option></select></label><label data-vip-cover>Чёткая обложка для VIP (необязательно) <input name="cover" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="fox-vip-cover-help"><small id="fox-vip-cover-help">JPG, PNG или WebP до 12 МБ. Для гостей останется размытое превью из видео. Если не выбрать файл, Studio возьмёт первый кадр.</small></label><button type="submit">Опубликовать видео</button>';
  d.append(status,f,list);d.showModal();
- let selected=null,selectedFile=null,selectedAccess=null,busy=false;
- f.elements.pack.onchange=()=>{f.elements.access.disabled=!!f.elements.pack.value;if(f.elements.pack.value)f.elements.access.value='vip';};
+ let selected=null,selectedFile=null,selectedAccess=null,selectedCover=null,busy=false;
+ const updateCover=()=>{
+  const eligible=!f.elements.pack.value&&f.elements.access.value==='vip';
+  const field=f.elements.cover;field.disabled=!eligible;
+  f.querySelector('[data-vip-cover]').hidden=!eligible;
+  if(!eligible)field.value='';
+ };
+ f.elements.pack.onchange=()=>{f.elements.access.disabled=!!f.elements.pack.value;if(f.elements.pack.value)f.elements.access.value='vip';updateCover();};
+ f.elements.access.onchange=updateCover;updateCover();
  window.foxieAccount.galleryPackRequest('studio').then(ask).then(r=>{for(const pack of (r.packs||[]))if(oid(pack.id)&&pack.status==='published'){const o=el('option',pack.data?.title||'Коллекция');o.value=pack.id;f.elements.pack.append(o);}}).catch(()=>{});
  function renderList(items){
   if(!d.open)return;
@@ -320,7 +345,7 @@ function studio(){
    for(const item of group){
     const box=el('li'),text=item.title||'Черновик видео';box.append(el('strong',text));
     if(item.status==='draft'){
-     const use=el('button','Использовать');use.type='button';use.onclick=()=>{if(busy)return;selected=item;selectedFile=null;f.elements.video.value='';status.textContent='Черновик выбран.';};box.append(' ',use);
+     const use=el('button','Использовать');use.type='button';use.onclick=()=>{if(busy)return;selected=item;selectedFile=null;f.elements.video.value='';f.elements.cover.value='';selectedCover=null;status.textContent='Черновик выбран.';};box.append(' ',use);
     }
     if(item.status!=='archived'){
      const p=el('button','Посмотреть');p.type='button';p.onclick=async()=>{try{const q=await req('preview?id='+item.id),src=signedURL(q.url,item.id);if(!d.open)return;if(!src)throw Error('Видео недоступно.');const v=modal('Предпросмотр видео'),m=el('video');m.src=src;m.controls=true;m.playsInline=true;v.append(m);v.showModal();v.addEventListener('close',()=>{m.pause();m.removeAttribute('src');m.load();},{once:true});}catch(e){status.textContent=e.message;}};
@@ -349,13 +374,15 @@ function studio(){
  f.onsubmit=async e=>{
   e.preventDefault();if(busy||!isAdmin())return;
   const file=f.elements.video.files[0],title=f.elements.title.value.trim(),packId=f.elements.pack.value||null,access=packId?'vip':f.elements.access.value;
+  const coverFile=(!packId&&access==='vip'&&f.elements.cover.files[0])||null;
+  if(coverFile&&!file){status.textContent='Чтобы загрузить новую обложку, выбери и файл MP4.';return;}
   if(!title||!file&&!selected){status.textContent='Укажи название и выбери файл или черновик.';return;}
   const button=f.querySelector('button');busy=true;button.disabled=true;
   try{
-   if(file&&(file!==selectedFile||access!==selectedAccess)){status.textContent='Готовлю превью и загружаю MP4…';selected=await stage(file,false,access==='vip');selectedFile=file;selectedAccess=access;}
+   if(file&&(file!==selectedFile||access!==selectedAccess||coverFile!==selectedCover)){status.textContent='Готовлю превью и загружаю MP4…';selected=await stage(file,false,access==='vip',coverFile);selectedFile=file;selectedAccess=access;selectedCover=coverFile;}
    if(!d.open||!isAdmin())return;
    status.textContent='Публикую…';await req('publish',{method:'POST',body:{id:selected.id,title,packId,access}});
-   status.textContent='Видео опубликовано.';selected=null;selectedFile=null;f.reset();f.elements.access.disabled=false;
+   status.textContent='Видео опубликовано.';selected=null;selectedFile=null;selectedCover=null;f.reset();f.elements.access.disabled=false;updateCover();
    await refresh(true);await update();
   }catch(e){if(d.open)status.textContent=e.message;}finally{busy=false;button.disabled=false;}
  };

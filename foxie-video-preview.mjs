@@ -23,6 +23,17 @@ async function makePoster(video,w,h){
   throw Error('Не удалось сохранить обложку в пределах 256 КБ.');
  }finally{frame.width=frame.height=0;}
 }
+async function makeUploadedPoster(file){
+ if(!file?.size||file.size>12*1024*1024||!/^image\/(?:png|jpeg|webp)$/.test(file.type))
+   throw Error('Для обложки выбери JPG, PNG или WebP до 12 МБ.');
+ let image;
+ try{
+  try{image=await createImageBitmap(file);}catch{throw Error('Не удалось открыть выбранную обложку.');}
+  if(!image.width||!image.height||Math.max(image.width,image.height)>8192)
+   throw Error('Размер обложки не должен превышать 8192 px по стороне.');
+  return await makePoster(image,image.width,image.height);
+ }finally{image?.close();}
+}
 function waitFor(element,name,ms){
  return new Promise((ok,fail)=>{
   const finish=err=>{clearTimeout(timer);element.removeEventListener(name,yes);element.removeEventListener('error',no);err?fail(err):ok();};
@@ -31,7 +42,9 @@ function waitFor(element,name,ms){
   element.addEventListener(name,yes,{once:true});element.addEventListener('error',no,{once:true});
  });
 }
-export async function makeCoverPreview(file,{mp4Only=false,blur=false,privatePoster=false}={}){
+export async function makeCoverPreview(file,{mp4Only=false,blur=false,privatePoster=false,coverFile=null}={}){
+ if(coverFile&&(!blur||!privatePoster))throw Error('Эта обложка доступна только для отдельного VIP-видео.');
+ const custom=coverFile?await makeUploadedPoster(coverFile):null;
  if(document.hidden)throw Error('Открой вкладку Studio и оставь её активной.');
  const mime=(mp4Only?['video/mp4;codecs=avc1.42001f','video/mp4']:['video/mp4;codecs=avc1.42001f','video/webm;codecs=vp8','video/webm']).find(t=>globalThis.MediaRecorder?.isTypeSupported(t));
  if(!mime||!HTMLCanvasElement.prototype.captureStream)throw Error('Для подготовки тизера открой Studio в современном Chrome или Edge.');
@@ -54,7 +67,7 @@ export async function makeCoverPreview(file,{mp4Only=false,blur=false,privatePos
   };
   draw();
   // The public VIP poster must only contain the already blurred pixels.
-  const firstFrame=!low||privatePoster?await makePoster(v,w,h):null;
+  const firstFrame=custom||(!low||privatePoster?await makePoster(v,w,h):null);
   const poster=low?await webp(canvas,.78):firstFrame;
   if(!poster||poster.type!=='image/webp')throw Error('Не удалось подготовить кадр для обложки.');
   stream=canvas.captureStream(18);rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:570000});
