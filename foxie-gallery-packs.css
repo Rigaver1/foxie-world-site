@@ -127,3 +127,32 @@ html body .fm3-view-dialog .fm3-stage>video[data-fox-pack-video]{position:absolu
 .pack-video-thumb small{position:absolute;inset:auto 2px 2px auto;background:#111b;color:white;padding:2px 4px;border-radius:4px}
 .pack-video-item-mark{display:grid;place-items:center;min-height:62px;background:#1a1722;font-size:1.4rem}
 .foxpack-studio-preview video{display:block;width:100%;max-height:68dvh;object-fit:contain}
+
+/* Desktop home and feed. Keep the phone shell independent. */
+@media(min-width:941px){
+ html:not(.fox-phone,.fox-compact) #app {
+  & .fx44-home-wrap {display:flex;flex-direction:column}
+  & .fx44-home-wrap > * {min-width:0}
+  & .fx44-home-wrap > .fx44-manga-feature {order:1}
+  & .fx44-home-wrap > #home-gallery ~ .section {order:2}
+  & .fx44-home-wrap > .foxpack-vitrine {width:100%;max-width:none;margin:12px 0;padding:0}
+  & .fx44-home-wrap > [data-pack-route=home] {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  & .pack-shelf {min-width:0}
+  & .pack-shelf:first-child:nth-last-child(odd) {grid-column:1/-1}
+  & .pack-shelf .pack-grid, & [data-fox-video-home] .pack-grid {display:flex;gap:14px;overflow-x:auto;padding-bottom:5px}
+  & .pack-shelf .pack-card, & [data-fox-video-home] .pack-card {flex:1 0 196px;min-width:0}
+  & .pack-shelf .pack-cover, & [data-fox-video-home] .pack-video-cover {height:clamp(150px,13vw,214px);aspect-ratio:auto}
+  & [data-fox-video-home] .pack-video-cover {width:100%}
+  & [data-fox-video-home] .pack-card:only-child, & .pack-shelf .pack-card:only-child {display:grid;grid-template-columns:38% 1fr;align-items:center}
+  & [data-fox-video-home] .pack-card:only-child > :first-child, & .pack-shelf .pack-card:only-child > :first-child {grid-row:1/5}
+  & .fx44-home-wrap > .section:has(.feed-grid) {min-height:0;margin-block:12px}
+  & #lf2 .lf-main {max-width:620px}
+  & #lf2 .pack-feed-cover .pack-cover img {max-height:68vh;object-fit:contain}
+  & #lf2 .lf-post .pack-video-cover {max-height:62vh}
+  & .fox-club3-promo {display:grid!important;grid-template-columns:1fr 1fr;align-items:center;position:relative;min-height:0!important;height:clamp(320px,26vw,400px)!important;padding:0!important;overflow:hidden}
+  & .fox-club3-promo > .bd-club-art {position:absolute!important;inset:0;width:100%!important;height:100%!important;object-fit:cover;object-position:center}
+  & .fox-club3-promo > .bd-club-copy {position:relative;grid-column:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:12px;z-index:1;width:100%;padding:24px 5vw;background:linear-gradient(90deg,#09070bf5,transparent);height:100%;min-width:0}
+  & .fox-club3-promo .bd-club-copy > * {width:auto;max-width:100%;margin:0}
+  & .fox-club3-promo .bd-club-copy p.fx5-club-context {width:100%!important;max-width:440px;line-height:1.45}
+ }
+}
