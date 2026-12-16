@@ -37,7 +37,7 @@ dialog.innerHTML=`<header><div><small>FOXIE STUDIO / СЕРВЕРНАЯ ПУБЛ
 <div data-part="links" hidden><p>Где видно: Галерея, Лента FOXIE.</p><div class="fsap-actions"><a data-part="openArt">Открыть арт</a><a href="#gallery">В Галерею</a><a href="#feed">В Ленту</a></div></div></div></section></div><div class="fsap-release" data-part="release" hidden><span>Готово к выпуску в Галерею и Ленту</span><button type="submit" form="fsap-art-form" data-action="publish">Опубликовать арт</button></div>`;
 const part=name=>dialog.querySelector(`[data-part="${name}"]`);
 const action=name=>dialog.querySelector(`[data-action="${name}"]`);
-const heroNames=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна',AYAME:'Аяме',ALICE:'Элис',SI:'Си'});
+const heroNames=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна',AYAME:'Аяме',ALICE:'Элис',SI:'Сион'});
 let attributionEnabled=false,paidArtEnabled=false,clubArtEnabled=false;
 const tierNames=Object.freeze({1:'Basic',2:'Premium',3:'VIP'});
 const form=part('form'),file=dialog.querySelector('[name=image]'),batchFile=dialog.querySelector('[name=batchFiles]');

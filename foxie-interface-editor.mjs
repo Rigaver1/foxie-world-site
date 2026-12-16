@@ -1,4 +1,4 @@
-import {slots, getPreset, normalizeView, pixelRect} from './foxie-interface-crop.mjs?v=heroes8a';
+import {slots, getPreset, normalizeView, pixelRect} from './foxie-interface-crop.mjs?v=sion1';
 import {siteImageFrame,centeredCover,projectBox,imageBox,frameCenter,outputFrame,normalizeFrameView} from './foxie-interface-zone.mjs?v=max1';
 
 import {isStageSlot,makeStageSession,checkStageSource,drawStage} from './foxie-interface-stage.mjs?v=heroes8a';

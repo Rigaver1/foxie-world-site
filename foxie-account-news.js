@@ -1110,7 +1110,7 @@ queue();
 (()=>{
 'use strict';
 if(location.origin!=='https://miafan.ru')return;
-const names={Мия:'MIA',Эми:'EMI',Акане:'AKANE',Рин:'RIN',Юна:'YUNA',Аяме:'AYAME',Элис:'ALICE',Си:'SI'};
+const names={Мия:'MIA',Эми:'EMI',Акане:'AKANE',Рин:'RIN',Юна:'YUNA',Аяме:'AYAME',Элис:'ALICE',Сион:'SI'};
 const ids=new Set(Object.values(names)), account=()=>window.foxieAccount;
 const relevant=()=>/^#(?:characters$|hero-(?:MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI|compare)$|profile(?:$|-)|feed$|gallery$)/.test(location.hash);
 const redrawable=()=>/^#(?:characters$|hero-(?:MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI)$|profile(?:$|-))/.test(location.hash);

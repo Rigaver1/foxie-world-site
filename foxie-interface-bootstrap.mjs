@@ -1,8 +1,8 @@
-import {mountInterfaceEditor} from './foxie-interface-editor.mjs?v=max1';
+import {mountInterfaceEditor} from './foxie-interface-editor.mjs?v=sion1';
 import {mountStudioWorkflows} from './foxie-studio-workflows.mjs?v=2';
 import {mountStudioWorkspace} from './foxie-studio-workspace.mjs?v=2';
-import {interfaceTransport} from './foxie-interface-transport.mjs?v=heroes8a';
-import {applyGalleryAppearance,validateGalleryManifest,interfaceTargets} from './foxie-interface-gallery.mjs?v=heroes8a';
+import {interfaceTransport} from './foxie-interface-transport.mjs?v=sion1';
+import {applyGalleryAppearance,validateGalleryManifest,interfaceTargets} from './foxie-interface-gallery.mjs?v=sion1';
 
 const origin='https://msrbkztfdemgntujpygh.supabase.co';
 const manifestUrl=origin+'/functions/v1/foxie-interface/foxie-interface/manifest';

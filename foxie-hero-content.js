@@ -69,7 +69,7 @@ function redraw(){
   if(focus)[...el.querySelectorAll('[data-hero-item]')].find(x=>x.dataset.heroItem===focus)?.focus({preventScroll:true});
  }
 }
-const named=new Map([['MIA','Мия'],['EMI','Эми'],['AKANE','Акане'],['RIN','Рин'],['YUNA','Юна'],['AYAME','Аяме'],['ALICE','Элис'],['SI','Си']]);
+const named=new Map([['MIA','Мия'],['EMI','Эми'],['AKANE','Акане'],['RIN','Рин'],['YUNA','Юна'],['AYAME','Аяме'],['ALICE','Элис'],['SI','Сион']]);
 const op=(verb,payload)=>window.foxieAccount.heroLinks(verb,payload);
 const ref=row=>({kind:row.kind,id:row.targetId});
 const linkKey=row=>row.kind+':'+(row.targetId||row.id);

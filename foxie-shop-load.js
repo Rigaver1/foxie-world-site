@@ -19,7 +19,7 @@
   pending=true;
   try{
    if(!styling){await asset('link','/foxie-shop-bundles.css?v=gated1');styling=true;}
-   if(!window.foxieShopBundleData)await asset('script','/foxie-shop-bundles.js?v=gated1');
+   if(!window.foxieShopBundleData)await asset('script','/foxie-shop-bundles.js?v=sion1');
    await asset('script','/foxie-shop-native.js?v=experience5.5');
   }catch{}finally{pending=false;}
  }

@@ -9,7 +9,7 @@
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
  const cursorPattern=uuid;
  const approvedCover=new RegExp('^(artworks/'+uuid.source.slice(1,-1)+'/(?:preview|teaser)|manga/chapters/'+uuid.source.slice(1,-1)+'/cover/'+uuid.source.slice(1,-1)+')$');
- const heroines=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна',AYAME:'Аяме',ALICE:'Элис',SI:'Си'});
+ const heroines=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна',AYAME:'Аяме',ALICE:'Элис',SI:'Сион'});
  const kind={art:'Набор артов',manga:'Набор манги'};
  const money=new Intl.NumberFormat('ru-RU',{style:'currency',currency:'RUB',maximumFractionDigits:2});
  const ru=s=>s.toLocaleLowerCase('ru').replace(/ё/g,'е');
