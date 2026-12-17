@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#100517">
+<meta name="robots" content="noindex,follow">
+<title>FOXIE — Первая встреча с Мией</title>
+<link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+<div id="arrival" data-pose="neutral"><div class="wordmark">FOX<span>IE</span></div><div class="line"></div><div class="arrival-transition" id="arrivalTransition" role="status" aria-hidden="true"><div class="arrival-spinner" aria-hidden="true"></div><span class="arrival-sr">Загрузка следующей сцены</span></div><video poster="assets/intro-poster.webp" muted playsinline preload="auto" src="assets/mia-intro.mp4"></video><video id="idleMia" poster="assets/intro-poster.webp" muted loop playsinline preload="none" style="opacity:0;transition:opacity .22s" src="assets/mia-idle.mp4"></video><img class="arrival-story-art" id="arrivalStoryArt" src="assets/mia-neutral.webp" alt="Мия сидит в чёрном кресле" aria-hidden="true"><img class="arrival-story-art answer-art" id="arrivalAnswerArt" src="assets/mia-character.webp" alt="Мия с уверенной полуулыбкой смотрит прямо на зрителя" aria-hidden="true"><img class="arrival-story-art answer-art" id="arrivalSecretArt1" src="assets/mia-secret-gesture.webp" alt="Мия в кресле с игривым выражением лица" aria-hidden="true"><img class="arrival-story-art answer-art" id="arrivalSecretArt2" src="assets/mia-secret-smile.webp" alt="Мия наклонилась вперёд и улыбается" aria-hidden="true"><footer><b>МИЯ</b><div class="arrival-copy"><span id="arrivalMeasure" class="arrival-measure" aria-hidden="true">Рада, что ты здесь. Познакомимся поближе? Меня зовут Мия, а тебя как?</span><span id="arrivalTyped" class="arrival-typed" aria-hidden="true"></span></div><span class="arrival-sr" id="arrivalLive" aria-live="polite" aria-atomic="true"></span><form id="arrivalForm" class="arrival-form"><input id="arrivalName" aria-label="Твоё имя или никнейм" placeholder="Твоё имя или никнейм" maxlength="28" autocomplete="nickname" required disabled><button id="sayYes" type="submit" aria-label="Продолжить" disabled>→</button></form><div id="arrivalChoices" class="arrival-choices" hidden><button type="button" data-choice="character">Какая ты, если узнать тебя поближе?</button><button type="button" data-choice="secret">Раскроешь один маленький секрет?</button></div><button id="arrivalNext" class="arrival-next" type="button" hidden>Расскажи ♡</button></footer></div>
+<noscript><a href="https://miafan.ru/">Перейти на FOXIE WORLD</a></noscript>
+<script src="welcome.js" defer></script>
+</body>
+</html>
