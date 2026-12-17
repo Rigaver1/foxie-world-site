@@ -14,7 +14,7 @@ for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
 }
 assert(html.includes('if(r===\'world\')return \'home\';'));
 assert(html.includes("destination==='home'&&document.documentElement.hasAttribute('data-fox-zero-world')"));
-assert.equal((html.match(/<script src="\.\/zero\/zero\.js\?v=2"><\/script>/g)||[]).length,1);
+assert.equal((html.match(/<script src="\.\/zero\/zero\.js\?v=3"><\/script>/g)||[]).length,1);
 assert.equal((html.match(/<link rel="stylesheet" href="\.\/zero\/zero\.css\?v=1">/g)||[]).length,1);
 assert.equal((html.match(/dock\.className='fm2-dock'/g)||[]).length,1);
 assert.equal((html.match(/sheet\.id='fm2-menu'/g)||[]).length,1);

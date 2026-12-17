@@ -37,7 +37,29 @@
   const labels = new WeakMap();
 
   // Existing real FM2 menu/dock remain the only instances of each.
-  const newsPath = '<path d="M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><rect x="7" y="8" width="4" height="4" rx=".5"/><path d="M14 8h3m-3 4h3M7 16h10"/>';
+  const mobilePaths = [
+    'M5 4h15a1 1 0 0 1 1 1v13a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9h3m0-5v13m4-9h8m-8 4h8m-8 4h4',
+    'M3 5q0-2 2-2h14q2 0 2 2v5q0 2-2 2H5q-2 0-2-2zM3 16h18M3 20h13',
+    'M3 5q0-2 2-2h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2zM3 17l5-5 4 4 5-6 4 5M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
+    'M12 6q-4-3-10-2v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15',
+    'M3 6h18M3 12h18M3 18h18',
+  ];
+  function mobileArt(enabled) {
+    const dock = doc.querySelector('.fm2-dock');
+    if (!dock) return;
+    dock.querySelectorAll('a,button').forEach((item, index) => {
+      const icon = item.querySelector('svg');
+      if (!icon || !mobilePaths[index]) return;
+      if (enabled && !dockIcons.has(icon)) {
+        dockIcons.set(icon,icon.innerHTML);
+        icon.innerHTML = '<path d="' + mobilePaths[index] + '"/>';
+      } else if (!enabled && dockIcons.has(icon)) {
+        icon.innerHTML = dockIcons.get(icon);
+        dockIcons.delete(icon);
+      }
+    });
+  }
+  const newsPath = '<path d="' + mobilePaths[0] + '"/>';
   function changeHomeLinks(enabled) {
     const links = doc.querySelectorAll('.fm2-dock a[href="#home"],#fm2-menu .fm2-menu-nav a[href="#home"]');
     for (const link of links) {
@@ -121,7 +143,12 @@
       if (originalBrandHref !== null) brand.setAttribute('href',originalBrandHref);else brand.removeAttribute('href');
       if (originalBrandLabel !== null) brand.setAttribute('aria-label',originalBrandLabel);else brand.removeAttribute('aria-label');
     }
+    mobileArt(enabled);
     changeHomeLinks(enabled);
+    const page = location.hash.slice(1).split('-')[0];
+    if (enabled && root.hasAttribute('data-fox-mobile2') && ['home','feed','gallery','club','characters','manga'].includes(page)) {
+      root.setAttribute('data-fox-wall',page);
+    } else root.removeAttribute('data-fox-wall');
     global.FoxieDesign?.sync(enabled, world);
     if (world) {
       // Do not suppress the existing page until the new independent surface exists.
