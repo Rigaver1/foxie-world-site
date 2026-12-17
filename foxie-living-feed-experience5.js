@@ -672,6 +672,7 @@ enter();
  function newsMetadata(tile,row){
   tile.dataset.newsKind=row.manga?'chapter':row.news?'news':'art';
   tile.dataset.newsLocked=String(!!row.lock);
+  if(Number.isFinite(row.date))tile.dataset.publicationDate=String(row.date);
  }
  function card(row,layout){
   const title='Открыть публикацию: '+row.title;
