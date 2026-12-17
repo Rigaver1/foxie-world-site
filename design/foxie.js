@@ -7,7 +7,7 @@
   const brand = document.querySelector('body > header .foxie-brand-link');
   // Preserve the template's #news bookmarks while keeping the server's #home contract.
   function normalizeNews() {
-    if (location.hash === '#news' && !location.search) {
+    if (location.hash === '#news' && [...new URLSearchParams(location.search).keys()].every(k=>/^(utm_.+|ref|from|gclid|fbclid|yclid|msclkid)$/i.test(k))) {
       history.replaceState(history.state, '', '#home');
     }
   }

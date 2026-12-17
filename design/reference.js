@@ -799,7 +799,11 @@ function header(){
      if(cmd==='menu'){
        const trigger=$(mobile()?'.fm2-dock button':'#navlinks .f26-more');
        if(trigger){trigger.click();drawer($(mobile()?'#fm2-menu':'#f26-menu'));}
-     }else $('.tools [aria-label="'+({search:'Поиск',bell:'Уведомления',cart:'Корзина',profile:'Профиль'})[cmd]+'"]',bar)?.click();
+     }else{
+       // Accessible labels include dynamic counts. Route to the stable native control.
+       const selector={bell:'[data-icon=bell]',profile:'[data-icon=user]',search:'[data-icon=search]',cart:'[aria-label^="Корзина"]'}[cmd];
+       if(selector)$('.tools '+selector,bar)?.click();
+     }
    });
    new ResizeObserver(indicator).observe($('nav',topView));
    document.fonts.ready.then(indicator);
@@ -816,7 +820,9 @@ function tools(){
  const t=topView;if(!t)return;
  const b=$('[data-do=profile]',t),pic=personalFace();
  if(b.lastPic!==pic){b.innerHTML=pic;b.lastPic=pic;}
- $('[data-do=bell]',t).classList.toggle('unread',!!$('[data-unread]',bar));
+ const bell=$('[data-do=bell]',t),nativeBell=$('.tools [data-icon=bell]',bar);
+ bell.classList.toggle('unread',Number(nativeBell?.dataset.unread)>0);
+ bell.setAttribute('aria-label',nativeBell?.getAttribute('aria-label')||'Уведомления');
  const count=$('.fox-store-count:not([hidden]),#cartCount:not(.hidden)',bar)?.textContent.trim();
  const shopView=partAt(app,'shop');
  if(shopView)$('[data-do=cart] span',shopView).textContent=String(Number(count)||0);
@@ -895,9 +901,9 @@ function preview(skin,i){
  dlg.onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft')preview(skin,(i+(e.key==='ArrowRight'?1:2))%3);};
 }
 function news(section,rows,prefs,apply){
- $('fox-view[data-part=news]',section)?.remove();
+ const previous=partAt(section,'news');
  const labels=['Все','Иллюстрации','Манга','События'],keys=['all','art','chapter','news'];
- const skin=part(section,'news',`<div class="newsPage"><section class="feature" aria-label="В центре внимания"></section>
+ const skin=previous||part(section,'news',`<div class="newsPage"><section class="feature" aria-label="В центре внимания"></section>
  <div class="section"><h2>Новости</h2>${tabs('kind',labels,keys.indexOf(prefs.category))}${icon('sort','sort','Порядок публикаций')}</div>
  <dialog aria-label="Неоновая ночь" class="preview"></dialog></div>`,(cmd,arg,b)=>{
   if(cmd==='slide'){slide=Number(arg);feature(skin);}
@@ -909,7 +915,7 @@ function news(section,rows,prefs,apply){
   }
   if(cmd==='kind'||cmd==='sort'){
     if(cmd==='kind')prefs.category=keys[arg];else prefs.reverse=!prefs.reverse;
-    apply();syncFilters();
+    skin.applyNews();
   }
  });
  function syncFilters(){
@@ -919,10 +925,15 @@ function news(section,rows,prefs,apply){
    $('.blank',skin)?.remove();
    if(empty)skin.insertAdjacentHTML('beforeend','<div class="blank panel"><h3>Публикаций пока нет</h3>'+btn('kind:0','Показать всё','sub')+'</div>');
  }
- feature(skin);syncFilters();
- const el=$('.feature',skin);let start;
- el.ontouchstart=e=>{start=e.touches[0];};
- el.ontouchend=e=>{const t=e.changedTouches[0];if(start&&Math.abs(start.clientX-t.clientX)>55&&Math.abs(start.clientY-t.clientY)<45){slide=(slide+(t.clientX<start.clientX?1:2))%3;feature(skin);}};
+ // A late catalogue response must not close an open preview or replay its transition.
+ skin.applyNews=()=>{apply();syncFilters();};
+ if(!previous){
+   feature(skin);
+   const el=$('.feature',skin);let start;
+   el.ontouchstart=e=>{start=e.touches[0];};
+   el.ontouchend=e=>{const t=e.changedTouches[0];if(start&&Math.abs(start.clientX-t.clientX)>55&&Math.abs(start.clientY-t.clientY)<45){slide=(slide+(t.clientX<start.clientX?1:2))%3;feature(skin);}};
+ }
+ syncFilters();
  for(const {card,open,title,category} of rows){
    if(partAt(card,'story'))continue;
    const locked=card.dataset.newsLocked==='true';
@@ -1059,21 +1070,17 @@ function feed(f){
    const orig=all('.lf-feed-tab',tb);
    const order=$('[data-lf-select=sort]',tb);
    const labels=['Все','Арты','Видео','Манга','Новости'];
-   const tab=[orig[0],orig[1],null,orig[2],orig[3]];
+   const tab=['Все','Иллюстрации','Видео','Манга','Новости'].map(value=>orig.find(b=>b.dataset.v===value));
    skin=part(tb,'feed',`<div class="feedPage">${head('Лента',icon('search','search','Найти публикацию')+icon('filter','settings','Фильтры и настройки')+icon('sort','sort','Изменить сортировку','glass '+(order?.value==='old'?'flip':'')))}<div class="stream"><div>${tabs('cat',labels,Math.max(0,tab.findIndex(t=>t?.dataset.v===f.dataset.activeType)))}</div></div></div>`,(cmd,arg)=>{
       if(cmd==='search'||cmd==='filter')$('[data-lf='+(cmd==='search'?'search':'filters')+']',tb)?.click();
       if(cmd==='sort'&&order){order.value=order.value==='old'?'new':'old';order.dispatchEvent(new Event('change',{bubbles:true}));}
       if(cmd==='cat'){
-        feed.videos=arg==='2';(tab[arg]||tab[0])?.click();schedule();
+        tab[arg]?.click();
       }
    });
  }
  const posts=all('article.lf-post',stream);
- if(feed.videos)all('.tabs button',skin).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===2)));
  for(const a of posts){
-    const type=$('.lf-editorial-kicker',a)?.textContent||'';
-    const video=!!$('video,[data-video-id],.lf-video',a)||/видео/i.test(type);
-    a.classList.toggle('not-video',!!feed.videos&&!video);
     const author=$('.lf-author',a);
     if(author&&!$('.v2-face',author)){
       const title=$('h3',a)?.textContent||'';
@@ -1081,16 +1088,13 @@ function feed(f){
       author.insertAdjacentHTML('afterbegin',idx<0?'<img class="v2-face" alt="" src="./zero/assets/logo.svg">':pic(faces[idx],'v2-face'));
     }
  }
- let empty=$('.v2-no-video',f);
- if(!empty){empty=document.createElement('p');empty.className='v2-no-video';empty.textContent='Среди загруженных публикаций нет видео.';stream.after(empty);}
- empty.hidden=!feed.videos||posts.some(a=>!a.classList.contains('not-video'));
  const rail=$('.f26-rail',f);
  if(rail&&!partAt(rail,'rail')){
    const picks=posts.filter(p=>$('.lf-image img',p)&&!$('.lf-locked,.fm3-studio-teaser',p)).slice(0,3);
-   if(!picks.length&&posts.length===0)return;
+   // Keep the hero filter reachable even if the selected hero has no results.
    const links=picks.map((p,i)=>btn('post:'+i,'<img alt="" src="'+escape($('.lf-image img',p).src)+'"><span>'+escape($('h3',p)?.textContent)+'<small>'+escape($('small',p)?.textContent?.split(' · ')[0])+'</small></span>','entry')).join('');
    part(rail,'rail','<aside>'+panel('Героини',portraits().replace('data-do="girl:'+girls.indexOf(f.dataset.activeHero)+'" class=""','data-do="girl:'+girls.indexOf(f.dataset.activeHero)+'" class="picked"'))+panel('Новости студии',links||btn('home','Все новости','text'))+btn('club',I('club')+' Foxy Club','gold')+'</aside>',(cmd,arg)=>{
-     if(cmd==='girl'){feed.videos=false;window.foxieLivingFeed?.hero(f.dataset.activeHero===girls[arg]?'Все':girls[arg]);}else if(cmd==='post')$('.lf-image',picks[arg])?.click();else go(cmd);
+     if(cmd==='girl'){window.foxieLivingFeed?.hero(f.dataset.activeHero===girls[arg]?'Все':girls[arg]);}else if(cmd==='post')$('.lf-image',picks[arg])?.click();else go(cmd);
    });
  }
 }
@@ -1108,7 +1112,7 @@ function sync(){
  root.dataset.ref26=name;
  if(hash==='#gallery'&&$('.ob-gallery',app))gallery($('.ob-gallery',app));
  if(hash==='#shop'&&$('.maison-store',app))shop($('.maison-store',app));
- if(hash==='#feed'&&$('#lf2',app))feed($('#lf2',app));else feed.videos=false;
+ if(hash==='#feed'&&$('#lf2',app))feed($('#lf2',app));
  if(hash==='#club'&&$('.royale',app))club($('.royale',app));
  if(hash==='#characters'&&$('.cu-shell',app))characters($('.cu-shell',app));
  const account=$('.pw-profile[data-commercial-session=member]',app);
@@ -1116,7 +1120,7 @@ function sync(){
  sync.previousSession=$('.pw-profile',app)?.dataset.commercialSession||'';
  if(last!==hash){
    last=hash;
-   if(!quiet()&&name!=='world')app.animate([{opacity:.3,translate:'0 9px'},{opacity:1,translate:'none'}],{duration:380,easing:'cubic-bezier(.2,.8,.2,1)'});
+   if(!quiet()&&name!=='world')app.animate([{opacity:.86,translate:'0 4px'},{opacity:1,translate:'none'}],{duration:215,easing:'cubic-bezier(.2,.8,.2,1)'});
  }
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(sync);}

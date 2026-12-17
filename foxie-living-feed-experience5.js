@@ -400,9 +400,12 @@ function dto(row){
  if(!Number.isFinite(publishedAt)||publishedAt>Date.now())return null;
  const width=Number(row.width),height=Number(row.height);
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>1600||height>1600)return null;
- return Object.freeze({id:row.feedId,artId:row.artId,width,height,publishedAt,title:row.title,
+ const heroKeys=Array.isArray(row.heroIds)?row.heroIds.filter(k=>typeof k==='string'&&Object.hasOwn(heroNames,k)):[];
+ return Object.freeze({id:row.feedId,artId:row.artId,width,height,publishedAt,title:row.title,heroes:Object.freeze([...new Set(heroKeys)].map(k=>heroNames[k])),
   desc:typeof row.body==='string'?row.body.slice(0,2000):'',type:'Иллюстрация',author:Object.hasOwn(heroNames,row.author)?heroNames[row.author]:'FOXIE Studio',authorRole:Object.hasOwn(heroNames,row.author)?'heroine':'team',locked:row.access==='paid'||row.access==='club',clubTier:row.access==='club'&&[1,2,3].includes(row.clubTier)?row.clubTier:null,serverFeed:true});
 }
+// Keep only public DTOs across section changes. Engagement is still reset on leave.
+let freshUntil=0;
 async function load(reset=false){
  const publicApi=api();
  if(!here()||!publicApi?.active()||!reset&&(!cursor||pending))return;
@@ -428,10 +431,10 @@ async function load(reset=false){
   if(reset)visited=new Set();
   if(key)visited.add(key);
   cursor=typeof result.nextCursor==='string'&&CURSOR.test(result.nextCursor)&&!visited.has(result.nextCursor)?result.nextCursor:null;
-  entries=next;error='';
+  entries=next;error='';if(reset)freshUntil=Date.now()+15000;
  }catch{
   if(ver!==revision||!here())return;
-  if(reset){entries=new Map();cursor=null;}
+  if(reset){freshUntil=0;cursor=null;}
   error=reset?'reset':'more';
  }finally{
   if(pending===job){pending=null;if(ver===revision&&here()){
@@ -446,8 +449,16 @@ async function load(reset=false){
  }
 }
 function enter(){
- if(!here()){if(inFeed)resetEngagement();if(location.hash!=='#studio-art-'+originArt)originArt='';inFeed=false;revision++;pending=null;error='';entries=new Map();cursor=null;visited=new Set();return;}
- if(!inFeed&&api()?.active()){inFeed=true;void load(true);}
+ if(!here()){if(inFeed)resetEngagement();if(location.hash!=='#studio-art-'+originArt)originArt='';inFeed=false;revision++;pending=null;error='';return;}
+ if(!inFeed&&api()?.active()){
+  inFeed=true;
+  if(Date.now()>=freshUntil)void load(true);
+  else if(originArt){
+   const link=document.querySelector('#lf2 [data-studio-art-id="'+originArt+'"] a');
+   if(link){scrollTo({top:originScroll,behavior:'instant'});link.focus({preventScroll:true});originArt='';}
+   else void load(true);
+  }
+ }
 }
 const teaserEndpoint='https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/artworks/';
 const lockTeaserTiers=Object.freeze({
@@ -555,8 +566,12 @@ document.addEventListener('click',event=>{
 api()?.register?.('feed');
 window.addEventListener('hashchange',enter);
 for(const event of ['foxie:studio-ready','foxie:studio-public-ready'])window.addEventListener(event,enter);
-for(const event of ['foxie:manga-public-ready','foxie:manga-features'])window.addEventListener(event,()=>{if(inFeed)void load(true);});
-window.addEventListener('foxie:studio-public-change',()=>{if(inFeed)void load(true);});
+for(const event of ['foxie:manga-public-ready','foxie:manga-features'])window.addEventListener(event,()=>{freshUntil=0;if(inFeed)void load(true);});
+window.addEventListener('foxie:studio-public-change',()=>{
+ freshUntil=0;
+ if(inFeed)void load(true);
+ else{entries.clear();cursor=null;visited.clear();}
+});
 enter();
 })();
 
@@ -572,7 +587,7 @@ enter();
  if(!app)return;
  const api=()=>window.foxieStudioPublic;
  const configured=()=>api()?.active()||location.origin==='https://miafan.ru'&&window.foxieStudioConfig?.enabled===true;
- const home=()=>location.hash===''||location.hash==='#'||location.hash==='#home';
+ const home=()=>location.hash===''||location.hash==='#'||location.hash==='#home'||location.hash==='#world'&&document.documentElement.hasAttribute('data-foxie-2026');
  const mounted=new WeakMap();
  let model={state:'loading',rows:[]}, checkedAt=0, pending, rerun=false, raf=0, target='';
  const node=(tag,cls,label)=>{
@@ -645,7 +660,7 @@ enter();
  function artMedia(row,target){
   if(row.image){
    const image=node('img');
-   image.src=row.image;image.alt='';image.loading='lazy';image.decoding='async';
+   image.alt='';image.loading='lazy';image.decoding='async';image.src=row.image;
    if(row.manga)image.addEventListener('error',()=>{image.remove();artMedia({...row,image:''},target);},{once:true});
    target.append(image);
   }else{
@@ -716,7 +731,7 @@ enter();
   }
   const panel=node('p','empty foxie-home-feed-status',model.state==='error'?'Не удалось загрузить Ленту.':model.state==='ready'?'Новых публикаций пока нет.':'Загружаем свежие публикации…');
   panel.setAttribute('role','status');
-  if(model.state==='error')panel.append(' ',control('','Повторить',()=>{if(api()?.active())void load(true);else location.reload();}));
+  if(model.state==='error')panel.append(' ',control('','Повторить',()=>{if(api()?.active())void load(true);else void api()?.retry?.();}));
   container.replaceChildren(panel);
  }
  function focusFeedPost(){
@@ -744,7 +759,8 @@ enter();
     items.push(...packet.items);
     const rows=latestRows(items,client);
     if(rows.length===maxCards()||!packet.nextCursor||seen.has(packet.nextCursor)){
-     model={state:'ready',rows};break;
+     if(model.state!=='ready'||JSON.stringify(model.rows)!==JSON.stringify(rows))model={state:'ready',rows};
+     break;
     }
     cursor=packet.nextCursor;seen.add(cursor);
     if(page===2)model={state:'ready',rows};
@@ -752,7 +768,7 @@ enter();
    checkedAt=Date.now();
   }catch{
    if(model.state!=='ready')model={state:'error',rows:[]};
-   checkedAt=Date.now();
+   checkedAt=0;
   }finally{
    if(pending===invocation)pending=null;
    queueRender();
@@ -939,7 +955,7 @@ enter();
  }
  function queue(){if(!raf)raf=requestAnimationFrame(()=>{raf=0;paint();});}
  async function refresh(force=false){
-  if(!home()||pending||!force&&Date.now()-last<45000)return;
+  if(document.documentElement.hasAttribute('data-foxie-2026')||!home()||pending||!force&&Date.now()-last<45000)return;
   last=Date.now();pending=true;
   try{
    const r=await fetch(api,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8500)});

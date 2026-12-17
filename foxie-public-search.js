@@ -188,7 +188,7 @@
   input.addEventListener('input',()=>apply(input.value));
   select.addEventListener('change',()=>{filter=select.value;resultLimit=30;apply(input.value);});
   form.addEventListener('submit',e=>{e.preventDefault();foxSearchRemember(input.value);apply(input.value);});
-  input.focus({preventScroll:true});apply(value);
+  input.value=value;input.focus({preventScroll:true});apply(value);
  }
  const oldPage=foxSearchPage;foxSearchPage=function(){
   return location.origin==='https://miafan.ru'?page('Найди что-то своё','Героини, иллюстрации, манга и коллекции FOXIE.','<section class="fxs-search" data-fox-public-search></section>'):oldPage();

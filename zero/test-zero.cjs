@@ -16,3 +16,12 @@ assert.equal(entryQuery('?utm_source=vk&ref=home'),true);
 assert.equal(isWorld({...mobile,search:'?utm_source=vk'}),true);
 assert.equal(isWorld({...mobile,hash:'#gallery',search:'?utm_source=vk'}),false);
 console.log('PASS: entry, deep links, desktop, PC preview, callbacks, legacy rollback, marketing links.');
+
+for (const kind of ['video','collection']) {
+ const query='?'+kind+'=00000000-0000-4000-8000-000000000001';
+ assert(entryQuery(query));
+ assert(!isWorld({...mobile,hash:'#gallery',search:query}));
+ assert(!isWorld({...mobile,search:query}));
+ assert(!entryQuery(query+'&code=test'));
+ assert(!entryQuery('?'+kind+'=invalid'));
+}
