@@ -130,7 +130,8 @@
    }
   }
   if(!panel.childElementCount){
-   const note=element('p',loaded?'Произведения не найдены. Попробуйте изменить фильтры.':'Каталог загружается…','fmc-status');
+   const empty=unfiltered&&!raw.length?'Опубликованных глав пока нет.':'Произведения не найдены. Попробуйте изменить фильтры.';
+   const note=element('p',loaded?empty:'Каталог загружается…','fmc-status');
    note.setAttribute('role','status');panel.append(note);
   }
   panel.hidden=false;

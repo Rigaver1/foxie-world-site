@@ -343,20 +343,33 @@ async function publicJSON(path){
  return (await result(await fetch(publicBase+path,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)}))).json();
 }
 function publicPreviewURL(id){return publicBase&&idOK(id)?publicBase+'artworks/'+id+'/preview':'';}
+// Studio deliberately stores a Hangul filler for untitled artwork. Generate a
+// reader-facing label on a copy only, never on a draft or an editor submission.
+const publicationDay=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long'});
+function publicArtLabel(row){
+ if(!document.documentElement.hasAttribute('data-foxie-2026')||!row?.artId||
+    (row.type&&row.type!=='art')||typeof row.title!=='string'||
+    !/^[\s.\u115f\u1160\u200b-\u200d\u3164\ufeff]*$/u.test(row.title))return row;
+ const names=Array.isArray(row.heroIds)?row.heroIds.filter(key=>typeof key==='string'&&Object.hasOwn(heroNames,key)):[];
+ const label=[...new Set(names)].slice(0,3).map(key=>heroNames[key]).join(', ')||'Иллюстрация FOXIE';
+ const published=Date.parse(row.publishedAt);
+ return {...row,title:Number.isFinite(published)?label+' · '+publicationDay.format(published):label};
+}
 async function livingFeed(cursor=null){
  if(!newsEnabled)return publicList('feed',cursor);
  if(cursor!==null&&(typeof cursor!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(cursor)))throw Error('Invalid Studio cursor');
- return publicJSON('living-feed'+(cursor?'?'+new URLSearchParams({cursor}):''));
+ const packet=await publicJSON('living-feed'+(cursor?'?'+new URLSearchParams({cursor}):''));
+ return Array.isArray(packet?.items)?{...packet,items:packet.items.map(publicArtLabel)}:packet;
 }
 async function publicDetail(id){
  if(!enabled||!idOK(id))throw new Error('Invalid Studio artwork');
- return publicJSON('artworks/'+id);
+ return publicArtLabel(await publicJSON('artworks/'+id));
 }
 async function publicList(mode,cursor=null){
  if(!enabled||!['gallery','feed'].includes(mode)||(cursor!==null&&(typeof cursor!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(cursor))))throw new Error('Invalid Studio catalogue request');
  const data=await publicJSON(mode+(cursor?'?'+new URLSearchParams({cursor}):''));
  if(!Array.isArray(data?.items)||!(data.nextCursor===null||typeof data.nextCursor==='string'))throw new Error('Invalid Studio catalogue response');
- return {items:data.items,nextCursor:data.nextCursor};
+ return {items:data.items.map(publicArtLabel),nextCursor:data.nextCursor};
 }
 function publicChange(){window.dispatchEvent(new Event('foxie:studio-public-change'));}
 function registerAdapter(name){if(['gallery','feed'].includes(name)){adapters.add(name);if(enabled)sync();}}

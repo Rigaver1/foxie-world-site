@@ -171,7 +171,7 @@ html[data-foxie-2026] #app .worldNews .f26-copy h1{font:800 clamp(36px,4.2vw,66p
 #app .f26-dots button{padding:16px 6px}
 #app .f26-dots button:before{content:'';display:block;width:8px;height:8px;border-radius:10px;background:#fff8}
 #app .f26-dots button[aria-pressed=true]:before{width:30px;background:white}
-#app .f26-steps button,#app .f26-sort,#app a.f26-cart{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:var(--f26-border);color:#faf9ff;background:#211c30c9;border-radius:99px}
+#app .f26-steps button,#app .f26-sort,#app .f26-load,#app a.f26-cart{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border:var(--f26-border);color:#faf9ff;background:#211c30c9;border-radius:99px}
 #app .f26-steps button{font-size:26px;width:44px}
 #app .f26-filters{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0;flex-wrap:wrap}
 html[data-foxie-2026] body #app .worldNews :is(.feed-grid,.bd-feed){
@@ -344,3 +344,7 @@ html[data-foxie-2026] body #app .ob-gallery .ob-layout button{width:44px!importa
 html[data-foxie-2026] body #app .ob-gallery .ob-layout button[aria-pressed=true]{background:#ff78b626!important;color:#ff95c3!important}
 html[data-foxie-2026] body #app .ob-gallery .ob-stream.ob-two{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 html[data-foxie-2026] body #app .ob-gallery .ob-stream.ob-three{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+
+html[data-foxie-2026] body #app .worldNews :is(.f26-load,.f26-tabs)[hidden]{display:none!important}
+html[data-foxie-2026] body #app .worldNews .f26-load:not([hidden]){display:flex;margin:22px auto 0;cursor:pointer;font:700 15px var(--f26-font)}
+html[data-foxie-2026] body #app .worldNews .f26-tabs[hidden]+.f26-sort{margin-left:auto}

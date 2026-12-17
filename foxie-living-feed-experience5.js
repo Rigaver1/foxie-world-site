@@ -563,7 +563,7 @@ enter();
 /* Latest public material for the classic home grid or the 2026 news grid. */
 (() => {
  'use strict';
- const maxCards=()=>document.documentElement.hasAttribute('data-foxie-2026')?12:4;
+ const maxCards=()=>document.documentElement.hasAttribute('data-foxie-2026')?24:4;
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
  const labels={free:'',paid:'Платный арт',club:'FOXIE CLUB'};
  const tiers={1:'Basic',2:'Premium',3:'VIP'};

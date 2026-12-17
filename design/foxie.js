@@ -81,6 +81,7 @@
     const section = grid.closest('section');
     section.querySelector('.f26-feature')?.remove();
     section.querySelector('.f26-filters')?.remove();
+    section.querySelector('.f26-load')?.remove();
     const rows = [...grid.querySelectorAll(':scope > .card,:scope > .bd-feed-card')].map(card => {
       const open = card.querySelector('.cover') || card;
       const title = card.querySelector('h3')?.textContent.trim() ||
@@ -149,25 +150,44 @@
     const tabs = make('div','f26-tabs');
     tabs.setAttribute('role','group');
     tabs.setAttribute('aria-label','Виды публикаций');
-    const sort = action('',()=>{newsPrefs.reverse=!newsPrefs.reverse;apply();},'f26-sort');
+    const batch = 12;
+    let visible = batch;
+    const more = action('',()=>{
+      const next = filtered().slice(visible)[0];
+      visible += batch;
+      apply();
+      next?.open.focus({preventScroll:true});
+    },'f26-load');
+    function filtered() {
+      const result = rows.filter(row=>newsPrefs.category==='all'||newsPrefs.category===row.category);
+      return newsPrefs.reverse ? result.reverse() : result;
+    }
+    const sort = action('',()=>{newsPrefs.reverse=!newsPrefs.reverse;visible=batch;apply();},'f26-sort');
     function apply() {
       const {category,reverse} = newsPrefs;
       for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.dataset.kind===category));
-      rows.forEach(({card,category:kind},i)=>{
-        card.hidden = category!=='all' && category!==kind;
+      const matches = filtered();
+      const shown = new Set(matches.slice(0,visible).map(row=>row.card));
+      const remaining = matches.length-shown.size;
+      more.hidden = !remaining;
+      more.textContent = 'Показать ещё · '+Math.min(batch,remaining);
+      rows.forEach(({card},i)=>{
+        card.hidden = !shown.has(card);
         card.style.order = reverse ? rows.length-i : i;
       });
       sort.textContent = reverse ? 'Сначала старые ↑' : 'Сначала новые ↓';
     }
     for (const [kind,label] of Object.entries(categories)) {
       if (kind!=='all' && !rows.some(row=>row.category===kind)) continue;
-      const tab = action(label,()=>{newsPrefs.category=kind;apply();});
+      const tab = action(label,()=>{newsPrefs.category=kind;visible=batch;apply();});
       tab.dataset.kind = kind;
       tabs.append(tab);
     }
     if (!rows.some(row=>row.category===newsPrefs.category)) newsPrefs.category='all';
     filters.append(tabs,sort);
+    if (tabs.childElementCount<=2) tabs.hidden=true;
     grid.before(filters);
+    grid.after(more);
     apply();
   }
   function bindNews(section) {

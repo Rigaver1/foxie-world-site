@@ -7,7 +7,8 @@ const {chromium} = require('playwright');
 const root = path.resolve(__dirname,'..');
 const id = n => '00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const items = Array.from({length:7},(_,i)=>({
-  feedId:id(i),type:i%2?'news':'art',title:'Публикация '+i,
+  feedId:id(i),type:i%2?'news':'art',title:i===4?'\u3164':i===6?'.':'Публикация '+i,
+  heroIds:i===4?['YUNA']:[],width:720,height:960,
   publishedAt:new Date(Date.UTC(2025,5,15-i)).toISOString(),
   ...(i%2 ? {newsId:id(i+10),body:'Текст публикации'} :
     {artId:id(i+20),access:i===0?'club':'free',clubTier:i===0?2:null})
@@ -21,6 +22,7 @@ async function fixture(route) {
   }
   const headers={'access-control-allow-origin':origin};
   if(url.pathname.endsWith('/studio-art-health'))return route.fulfill({headers,json:{version:1,enabled:true,news:true}});
+  if(url.pathname.endsWith('/gallery'))return route.fulfill({headers,json:{items:items.filter(i=>i.type==='art'),nextCursor:null}});
   if(url.pathname.endsWith('/living-feed'))return route.fulfill({headers,json:{items,nextCursor:null}});
   if(url.pathname.endsWith('/preview'))return route.fulfill({headers,path:path.join(root,'design/stage.webp')});
   return route.abort();
@@ -48,6 +50,8 @@ async function fixture(route) {
       assert.equal(await news.locator('[data-news-kind]').first().evaluate(x=>x.style.order),'7');
       await news.locator('button[data-kind=all]').click();
       assert.equal(await news.locator('[data-news-locked=true] img').count(),0);
+      assert.match(await news.innerText(),/Юна · /);
+      assert.match(await news.innerText(),/Иллюстрация FOXIE · /);
       await news.locator('.f26-primary').click();
       await page.waitForURL(u=>u.hash==='#studio-art-'+id(22));
       if(width<941){
@@ -71,7 +75,10 @@ async function fixture(route) {
             const mode=page.locator('.ob-layout [data-id="'+chosen+'"]');
             await mode.click();
             await page.waitForSelector('.ob-layout [data-id="'+chosen+'"][aria-pressed=true]');
-            assert.equal(await page.locator('.ob-stream').evaluate(grid=>getComputedStyle(grid).gridTemplateColumns.split(' ').length),count);
+            await page.waitForFunction(expected=>{
+              const grid=document.querySelector('.ob-stream');
+              return grid?.offsetWidth>0 && getComputedStyle(grid).gridTemplateColumns.split(' ').length===expected;
+            },count);
           }
         }
         if(key==='feed'){
