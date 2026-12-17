@@ -560,10 +560,10 @@ window.addEventListener('foxie:studio-public-change',()=>{if(inFeed)void load(tr
 enter();
 })();
 
-/* Latest published Feed material in the four existing Home slots only. */
+/* Latest public material for the classic home grid or the 2026 news grid. */
 (() => {
  'use strict';
- const maxCards=4;
+ const maxCards=()=>document.documentElement.hasAttribute('data-foxie-2026')?12:4;
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
  const labels={free:'',paid:'Платный арт',club:'FOXIE CLUB'};
  const tiers={1:'Basic',2:'Premium',3:'VIP'};
@@ -627,7 +627,7 @@ enter();
    const media=r.artId.toLowerCase();
    if(feeds.has(r.feedId)||media&&arts.has(media)||r.manga&&(chapters.has(r.chapterId)||r.release!==mangaReleases.get(r.chapterId)))return false;
    feeds.add(r.feedId);if(media)arts.add(media);if(r.manga)chapters.add(r.chapterId);return true;
-  }).slice(0,maxCards);
+  }).slice(0,maxCards());
  }
  function gotoFeed(row){
   target=row.feedId;
@@ -669,16 +669,20 @@ enter();
   if(accessible)button.setAttribute('aria-label',accessible);
   button.addEventListener('click',click);return button;
  }
+ function newsMetadata(tile,row){
+  tile.dataset.newsKind=row.manga?'chapter':row.news?'news':'art';
+  tile.dataset.newsLocked=String(!!row.lock);
+ }
  function card(row,layout){
   const title='Открыть публикацию: '+row.title;
   if(layout==='mobile'){
    const tile=control('bd-feed-card',null,e=>open(row,e.currentTarget),title);
-   tile.dataset.foxieHomeFeedId=row.feedId;
+   tile.dataset.foxieHomeFeedId=row.feedId;newsMetadata(tile,row);
    artMedia(row,tile); return tile;
   }
   const compact=layout==='compact';
   const tile=node('article',compact?'fm2-home-post fm2-card':'card fx44-home-post fox-home-post-art');
-  tile.dataset.foxieHomeFeedId=row.feedId;
+  tile.dataset.foxieHomeFeedId=row.feedId;newsMetadata(tile,row);
   const cover=control(compact?'home711-post-cover':'cover',null,e=>open(row,e.currentTarget),title);
   artMedia(row,cover);if(row.image&&!compact)cover.append(node('span','tag',row.label));
   const body=node('div',compact?'':'card-body fox-home-post-strip');
@@ -738,7 +742,7 @@ enter();
     if(!Array.isArray(packet?.items))throw Error('Feed DTO');
     items.push(...packet.items);
     const rows=latestRows(items,client);
-    if(rows.length===maxCards||!packet.nextCursor||seen.has(packet.nextCursor)){
+    if(rows.length===maxCards()||!packet.nextCursor||seen.has(packet.nextCursor)){
      model={state:'ready',rows};break;
     }
     cursor=packet.nextCursor;seen.add(cursor);

@@ -51,8 +51,232 @@
     surface.append(panel, controls);
   }
 
+  const make = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  };
+  function action(label, run, cls) {
+    const el = make('button', cls, label);
+    el.type = 'button';
+    el.addEventListener('click', run);
+    return el;
+  }
+  function linkTo(hash, title, cls) {
+    const a = make('a', cls, title);
+    a.href = '#' + hash;
+    return a;
+  }
+
+  // The hero opens the same controls as the news grid, including chapter gates.
+  // Never copy an image from a restricted card into the feature.
+  const categories = {all:'Все', art:'Иллюстрации', chapter:'Манга', news:'События'};
+  const newsPrefs = {category:'all', reverse:false};
+  let boundGrid;
+  const refreshNews = new MutationObserver(() => {
+    if (active && boundGrid?.isConnected && location.hash === '#home') buildNews(boundGrid);
+  });
+  function buildNews(grid) {
+    const section = grid.closest('section');
+    section.querySelector('.f26-feature')?.remove();
+    section.querySelector('.f26-filters')?.remove();
+    const rows = [...grid.querySelectorAll(':scope > .card,:scope > .bd-feed-card')].map(card => {
+      const open = card.querySelector('.cover') || card;
+      const title = card.querySelector('h3')?.textContent.trim() ||
+        card.getAttribute('aria-label')?.replace(/^Открыть публикацию: /,'') || '';
+      const tag = card.querySelector('.tag')?.textContent || '';
+      const category = card.dataset.newsKind ||
+        (/манга|глав[аы]/i.test(tag+' '+title) ? 'chapter' : /арт|иллюстрац|галере/i.test(tag+' '+title) ? 'art' : 'news');
+      if (card.matches('.bd-feed-card') && !card.querySelector('.f26-caption,.foxie-home-feed-placeholder')) {
+        card.append(make('span','f26-caption',title));
+      }
+      return {card, open, title, category};
+    });
+    if (location.origin === 'https://miafan.ru' && rows.some(({card})=>!card.dataset.foxieHomeFeedId)) {
+      // The public adapter will replace the bundled samples with real rows or a status.
+      rows.forEach(({card})=>{card.hidden=true;});
+      return;
+    }
+    if (!rows.length) return; // Server loading, empty and retry panels stay intact.
+    const feature = make('div','f26-feature');
+    feature.setAttribute('role','region');
+    feature.setAttribute('aria-label','В центре внимания');
+    const copy = make('div','f26-copy');
+    const badge = make('span','f26-badge');
+    const headline = make('h1');
+    headline.setAttribute('aria-live','polite');
+    let slide = 0;
+    const slides = rows.filter(row => row.title && row.card.dataset.newsLocked !== 'true').slice(0,3);
+    const dots = make('div','f26-dots');
+    const steps = make('div','f26-steps');
+    function show(i) {
+      slide = (i + slides.length) % slides.length;
+      const row = slides[slide];
+      headline.textContent = row.title;
+      badge.textContent = categories[row.category];
+      feature.querySelector('img')?.remove();
+      const image = row.open.querySelector('img:not(.foxie-home-vip-teaser)');
+      if (image?.src && !image.src.includes('foxie-media-placeholder')) {
+        const cover = make('img');
+        cover.alt = '';
+        cover.addEventListener('error', () => cover.remove(), {once:true});
+        cover.src = image.src;
+        feature.prepend(cover);
+      }
+      [...dots.children].forEach((el,j) => el.setAttribute('aria-pressed',String(j===slide)));
+    }
+    if (slides.length) {
+      copy.append(badge,headline,action('Открыть  →',()=>slides[slide].open.click(),'f26-primary'));
+      feature.append(copy);
+      if (slides.length>1) {
+        slides.forEach((row,i)=>{
+          const dot = action('',()=>show(i));
+          dot.setAttribute('aria-label','Слайд '+(i+1));
+          dots.append(dot);
+        });
+        for (const n of [-1,1]) {
+          const btn = action(n===1?'›':'‹',()=>show(slide+n));
+          btn.setAttribute('aria-label',n===1?'Следующий слайд':'Предыдущий слайд');
+          steps.append(btn);
+        }
+        feature.append(dots, steps);
+      }
+      show(0);
+      section.prepend(feature);
+    }
+    const filters = make('div','f26-filters');
+    const tabs = make('div','f26-tabs');
+    tabs.setAttribute('role','group');
+    tabs.setAttribute('aria-label','Виды публикаций');
+    const sort = action('',()=>{newsPrefs.reverse=!newsPrefs.reverse;apply();},'f26-sort');
+    function apply() {
+      const {category,reverse} = newsPrefs;
+      for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.dataset.kind===category));
+      rows.forEach(({card,category:kind},i)=>{
+        card.hidden = category!=='all' && category!==kind;
+        card.style.order = reverse ? rows.length-i : i;
+      });
+      sort.textContent = reverse ? 'Сначала старые ↑' : 'Сначала новые ↓';
+    }
+    for (const [kind,label] of Object.entries(categories)) {
+      if (kind!=='all' && !rows.some(row=>row.category===kind)) continue;
+      const tab = action(label,()=>{newsPrefs.category=kind;apply();});
+      tab.dataset.kind = kind;
+      tabs.append(tab);
+    }
+    if (!rows.some(row=>row.category===newsPrefs.category)) newsPrefs.category='all';
+    filters.append(tabs,sort);
+    grid.before(filters);
+    apply();
+  }
+  function bindNews(section) {
+    const grid = section.querySelector('.feed-grid,.bd-feed');
+    if (!grid || boundGrid===grid) return;
+    refreshNews.disconnect();
+    boundGrid = grid;
+    buildNews(grid);
+    refreshNews.observe(grid,{childList:true});
+  }
+
+  function addFeedRail() {
+    const feed = app.querySelector('#lf2');
+    if (!feed || feed.querySelector('.f26-rail')) return;
+    const rail = make('aside','f26-rail');
+    const list = make('section','f26-panel');
+    list.append(make('h2','','Мои разделы'));
+    for (const [key,label] of [['profile-favorites','Сохранённые публикации'],['profile-heroes','Мои героини'],['gallery','Галерея'],['home','Новости']]) {
+      list.append(linkTo(key,label));
+    }
+    const club = linkTo('club','Foxy Club','f26-club');
+    club.append(make('small','','Уровни подписки →'));
+    rail.append(list,club);
+    feed.append(rail);
+  }
+
+  // The existing mobile sheet owns back navigation and role-dependent Studio links.
+  function mobileSheet() {
+    const sheet = document.getElementById('fm2-menu');
+    const items = sheet?.querySelector('.fm2-menu-items');
+    if (!items || items.querySelector('.f26-shortcut')) return;
+    for (const [key,label] of [['profile-reading','Читаю'],['world','Мир Мии']]) {
+      const a = linkTo(key,'','f26-shortcut');
+      a.dataset.fm2Dest = key;
+      const icon = items.querySelector('[data-fm2-dest="profile-library"] svg')?.cloneNode(true);
+      if (key==='profile-reading' && icon) a.append(icon);
+      a.append(make('strong','',label));
+      items.append(a);
+    }
+  }
+  document.addEventListener('click',event=>{
+    if (active && event.target.closest('.fm2-dock button')) mobileSheet();
+  });
+
+  function desktopMenu() {
+    if (nav.querySelector('.f26-more')) return;
+    const menu = make('dialog','f26-drawer');
+    menu.id = 'f26-menu';
+    menu.setAttribute('aria-label','Ещё');
+    const button = action('Ещё',()=>{
+      menu.showModal();
+      button.setAttribute('aria-expanded','true');
+    },'f26-more');
+    button.setAttribute('aria-expanded','false');
+    button.setAttribute('aria-haspopup','dialog');
+    button.setAttribute('aria-controls',menu.id);
+    const close = action('×',()=>menu.close(),'f26-close');
+    close.setAttribute('aria-label','Закрыть меню');
+    const shortcuts = make('div','f26-shortcuts');
+    for (const [key,label] of [['library','Библиотека'],['favorites','Избранное'],['reading','Читаю']]) {
+      const shortcut = linkTo(key==='reading'?'profile':'profile-'+key,label);
+      if (key==='reading') shortcut.addEventListener('click', event=>{
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        // On desktop the reading list is the first section of Overview.
+        if (location.hash==='#profile') window.foxProfileSelect?.('overview');
+        else window.foxProfileSetPane?.('overview');
+      });
+      shortcuts.append(shortcut);
+    }
+    menu.append(close, linkTo('profile','Личный кабинет','f26-user'),shortcuts,
+      linkTo('club','Foxy Club','f26-club'),linkTo('characters','Героини'),
+      linkTo('shop','Магазин'), linkTo('world','Мир Мии'), linkTo('profile-settings','Настройки аккаунта'));
+    menu.addEventListener('click', e=>{
+      if (e.target.closest('a')) menu.close();
+      else if (e.target===menu && e.clientX<menu.getBoundingClientRect().left) menu.close();
+    });
+    menu.addEventListener('close',()=>button.setAttribute('aria-expanded','false'));
+    document.getElementById(menu.id)?.remove();
+    document.body.append(menu);
+    nav.append(button);
+  }
+
+  // A failed remote avatar should leave the built-in profile icon available.
+  function avatarFallback(event) {
+    if (event.target.matches?.('.fp-head-avatar')) {
+      event.target.classList.toggle('f26-unavailable',event.type==='error');
+    }
+  }
+  brand.parentElement.addEventListener('error',avatarFallback,true);
+  brand.parentElement.addEventListener('load',avatarFallback,true);
+
+  function sections() {
+    if (matchMedia('(min-width:941px)').matches) desktopMenu();
+    else document.getElementById('f26-menu')?.close();
+    if (location.hash==='#feed') addFeedRail();
+    const gallery = app.querySelector('.ob-intro h1');
+    if (gallery && gallery.textContent!=='Галерея') gallery.textContent='Галерея';
+    const store = app.querySelector('.maison-top');
+    if (store && !store.querySelector('.f26-cart')) {
+      store.querySelector('h1').textContent='Магазин';
+      store.lastElementChild.append(linkTo('cart','Корзина','f26-cart'));
+    }
+    const club = app.querySelector('.roy-intro h1');
+    if (club && club.textContent!=='Foxy Club') club.textContent='Foxy Club';
+  }
+
   function decorate() {
     if (!active) return;
+    sections();
     const home = nav.querySelector('[href="#home"]');
     const club = nav.querySelector('[href="#club"]');
     if (home && home.textContent !== 'Новости') home.textContent = 'Новости';
@@ -72,7 +296,11 @@
       guest.innerHTML = '<h1>Личный кабинет</h1><p>В предварительном просмотре вход доступен на основном сайте.</p><a href="https://miafan.ru/#profile" class="btn">Открыть профиль на miafan.ru</a>';
       profile.prepend(guest);
     }
-    if (location.hash !== '#home') return;
+    if (location.hash !== '#home') {
+      refreshNews.disconnect();
+      boundGrid = null;
+      return;
+    }
     // Keep the original feed slot and its event handlers for server refreshes.
     const news = app.querySelector('.fx44-home .feed-grid,.bd-home [data-bd-section="feed"] .bd-feed')?.closest('section');
     if (!news) return;
@@ -82,6 +310,7 @@
     const link = news.querySelector('.section-heading button');
     if (link && link.textContent !== 'Вся лента →') link.textContent = 'Вся лента →';
     if (news.previousElementSibling) news.parentElement.prepend(news);
+    bindNews(news);
   }
   function sync(enabled, world) {
     active = enabled;
