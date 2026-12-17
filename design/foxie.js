@@ -7,8 +7,8 @@
   const brand = document.querySelector('body > header .foxie-brand-link');
   // Preserve the template's #news bookmarks while keeping the server's #home contract.
   function normalizeNews() {
-    if (location.hash === '#news' && !location.search) {
-      history.replaceState(history.state, '', '#home');
+    if (location.hash === '#news' && [...new URLSearchParams(location.search).keys()].every(key=>/^(utm_.+|ref|from|gclid|fbclid|yclid|msclkid|collection|video)$/i.test(key))) {
+      history.replaceState(history.state, '', location.pathname+location.search+'#home');
     }
   }
   normalizeNews();
@@ -72,7 +72,7 @@
   // The hero opens the same controls as the news grid, including chapter gates.
   // Never copy an image from a restricted card into the feature.
   const categories = {all:'Все', art:'Иллюстрации', chapter:'Манга', news:'События'};
-  const newsPrefs = {category:'all', reverse:false};
+  const newsPrefs = {category:'all', reverse:false, visible:12, featured:''};
   let boundGrid;
   const refreshNews = new MutationObserver(() => {
     if (active && boundGrid?.isConnected && location.hash === '#home') buildNews(boundGrid);
@@ -114,6 +114,7 @@
     function show(i) {
       slide = (i + slides.length) % slides.length;
       const row = slides[slide];
+      newsPrefs.featured=row.card.dataset.foxieHomeFeedId;
       headline.textContent = row.title;
       badge.textContent = categories[row.category];
       feature.querySelector('img')?.remove();
@@ -143,7 +144,7 @@
         }
         feature.append(dots, steps);
       }
-      show(0);
+      show(Math.max(0,slides.findIndex(row=>row.card.dataset.foxieHomeFeedId===newsPrefs.featured)));
       section.prepend(feature);
     }
     const filters = make('div','f26-filters');
@@ -151,12 +152,13 @@
     tabs.setAttribute('role','group');
     tabs.setAttribute('aria-label','Виды публикаций');
     const batch = 12;
-    let visible = batch;
+    let visible = newsPrefs.visible;
     const more = action('',()=>{
       const next = filtered().slice(visible)[0];
       visible += batch;
       apply();
       next?.open.focus({preventScroll:true});
+      next?.card.scrollIntoView({block:'nearest'});
     },'f26-load');
     function filtered() {
       const result = rows.filter(row=>newsPrefs.category==='all'||newsPrefs.category===row.category);
@@ -164,6 +166,7 @@
     }
     const sort = action('',()=>{newsPrefs.reverse=!newsPrefs.reverse;visible=batch;apply();},'f26-sort');
     function apply() {
+      newsPrefs.visible=visible;
       const {category,reverse} = newsPrefs;
       for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.dataset.kind===category));
       const matches = filtered();
@@ -183,7 +186,7 @@
       tab.dataset.kind = kind;
       tabs.append(tab);
     }
-    if (!rows.some(row=>row.category===newsPrefs.category)) newsPrefs.category='all';
+    if (newsPrefs.category!=='all' && !rows.some(row=>row.category===newsPrefs.category)) {newsPrefs.category='all';visible=batch;}
     filters.append(tabs,sort);
     if (tabs.childElementCount<=2) tabs.hidden=true;
     grid.before(filters);
@@ -248,7 +251,7 @@
     close.setAttribute('aria-label','Закрыть меню');
     const shortcuts = make('div','f26-shortcuts');
     for (const [key,label] of [['library','Библиотека'],['favorites','Избранное'],['reading','Читаю']]) {
-      const shortcut = linkTo(key==='reading'?'profile':'profile-'+key,label);
+      const shortcut = linkTo('profile-'+key,label);
       if (key==='reading') shortcut.addEventListener('click', event=>{
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         // On desktop the reading list is the first section of Overview.
@@ -307,6 +310,7 @@
     } else {
       brand.removeAttribute('aria-current');
       if (location.hash === '#home') home?.setAttribute('aria-current', 'page');
+      else home?.removeAttribute('aria-current');
     }
     // The commercial profile renderer is restricted to the live origin.
     const profile = app.querySelector('.fx5-profile');
@@ -336,6 +340,7 @@
     active = enabled;
     onWorld = world;
     root.toggleAttribute('data-foxie-2026', active);
+    if(active && (world || location.hash==='#home'))document.title=world?'Мир FOXIE':'FOXIE WORLD · Новости';
     if (!enabled) {
       brand.removeAttribute('aria-current');
       return;
@@ -347,4 +352,54 @@
   observer.observe(nav, {childList:true});
   observer.observe(app, {childList:true});
   window.FoxieDesign = Object.freeze({stage, sync});
+})();
+
+// A failed capability request must not leave the store, reader or gallery
+// showing an endless loader. Only retry initialization, never a user action.
+(()=>{
+ 'use strict';
+ if(location.origin!=='https://miafan.ru')return;
+ const app=document.getElementById('app');
+ let timer,frame=0,stalled=false;
+ const notice=document.createElement('div');
+ notice.className='fox-catalog-notice';notice.setAttribute('role','status');
+ const message=document.createElement('span'),retry=document.createElement('button');
+ retry.type='button';retry.className='btn';notice.append(message,retry);
+ function required(){
+  const key=location.hash.slice(1).split('-')[0];
+  if(key==='manga')return window.foxieMangaCatalog?.active()?'':'manga';
+  if(['shop','cart','product'].includes(key))return window.foxieShopNative?'':'shop';
+  if(['feed','gallery','hero','characters','club'].includes(key)||location.hash.startsWith('#studio-art-'))
+   return window.foxieStudioPublic?.active()?'':'catalog';
+  return '';
+ }
+ function draw(){
+  frame=0;
+  const module=required();
+  if(!module||!stalled){notice.remove();return;}
+  if(notice.isConnected)return;
+  message.textContent=module==='manga'?'Не удалось подключить каталог манги.':module==='shop'?'Магазин временно недоступен.':'Часть материалов не загрузилась.';
+  retry.textContent='Повторить';retry.disabled=false;
+  app.prepend(notice);
+ }
+ function queue(){if(!frame)frame=requestAnimationFrame(draw);}
+ function reset(){
+  clearTimeout(timer);stalled=false;notice.remove();queue();
+  if(required())timer=setTimeout(()=>{stalled=true;queue();},14000);
+ }
+ retry.onclick=()=>{
+  const module=required();
+  if((module==='shop'&&window.foxieStudioPublic?.active()&&!window.foxieStudioPublic.shopSetsActive())||
+     (module!=='manga'&&!window.foxieStudioPublic)){location.reload();return;}
+  reset();
+  if(module!=='manga')void window.foxieStudioPublic?.retry();
+  if(module==='shop'||module==='manga')window.dispatchEvent(new Event('foxie:retry-catalog'));
+ };
+ for(const name of ['catalog','shop','manga'])addEventListener('foxie:'+name+'-unavailable',()=>{
+  if(required()===name||name==='catalog'&&required()==='shop'){stalled=true;queue();}
+ });
+ for(const type of ['foxie:studio-public-ready','foxie:shop-native-paint','foxie:manga-public-ready'])addEventListener(type,queue);
+ addEventListener('hashchange',reset);
+ new MutationObserver(queue).observe(app,{childList:true});
+ reset();
 })();

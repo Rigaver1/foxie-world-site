@@ -427,3 +427,16 @@ html[data-foxie-2026][data-fox-mobile2][data-fox-wall] body #app>.bd-home.bd-ref
 html[data-foxie-2026][data-fox-mobile2][data-fox-wall] body #app .bd-reference>.worldNews{
  background:transparent!important
 }
+
+/* Let the horizontal updates rail scroll inside its own grid track. */
+#app .fox-characters{grid-template-columns:minmax(0,1fr)}
+#app .fox-characters>*,#app .fox-characters .fox-char-pair>*,#app .fox-characters [data-hero-live]{min-width:0}
+#app .fox-characters .fox-char-pair{grid-template-columns:minmax(0,1.025fr) minmax(0,1fr)}
+#app .fox-catalog-notice,#lf2 .lf-applied{
+ display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+ padding:12px 16px;margin:12px auto;width:min(100%,800px);border:1px solid #ffc4dd45;
+ border-radius:16px;background:#231b2e;color:#ffe9f4;overflow-wrap:anywhere;grid-column:1/-1
+}
+#lf2 .lf-applied span{flex:1;min-width:120px}
+#app:has(>.fox-catalog-notice) :is(.at-empty,[data-fox-shop-cart]>[role=status],[data-m5-results]>[role=status],.fm3-empty,#fsap-view>p,[data-hero-live]>p[role=status]){display:none!important}
+#app .worldNews .f26-caption{overflow-wrap:anywhere}

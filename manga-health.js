@@ -9,8 +9,8 @@
  function set(next){if(state.reader===next.reader&&state.studio===next.studio)return;
   state=Object.freeze(next);window.dispatchEvent(new Event('foxie:manga-features'));
  }
- function check(){
-  if(flight||Date.now()-last<checkInterval)return;
+ function check(force=false){
+  if(flight||(force!==true&&Date.now()-last<checkInterval))return;
   if(retry!==null){clearTimeout(retry);retry=null;}
   last=Date.now();
   flight=(async()=>{
@@ -21,10 +21,12 @@
     failures=0;
     const reader=flags.enabled===true&&flags.mangaReader===true;
     set({reader,studio:reader&&flags.mangaStudio===true});
+    if(!reader)window.dispatchEvent(new Event('foxie:manga-unavailable'));
    }catch{
     // Connectivity is not an authoritative feature disable. Keep the last
     // confirmed flags (initially off); Studio still independently requires admin
     // and each privileged action is authorized by the server.
+    if(!state.reader)window.dispatchEvent(new Event('foxie:manga-unavailable'));
     failures++;
     if(failures<=maxRetries&&!document.hidden)retry=setTimeout(()=>{
      retry=null;
@@ -36,5 +38,5 @@
  }
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
  window.addEventListener('focus',check);
- window.addEventListener('online',()=>{failures=0;check();});check();
+ for(const event of ['online','foxie:retry-catalog'])window.addEventListener(event,()=>{failures=0;check(true);});check();
 })();

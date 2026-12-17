@@ -82,6 +82,12 @@ async function syncEngagement(){
   }catch{if(ticket!==engageAccount||!here())return;/* Manual action retries, not a MutationObserver loop. */}
  }
 }
+window.addEventListener('online',()=>{
+ if(!here())return;
+ for(const id of summaryAsked)if(!engagement.has(id))summaryAsked.delete(id);
+ scheduleEngagement();
+ if(error)void load(error!=='more');
+});
 function loginFor(button){
  account()?.openLogin?.(button);
 }
@@ -378,11 +384,15 @@ document.addEventListener('load',event=>{
  const image=event.target;
  if(image?.matches?.('#lf2 .lf-studio-art .lf-locked-preview')&&image.naturalWidth>0)image.dataset.ready='true';
 },true);
+function heroKeys(row){
+ return [...new Set([row.heroIds,row.heroineIds].flatMap(list=>Array.isArray(list)?list:[])
+  .filter(key=>typeof key==='string'&&Object.hasOwn(heroNames,key)))];
+}
 function dto(row){
  if(row?.type==='chapter'){
   if(!window.foxieMangaCatalog?.active())return null;
   const item=window.foxieMangaPublication?.chapter(row);
-  return item?Object.freeze({...item,id:item.feedId,publishedAt:item.date,desc:item.series,type:'Новая глава',
+  return item?Object.freeze({...item,heroes:heroKeys(row),id:item.feedId,publishedAt:item.date,desc:item.series,type:'Новая глава',
    author:'FOXIE Studio',authorRole:'team',serverFeed:true,serverKind:'chapter'}):null;
  }
  if(row?.type==='news'){
@@ -390,7 +400,7 @@ function dto(row){
   if(!UUID.test(row.newsId||'')||!UUID.test(row.feedId||'')||typeof row.title!=='string'||!row.title.trim()||
      row.title.length>120||!Number.isFinite(publishedAt)||publishedAt>Date.now())return null;
   const author=Object.hasOwn(heroNames,row.author);
-  return Object.freeze({id:row.feedId,newsId:row.newsId,publishedAt,title:row.title,
+  return Object.freeze({id:row.feedId,heroes:heroKeys(row),newsId:row.newsId,publishedAt,title:row.title,
     desc:typeof row.body==='string'?row.body.slice(0,2000):'',type:'Новость',
     author:author?heroNames[row.author]:'FOXIE Studio',authorRole:author?'heroine':'team',
     coverArtId:UUID.test(row.coverArtId||'')?row.coverArtId:null,serverFeed:true,serverKind:'news'});
@@ -400,7 +410,7 @@ function dto(row){
  if(!Number.isFinite(publishedAt)||publishedAt>Date.now())return null;
  const width=Number(row.width),height=Number(row.height);
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>1600||height>1600)return null;
- return Object.freeze({id:row.feedId,artId:row.artId,width,height,publishedAt,title:row.title,
+ return Object.freeze({id:row.feedId,heroes:heroKeys(row),artId:row.artId,width,height,publishedAt,title:row.title,
   desc:typeof row.body==='string'?row.body.slice(0,2000):'',type:'Иллюстрация',author:Object.hasOwn(heroNames,row.author)?heroNames[row.author]:'FOXIE Studio',authorRole:Object.hasOwn(heroNames,row.author)?'heroine':'team',locked:row.access==='paid'||row.access==='club',clubTier:row.access==='club'&&[1,2,3].includes(row.clubTier)?row.clubTier:null,serverFeed:true});
 }
 async function load(reset=false){
@@ -431,7 +441,7 @@ async function load(reset=false){
   entries=next;error='';
  }catch{
   if(ver!==revision||!here())return;
-  if(reset){entries=new Map();cursor=null;}
+  if(reset&&!entries.size)cursor=null;
   error=reset?'reset':'more';
  }finally{
   if(pending===job){pending=null;if(ver===revision&&here()){
@@ -447,7 +457,7 @@ async function load(reset=false){
 }
 function enter(){
  if(!here()){if(inFeed)resetEngagement();if(location.hash!=='#studio-art-'+originArt)originArt='';inFeed=false;revision++;pending=null;error='';entries=new Map();cursor=null;visited=new Set();return;}
- if(!inFeed&&api()?.active()){inFeed=true;void load(true);}
+ if(!inFeed&&api()?.active()){inFeed=true;void load(true);refresh();}
 }
 const teaserEndpoint='https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/artworks/';
 const lockTeaserTiers=Object.freeze({
@@ -504,7 +514,7 @@ function renderCard(post){
 }
 window.foxieLivingFeedServer=Object.freeze({
  posts:()=>[...entries.values()],post:id=>entries.get(id),card:renderCard,originArtId:()=>originArt,hasMore:()=>!!cursor&&!error,
- failed:()=>!!error,more:()=>load(false),retry:()=>load(error!=='more')
+ pending:()=>!!pending||(!api()?.active()&&location.origin==='https://miafan.ru'),failed:()=>!!error,more:()=>load(false),retry:()=>load(error!=='more')
 });
 let feedClubIntent=0;
 function launchFeedClubArt(post,link,mark){
@@ -646,7 +656,10 @@ enter();
   if(row.image){
    const image=node('img');
    image.src=row.image;image.alt='';image.loading='lazy';image.decoding='async';
-   if(row.manga)image.addEventListener('error',()=>{image.remove();artMedia({...row,image:''},target);},{once:true});
+   image.addEventListener('error',()=>{
+    image.remove();target.querySelector('.f26-caption')?.remove();
+    artMedia({...row,image:''},target);
+   },{once:true});
    target.append(image);
   }else{
    const visual=node('span','foxie-home-feed-placeholder');
@@ -708,6 +721,8 @@ enter();
   const result=slot();
   if(!result)return;
   const [container,layout]=result;
+  // A URL normalized with replaceState can render without another hashchange.
+  if(model.state==='loading'&&!pending&&api()?.active())void load();
   if(mounted.get(container)===model)return;
   mounted.set(container,model);
   if(model.state==='ready'&&model.rows.length){
@@ -715,13 +730,20 @@ enter();
   }
   const panel=node('p','empty foxie-home-feed-status',model.state==='error'?'Не удалось загрузить Ленту.':model.state==='ready'?'Новых публикаций пока нет.':'Загружаем свежие публикации…');
   panel.setAttribute('role','status');
-  if(model.state==='error')panel.append(' ',control('','Повторить',()=>{if(api()?.active())void load(true);else location.reload();}));
+  if(model.state==='error')panel.append(' ',control('','Повторить',()=>{if(api()?.active())void load(true);else if(api()?.retry)void api().retry();else location.reload();}));
   container.replaceChildren(panel);
  }
  function focusFeedPost(){
   if(!target||location.hash!=='#feed')return;
   const entry=[...app.querySelectorAll('#lf2 [data-studio-feed-id]')].find(e=>e.dataset.studioFeedId===target);
-  if(!entry)return;
+  if(!entry){
+   const remote=window.foxieLivingFeedServer;
+   if(remote?.post(target)){
+    if(!window.foxieLivingFeed?.reveal(target)||!document.querySelector('#lf2 [data-studio-feed-id="'+target+'"]'))target='';
+   }else if(remote?.hasMore()&&!remote.pending())void remote.more();
+   else if(!remote?.pending()&&!remote?.failed())target='';
+   return;
+  }
   target='';entry.setAttribute('tabindex','-1');entry.focus({preventScroll:true});entry.scrollIntoView({block:'start'});
  }
  function queueRender(){
@@ -751,7 +773,7 @@ enter();
    checkedAt=Date.now();
   }catch{
    if(model.state!=='ready')model={state:'error',rows:[]};
-   checkedAt=Date.now();
+   checkedAt=0;
   }finally{
    if(pending===invocation)pending=null;
    queueRender();
@@ -784,6 +806,7 @@ enter();
  addEventListener('foxie:studio-public-change',()=>{checkedAt=0;void load(true);});
  setTimeout(()=>{if(configured()&&!api()?.active()&&model.state==='loading'){model={state:'error',rows:[]};queueRender();}},8000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void load();});
+ addEventListener('online',()=>void load(true));
  go();
 })();
 /* Retire the four exact bundled Feed records even if the cached Gallery
@@ -885,7 +908,8 @@ enter();
    if(!id.test(item?.artId)||typeof item.title!=='string'||!item.title.trim()||item.title.length>250||
       !Number.isSafeInteger(item.likes)||item.likes<0||!['free','club','paid'].includes(item.access)||
       item.access==='club'&&![1,2,3].includes(item.clubTier)||used.has(item.artId))throw Error('ranking item');
-   used.add(item.artId);return item;
+   used.add(item.artId);
+   return /^[\s.\u115f\u1160\u200b-\u200d\u3164\ufeff]*$/u.test(item.title)?{...item,title:'Иллюстрация FOXIE · №'+used.size}:item;
   });
  }
  function renderDesktop(gallery,svg){

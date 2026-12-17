@@ -4,7 +4,7 @@
 const base='https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/';
 const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const routeHero=/^#hero-(MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI)$/;
-const related=()=>route()==='characters'||routeHero.test(location.hash);
+const related=()=>route()==='characters'||routeHero.test(location.hash)||route()==='hero-compare';
 const tier=['','Basic','Premium','VIP'];
 const kinds={art:'Иллюстрация',chapter:'Манга',news:'История',shop:'Набор магазина'};
 let rows=[],shop=[],linksUnavailable=false,state='loading',job,dirty=false,checked=0;
@@ -74,7 +74,7 @@ const op=(verb,payload)=>window.foxieAccount.heroLinks(verb,payload);
 const ref=row=>({kind:row.kind,id:row.targetId});
 const linkKey=row=>row.kind+':'+(row.targetId||row.id);
 const validLink=r=>id.test(r?.id||'')&&['chapter','news','shop'].includes(r.kind)
- &&Number.isSafeInteger(r.version)&&r.version>0&&Array.isArray(r.heroIds)&&r.heroIds.length<=5
+ &&Number.isSafeInteger(r.version)&&r.version>0&&Array.isArray(r.heroIds)&&r.heroIds.length<=named.size
  &&new Set(r.heroIds).size===r.heroIds.length&&r.heroIds.every(x=>named.has(x));
 async function bindings(source){
  const pick=[...new Map(source.filter(x=>x.targetId).map(x=>[linkKey(x),ref(x)])).values()];

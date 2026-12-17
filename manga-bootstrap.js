@@ -3,7 +3,7 @@
  'use strict';
  if(location.origin!=='https://miafan.ru'||window.foxieStudioConfig?.enabled!==true)return;
  const revision='manga22';
- const url=name=>new URL('/'+name+'?v='+(name==='manga-health.js'?'manga27':name==='manga-catalog.js'?'2026b':name==='manga-reader.js'?'experience5.5':name==='manga-reader.css'?'experience5.4':name.startsWith('foxie-studio-manga.')?'preview-back1':revision),location.origin).href;
+ const url=name=>new URL('/'+name+'?v='+(name==='manga-health.js'?'health28':name==='manga-catalog.js'?'2026b':name==='manga-reader.js'?'experience5.5':name==='manga-reader.css'?'experience5.4':name.startsWith('foxie-studio-manga.')?'preview-back1':revision),location.origin).href;
  const loaded=new Map();
  function asset(name,style=false){
   if(loaded.has(name))return loaded.get(name);
@@ -34,12 +34,16 @@
      await asset('foxie-studio-manga.css',true);
      await asset('foxie-studio-manga.js');studioReady=true;
     }
-   }catch{/* Old site stays available. A return to the tab can retry. */}
+   }catch{if(!readerReady)window.dispatchEvent(new Event('foxie:manga-unavailable'));}
    finally{boot=null;}
   })();
  }
  window.addEventListener('foxie:manga-features',bootFeatures);
  window.addEventListener('focus',bootFeatures);
- if(!window.foxieMangaFeatures)void asset('manga-health.js').catch(()=>{});
- else void bootFeatures();
+ function start(){
+  if(!window.foxieMangaFeatures)void asset('manga-health.js').catch(()=>window.dispatchEvent(new Event('foxie:manga-unavailable')));
+  else void bootFeatures();
+ }
+ for(const event of ['online','foxie:retry-catalog','hashchange'])window.addEventListener(event,start);
+ start();
 })();

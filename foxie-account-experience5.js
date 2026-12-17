@@ -833,12 +833,21 @@ async function acceptLogin(result,ticket,destination){
 }
 login.addEventListener('submit',async e=>{
  e.preventDefault();const button=login.querySelector('button');if(button.disabled||restoring)return;
- button.disabled=true;const values=new FormData(login);const ticket=++epoch;
+ const values=new FormData(login);
+ const identity=String(values.get('email')).trim().normalize('NFC');
+ const byNick=signupsEnabled&&!identity.includes('@');
+ if(byNick&&!nickValid(identity)){
+  notify('Проверь ник: от 3 до 24 символов, один алфавит и хотя бы одна буква.');
+  login.elements.email.focus();return;
+ }
+ if(!byNick){
+  const email=document.createElement('input');email.type='email';email.required=true;email.value=identity;
+  if(!email.checkValidity()){notify('Проверь адрес электронной почты.');login.elements.email.focus();return;}
+ }
+ button.disabled=true;const ticket=++epoch;
  login.elements.password.value='';notify('Проверяю вход…');
  try{
-  const identity=String(values.get('email')).trim(),password=String(values.get('password'));
-  const byNick=signupsEnabled&&!identity.includes('@');
-  if(byNick&&!nickValid(identity.normalize('NFC')))throw Object.assign(Error('Invalid nickname'),{status:400});
+  const password=String(values.get('password'));
   const result=byNick?await nickAuth('login',identity,password):
    await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email:identity,password}});
   if(ticket!==epoch)return;
@@ -1208,7 +1217,15 @@ if(resumeToken)renew(true);else if(!admin())goHomeIfAdmin();
 /* Optional Manga loader; keep the existing HTML and legacy script order unchanged. */
 (()=>{
  if(location.origin!=='https://miafan.ru'||window.foxieStudioConfig?.enabled!==true)return;
- const load=()=>{const script=document.createElement('script');script.src='/manga-bootstrap.js?v=2026b';document.head.append(script);};
+ let bootstrap;
+ const load=()=>{
+  if(bootstrap)return;
+  bootstrap=document.createElement('script');bootstrap.src='/manga-bootstrap.js?v=2026d';
+  bootstrap.onerror=()=>{bootstrap.remove();bootstrap=null;window.dispatchEvent(new Event('foxie:manga-unavailable'));};
+  document.head.append(bootstrap);
+ };
+ window.addEventListener('foxie:retry-catalog',load);
+ window.addEventListener('online',load);
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',load,{once:true});else load();
 })();
 

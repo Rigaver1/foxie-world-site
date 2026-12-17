@@ -180,7 +180,7 @@
  async function cartPanel(host,more=false){
   const a=w.foxieAccount;
   let p=panels.get(host);
-  if(!p||!more){p={rows:new Map(),cursor:null,busy:false};panels.set(host,p);}
+  if(!p||!more){p={rows:new Map(),cursor:null,seen:new Set(),busy:false};panels.set(host,p);}
   const paint=(body)=>{if(host.isConnected&&panels.get(host)===p)host.innerHTML='<h2>Корзина магазина</h2>'+body;};
   if(!a?.isSignedIn()){paint(status('Войди, чтобы увидеть свою корзину.')+action('Войти','account-login'));return;}
   if(p.busy)return;
@@ -196,7 +196,8 @@
   try{
    const r=await a.shopAccountRequest('list',{after:more?p.cursor:null});
    if(!host.isConnected||panels.get(host)!==p||!a.isSignedIn())return;
-   if(!Array.isArray(r.items)||r.items.length>50||r.nextCursor&&r.nextCursor===p.cursor)throw Error('Invalid account list');
+   if(!Array.isArray(r.items)||r.items.length>50||r.nextCursor&&p.seen.has(r.nextCursor))throw Error('Invalid account list');
+   if(r.nextCursor)p.seen.add(r.nextCursor);
    for(const row of r.items)p.rows.set(row.id,row);
    p.cursor=r.nextCursor;
    const all=rows();
@@ -205,7 +206,7 @@
    const total=!p.cursor&&all.length&&all.every(x=>!['changed','unavailable'].includes(x.status)&&Number.isSafeInteger(x.priceMinor)&&x.priceMinor>0)
      ?all.reduce((sum,x)=>sum+x.priceMinor,0):null;
    paint(content()+(Number.isSafeInteger(total)?'<p class="fx5-cart-total">Стоимость наборов: <strong>'+cost({priceMinor:total})+'</strong></p>':'')+(p.cursor?action('Загрузить ещё','more-cart'):''));
-  }catch{paint(content()+status('Не удалось загрузить корзину.')+action('Повторить',more?'more-cart':'load-cart'));}
+  }catch{paint((more?content():'')+status('Не удалось загрузить корзину.')+action('Повторить',more?'more-cart':'load-cart'));}
   finally{p.busy=false;}
  }
  async function removeCart(b){

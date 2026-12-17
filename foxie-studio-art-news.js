@@ -338,9 +338,27 @@ function mayDiscard(){return !working&&!pending&&(!(localFile||dirty()||batchRow
 async function result(response){if(response.ok)return response;let e={};try{e=await response.json();}catch{}throw Object.assign(new Error(e.code||'WRITE_RETRYABLE'),{code:e.code||'WRITE_RETRYABLE',status:response.status,requestId:e.requestId});}
 async function privateResponse(path,options){return result(await window.foxieAccount.studioRequest(api+path,options));}
 async function privateJSON(path,options){return (await privateResponse(path,options)).json();}
+// Share only concurrent, anonymous reads. Never retry a write or cache a
+// response across page visits. Bound retries to transient transport failures.
+const reads=new Map();
+async function readPublic(path,timeout=10000){
+ for(let attempt=0;;attempt++){
+  try{
+   const response=await fetch(publicBase+path,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(timeout)});
+   if(attempt===0&&[408,502,503,504].includes(response.status)){
+    await new Promise(resolve=>setTimeout(resolve,500));continue;
+   }
+   return await (await result(response)).json();
+  }catch(error){
+   if(attempt||error.status||!navigator.onLine||!['TypeError','TimeoutError','AbortError'].includes(error.name))throw error;
+   await new Promise(resolve=>setTimeout(resolve,500));
+  }
+ }
+}
 async function publicJSON(path){
  if(!publicBase)throw new Error('Studio transport disabled');
- return (await result(await fetch(publicBase+path,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)}))).json();
+ if(!reads.has(path))reads.set(path,readPublic(path).finally(()=>reads.delete(path)));
+ return reads.get(path);
 }
 function publicPreviewURL(id){return publicBase&&idOK(id)?publicBase+'artworks/'+id+'/preview':'';}
 // Studio deliberately stores a Hangul filler for untitled artwork. Generate a
@@ -887,13 +905,22 @@ function openLibraryDraft(trigger,id){
  open(trigger);
  openDraft(id);
 }
-Object.defineProperty(window,'foxieStudioPublic',{value:Object.freeze({active:()=>enabled,artShell,previewURL:publicPreviewURL,list:publicList,livingFeed,newsActive:()=>newsEnabled,mediaLibraryActive:()=>mediaLibraryEnabled,shopActive:()=>shopEnabled,shopSetsActive:()=>shopSetsEnabled,shopCatalog:()=>publicJSON('shop/catalog'),openGalleryArt,openLibraryDraft,openContentArt,detail:publicDetail,register:registerAdapter})});
+Object.defineProperty(window,'foxieStudioPublic',{value:Object.freeze({active:()=>enabled,retry:checkServer,artShell,previewURL:publicPreviewURL,list:publicList,livingFeed,newsActive:()=>newsEnabled,mediaLibraryActive:()=>mediaLibraryEnabled,shopActive:()=>shopEnabled,shopSetsActive:()=>shopSetsEnabled,shopCatalog:()=>publicJSON('shop/catalog'),openGalleryArt,openLibraryDraft,openContentArt,detail:publicDetail,register:registerAdapter})});
 async function loadView(view){
  const id=view.dataset.art;if(view.dataset.loading)return;view.dataset.loading='1';
- const back=el('a',source==='feed'?'← В Ленту':'← В Галерею','fsap-back');back.href='#'+(source==='feed'?'feed':'gallery');
+ const origin=history.state?.foxieReturn;
+ const destination=['home','feed','search','characters','club'].includes(origin)?origin:source==='feed'?'feed':'gallery';
+ const back=el('a',({home:'← К новостям',feed:'← В ленту',search:'← К поиску',characters:'← К героиням',club:'← В клуб'})[destination]||'← В галерею','fsap-back');
+ back.href='#'+destination;
  try{const row=await publicDetail(id);if(!view.isConnected)return;
   const article=publicArtNode(row);if(!article)throw new Error();view.replaceChildren(back,article);article.querySelector('h1').tabIndex=-1;article.querySelector('h1').focus({preventScroll:true});
- }catch(e){if(view.isConnected)view.replaceChildren(back,el('h1',e.status===404?'Материал недоступен':'Не удалось открыть арт'));}
+ }catch(e){
+  if(!view.isConnected)return;
+  view.replaceChildren(back,el('h1',e.status===404?'Материал недоступен':'Не удалось открыть арт'));
+  if(e.status!==404)view.append(button('Повторить',()=>{
+   view.replaceChildren(el('p','Загружаю арт…'));delete view.dataset.loading;void loadView(view);
+  },'btn'));
+ }
 }
 async function loadList(box,mode,cursor=null){
  const notice=box.querySelector('[role=status]'),more=box.querySelector('button');more.hidden=true;
@@ -952,14 +979,31 @@ function sync(){
  }else if(section){section.remove();section=null;mounted=null;}
  const view=root.querySelector('#fsap-view');if(view)loadView(view);
 }
+// Capture the origin before the SPA replaces the old view. Browser Back
+// and Forward restore existing entries, so preserve any saved destination.
+let previousRoute=currentRoute();
+function rememberRoute(){
+ const next=currentRoute();
+ if(next.startsWith('studio-art-')&&!history.state?.foxieReturn&&
+    ['home','feed','search','characters','club','gallery'].includes(previousRoute)){
+  history.replaceState({...history.state,foxieReturn:previousRoute},'',location.href);
+ }
+ previousRoute=next==='news'?'home':next;
+}
+window.addEventListener('popstate',rememberRoute,true);
+window.addEventListener('hashchange',rememberRoute,true);
+let retryTimer,healthFailures=0;
 function checkServer(){
  if(!publicBase||enabled)return Promise.resolve();
  if(healthRequest)return healthRequest;
  healthRequest=(async()=>{
-  const response=await fetch(publicBase+'studio-art-health',{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)});
-  if(!response.ok)return;
-  const cfg=await response.json();
-  if(cfg?.enabled!==true||cfg.version!==1)return;
+  clearTimeout(retryTimer);
+  const cfg=await readPublic('studio-art-health',8000);
+  if(cfg?.enabled!==true||cfg.version!==1){
+   if(cfg?.enabled===false){window.dispatchEvent(new Event('foxie:catalog-unavailable'));return;}
+   throw Error('Unsupported catalog response');
+  }
+  healthFailures=0;
   mediaLibraryEnabled=cfg.mediaLibrary===true;
   viewerHdEnabled=cfg.viewerHd===true;viewerHdGenerate=cfg.viewerHdGenerate===true;
   if(viewerHdEnabled){
@@ -975,8 +1019,17 @@ function checkServer(){
   sync();
   window.dispatchEvent(new Event('foxie:studio-public-ready'));
   window.dispatchEvent(new Event('foxie:studio-ready'));
- })().catch(()=>{}).finally(()=>{healthRequest=null;});
+ })().catch(()=>{
+  if(enabled)return;
+  window.dispatchEvent(new Event('foxie:catalog-unavailable'));
+  if(healthFailures<2&&navigator.onLine){
+   retryTimer=setTimeout(()=>{if(!document.hidden)void checkServer();},[2500,10000][healthFailures++]);
+  }
+ }).finally(()=>{healthRequest=null;});
  return healthRequest;
 }
+window.addEventListener('online',()=>{healthFailures=0;void checkServer();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!enabled)void checkServer();});
+window.addEventListener('hashchange',()=>{if(!enabled&&healthFailures>=2)void checkServer();});
 void checkServer();
 })();

@@ -9,7 +9,9 @@
   }
   function entryQuery(search) {
     // Do not swallow authentication/payment callbacks or unknown query flows.
-    return [...new URLSearchParams(search || '').keys()].every(key => PASSTHROUGH_QUERY.test(key));
+    const params=new URLSearchParams(search || '');
+    return [...params.keys()].every(key => PASSTHROUGH_QUERY.test(key) ||
+      (['collection','video'].includes(key) && params.getAll(key).length===1 && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(params.get(key))));
   }
   function isWorld({hash, search}) {
     return allowShell(search) && entryQuery(search)

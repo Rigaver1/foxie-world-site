@@ -32,7 +32,15 @@
   return make('set:'+row.id,'set',clean(row.title,120),clean(row.description,350),'product-'+row.id.toLowerCase());
  }
  function model(load,map){return {load,map,rows:new Map(),cursor:null,seen:new Set(),phase:'idle',last:0,version:0};}
+ function collection(row){
+  if(!UUID.test(row?.id||'')||!clean(row.title,120))return null;
+  const names=(Array.isArray(row.heroes)?row.heroes:[]).map(key=>heroineNames[key]).filter(Boolean);
+  return {...make('pack:'+row.id,'set',clean(row.title,120),[...names,clean(row.description,350)].join(' '),'gallery'),packId:row.id};
+ }
  const sources={
+  packs:model(()=>window.foxieAccount?.galleryPackRequest('list').then(async response=>{
+   if(!response.ok)throw Error('collections');return response.json();
+  }),collection),
   art:model(c=>server()?.active()?server().list('gallery',c):null,art),
   feedArt:model(c=>server()?.active()?server().livingFeed(c):null,art),
   chapter:model(c=>manga()?.active()?manga().list(c):null,chapter),
@@ -43,7 +51,7 @@
  };
  const remoteKeys=Object.keys(sources);
  let value='', filter='all', resultLimit=30, topStamp='', mount=null, pendingEntry=false, reader=null, poll=0;
- const activeKeys=()=>filter==='all'?remoteKeys:filter==='art'?['art','feedArt']:remoteKeys.includes(filter)?[filter]:[];
+ const activeKeys=()=>filter==='all'?remoteKeys:filter==='art'?['art','feedArt']:filter==='set'?['set','packs']:remoteKeys.includes(filter)?[filter]:[];
  const clearCache=s=>{++s.version;s.rows.clear();s.cursor=null;s.seen.clear();s.phase='idle';s.last=0;};
  function loaderKeys(force=false){
   if(!isSearch()||!normalize(value)||!cfg())return;
@@ -106,7 +114,7 @@
   const error=!!query&&state.some(s=>['error','unavailable'].includes(s.phase));
   const pages=!!query&&activeKeys().filter(k=>sources[k].phase==='ready'&&sources[k].cursor);
   const recent=!query?foxSearchHistory():[];
-  const stamp=JSON.stringify([query,filter,rows.map(r=>r.key),busy,error,pages, resultLimit,recent]);
+  const stamp=JSON.stringify([query,filter,rows.map(r=>[r.key,r.name,r.text]),busy,error,pages, resultLimit,recent]);
   if(topStamp===stamp)return;
   topStamp=stamp;
   const focusKey=result.contains(document.activeElement)?document.activeElement?.dataset?.foxSearchFocus:null;
@@ -130,9 +138,10 @@
    const list=node('ul',null,'fxs-results');
    for(const x of rows.slice(0,resultLimit)){
     const li=node('li'), hit=node(x.kind==='chapter'?'button':'a',null,'fxs-hit');
-    if(hit instanceof HTMLAnchorElement)hit.href='#'+x.target;else hit.type='button';
+    if(x.packId){hit.href='/?collection='+x.packId+'#gallery';hit.dataset.popen=x.packId;}
+    else if(hit instanceof HTMLAnchorElement)hit.href='#'+x.target;else hit.type='button';
     hit.dataset.foxSearchFocus=x.key;
-    hit.append(node('strong',x.name),node('small',labels[x.kind]+(x.kind==='chapter'?' · '+x.text:'')));
+    hit.append(node('strong',x.name),node('small',x.packId?'Коллекция галереи':x.kind==='set'?'Набор магазина':labels[x.kind]+(x.kind==='chapter'?' · '+x.text:'')));
     hit.addEventListener('click',()=>{foxSearchRemember(value);if(x.kind==='chapter')openReader(x.target,hit);});
     li.append(hit);list.append(li);
    }
@@ -211,10 +220,10 @@
   e.preventDefault();closeSearch();
  },true);
  for(const type of ['foxie:studio-public-ready','foxie:manga-public-ready','foxie:manga-features','online']){
-  addEventListener(type,()=>{for(const key of remoteKeys)if(sources[key].phase==='unavailable')sources[key].phase='idle';loaderKeys();});
+  addEventListener(type,()=>{for(const key of remoteKeys)if(['error','unavailable'].includes(sources[key].phase))sources[key].phase='idle';loaderKeys();});
  }
  for(const type of ['foxie:studio-public-change','foxie:shop-sets-changed']){
-  addEventListener(type,()=>{for(const key of ['art','feedArt','set'])clearCache(sources[key]);loaderKeys();draw();});
+  addEventListener(type,()=>{for(const key of ['art','feedArt','set','packs'])clearCache(sources[key]);loaderKeys();draw();});
  }
  new MutationObserver(setup).observe(app,{childList:true});
  const css=node('style');css.textContent=`
