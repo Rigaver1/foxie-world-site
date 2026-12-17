@@ -1,0 +1,164 @@
+/* FOXIE Zero v1 — one mobile navigation shell, no duplicated route or account state. */
+(function (global) {
+  'use strict';
+  const WORLD = '#world';
+  const PASSTHROUGH_QUERY = /^(utm_.+|ref|from|gclid|fbclid|yclid|msclkid)$/i;
+  function allowShell(search) {
+    const params = new URLSearchParams(search || '');
+    return params.get('legacy') !== '1';
+  }
+  function entryQuery(search) {
+    // Do not swallow authentication/payment callbacks or unknown query flows.
+    return [...new URLSearchParams(search || '').keys()].every(key => PASSTHROUGH_QUERY.test(key));
+  }
+  function isWorld({mobile, desktopPreview, hash, search}) {
+    return !!mobile && !desktopPreview && allowShell(search) && entryQuery(search)
+      && (!hash || hash === '#' || hash === WORLD);
+  }
+  // Export only pure policy functions in Node so routing can be verified without a browser.
+  if (typeof module === 'object' && module.exports) {
+    module.exports = {isWorld, allowShell, entryQuery};
+    return;
+  }
+  const doc = global.document;
+  const root = doc.documentElement;
+  const header = doc.querySelector('body > header');
+  const app = doc.getElementById('app');
+  const brand = header?.querySelector('a.foxie-brand-link');
+  if (!header || !brand || !app) return; // Old site remains usable if markup changes.
+  const source = new URL('./assets/mia-world.mp4', doc.currentScript.src).href;
+  const poster = new URL('./assets/mia-world.webp', doc.currentScript.src).href;
+  const originalBrandHref = brand.getAttribute('href');
+  const originalBrandLabel = brand.getAttribute('aria-label');
+  const reduce = global.matchMedia('(prefers-reduced-motion: reduce)');
+  let surface, video, scheduled = 0, playingByChoice = false, posterReady = false;
+  const dockIcons = new WeakMap();
+  const labels = new WeakMap();
+
+  // Existing real FM2 menu/dock remain the only instances of each.
+  const newsPath = '<path d="M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><rect x="7" y="8" width="4" height="4" rx=".5"/><path d="M14 8h3m-3 4h3M7 16h10"/>';
+  function changeHomeLinks(enabled) {
+    const links = doc.querySelectorAll('.fm2-dock a[href="#home"],#fm2-menu .fm2-menu-nav a[href="#home"]');
+    for (const link of links) {
+      const label = link.querySelector('span');
+      const svg = link.querySelector('svg');
+      if (enabled) {
+        if (label && !labels.has(label)) labels.set(label, label.textContent);
+        if (label && label.textContent !== 'Новости') label.textContent = 'Новости';
+        if (svg && !dockIcons.has(svg)) {dockIcons.set(svg, svg.innerHTML);svg.innerHTML = newsPath}
+      } else {
+        if (label && labels.has(label)) {label.textContent = labels.get(label);labels.delete(label)}
+        if (svg && dockIcons.has(svg)) {svg.innerHTML = dockIcons.get(svg);dockIcons.delete(svg)}
+      }
+    }
+  }
+  function installBrand() {
+    if (brand.querySelector('.fox-zero-brand')) return;
+    const mark = doc.createElement('span');
+    mark.className = 'fox-zero-brand';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = 'FOXIE';
+    brand.append(mark);
+  }
+  function mountVideo() {
+    if (surface) return;
+    surface = doc.createElement('section');
+    surface.id = 'foxie-zero-world';
+    surface.setAttribute('aria-label','Мир FOXIE');
+    surface.hidden = true;
+    video = doc.createElement('video');
+    video.className = 'fox-zero-video';
+    video.muted = true;
+    video.defaultMuted = true;
+    video.loop = true;
+    video.playsInline = true;
+    // Do not load MP4 or poster while reading a direct content link.
+    video.preload = 'none';
+    video.setAttribute('playsinline','');
+    video.setAttribute('webkit-playsinline','');
+    video.setAttribute('aria-hidden','true');
+    surface.append(video);
+    surface.addEventListener('pointerdown', () => {
+      if (!surface.hidden) {
+        playingByChoice = true;
+        play();
+      }
+    });
+    // Independent sibling: normal render() may replace #app freely.
+    header.insertAdjacentElement('afterend',surface);
+  }
+  function play() {
+    if (!video || surface.hidden || doc.hidden || (reduce.matches && !playingByChoice)) return;
+    if (!video.getAttribute('src')) video.src = source;
+    video.play().catch(() => { /* Keep poster visible; one user tap retries playback. */ });
+  }
+  function announcePoster() {
+    if(posterReady)return;
+    posterReady=true;
+    global.dispatchEvent(new Event('foxie:zero-ready'));
+  }
+  function measure() {
+    if (surface && !surface.hidden) root.style.setProperty('--fox-zero-top',Math.round(header.getBoundingClientRect().height)+'px');
+  }
+  function sync() {
+    scheduled = 0;
+    const mobile = root.hasAttribute('data-fox-mobile2');
+    const desktopPreview = root.hasAttribute('data-fox-pc-preview');
+    const enabled = mobile && !desktopPreview && allowShell(location.search);
+    const world = isWorld({mobile,desktopPreview,hash:location.hash,search:location.search});
+    root.toggleAttribute('data-fox-zero-shell', enabled);
+    if (enabled) {
+      installBrand();
+      if (brand.getAttribute('href') !== WORLD) brand.setAttribute('href',WORLD);
+      brand.setAttribute('aria-label','FOXIE — Мир Мии');
+    } else {
+      if (originalBrandHref !== null) brand.setAttribute('href',originalBrandHref);else brand.removeAttribute('href');
+      if (originalBrandLabel !== null) brand.setAttribute('aria-label',originalBrandLabel);else brand.removeAttribute('aria-label');
+    }
+    changeHomeLinks(enabled);
+    if (world) {
+      // Do not suppress the existing page until the new independent surface exists.
+      try {
+        mountVideo();
+        if (!video || !surface.isConnected) throw new Error('Zero surface unavailable');
+        surface.hidden = false;
+        root.setAttribute('data-fox-zero-world','');
+        if (!video.getAttribute('poster')) {
+          video.poster = poster;
+          const image = new Image();
+          image.onload = image.onerror = announcePoster;
+          image.src = poster;
+          if(image.complete)announcePoster();
+        }
+        measure();
+        play();
+      } catch(error) {
+        root.removeAttribute('data-fox-zero-world');
+        if(surface)surface.hidden=true;
+        video?.pause();
+        console.warn('FOXIE Zero: using original home',error);
+      }
+    } else {
+      root.removeAttribute('data-fox-zero-world');
+      if (surface) {
+        surface.hidden = true;
+        video.pause();
+        playingByChoice = false;
+      }
+    }
+  }
+  function schedule() {
+    if (!scheduled) scheduled = global.requestAnimationFrame(sync);
+  }
+  // The actual FM2 shell mounts/unmounts on viewport changes and owns route state.
+  new MutationObserver(schedule).observe(root,{attributes:true,attributeFilter:['data-fox-mobile2','data-fox-pc-preview']});
+  new MutationObserver(schedule).observe(doc.body,{childList:true});
+  if (typeof ResizeObserver === 'function') new ResizeObserver(measure).observe(header);
+  for (const event of ['hashchange','pageshow','popstate','resize','orientationchange']) global.addEventListener(event,schedule);
+  doc.addEventListener('visibilitychange',() => {if (doc.hidden) video?.pause();else play()});
+  reduce.addEventListener?.('change',() => {if (reduce.matches&&!playingByChoice) video?.pause();else play()});
+  // When the real menu is opened, update its quick links after its synchronous render.
+  doc.addEventListener('click',e=>{if(e.target.closest('.fm2-dock button'))schedule()});
+  sync();
+  global.FoxieZeroWorld = Object.freeze({refresh:schedule,show:()=>{location.hash=WORLD},isVisible:()=>!!surface&&!surface.hidden});
+})(typeof window !== 'undefined' ? window : globalThis);
