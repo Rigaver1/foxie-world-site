@@ -19,8 +19,8 @@
   pending=true;
   try{
    if(!styling){await asset('link','/foxie-shop-bundles.css?v=gated1');styling=true;}
-   if(!window.foxieShopBundleData)await asset('script','/foxie-shop-bundles.js?v=sion1');
-   await asset('script','/foxie-shop-native.js?v=experience5.5');
+   if(!window.foxieShopBundleData)await asset('script','/foxie-shop-bundles.js?v=2026c');
+   await asset('script','/foxie-shop-native.js?v=2026c');
   }catch{}finally{pending=false;}
  }
  for(const event of ['foxie:studio-public-ready','hashchange','online'])window.addEventListener(event,boot);

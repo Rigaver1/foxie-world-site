@@ -147,7 +147,8 @@
   function product(host,id){
    if(detail.id!==id){void loadDetail(id);return;}
    const signature=detail.status;
-   if(hosts.get(host)===signature)return;hosts.set(host,signature);
+   const key=detail.item||signature;
+   if(hosts.get(host)===key)return;hosts.set(host,key);
    const back=link('← В Магазин','#shop','fm5-btn');
    if(!detail.item){
     const texts={loading:'Загружаем набор…',missing:'Набор больше не опубликован.',error:'Не удалось загрузить набор.'};
@@ -176,7 +177,7 @@
    }
    if(current&&path==='#product-'+current.dataset.foxieShopProduct&&uuid.test(current.dataset.foxieShopProduct))product(current,current.dataset.foxieShopProduct);
    else if(detail.id&&!/^#product-[a-f0-9-]+$/.test(path))detail={id:'',status:'idle',item:null,request:detail.request+1};
-   const stamp=[state.status,state.items,state.busy,state.moreError,detail.id,detail.status];
+   const stamp=[state.status,state.items,state.busy,state.moreError,detail.id,detail.status,detail.item];
    if(stamp.some((v,i)=>v!==nativeVersion[i])){
     nativeVersion=stamp;
     w.dispatchEvent(new w.Event('foxie:shop-native-paint'));

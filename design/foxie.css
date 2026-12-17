@@ -348,3 +348,24 @@ html[data-foxie-2026] body #app .ob-gallery .ob-stream.ob-three{grid-template-co
 html[data-foxie-2026] body #app .worldNews :is(.f26-load,.f26-tabs)[hidden]{display:none!important}
 html[data-foxie-2026] body #app .worldNews .f26-load:not([hidden]){display:flex;margin:22px auto 0;cursor:pointer;font:700 15px var(--f26-font)}
 html[data-foxie-2026] body #app .worldNews .f26-tabs[hidden]+.f26-sort{margin-left:auto}
+
+/* Account controls and the server-backed store. */
+body>header button:has(.fox-store-count) #cartCount,
+body>header .fox-store-count[hidden],#app .fm5-actions [data-fox-cart-link][hidden]{display:none!important}
+body>header button:has(.fox-store-count){position:relative}
+body>header .fox-store-count:not([hidden]){
+ display:grid;place-items:center;position:absolute;top:-2px;right:-3px;min-width:18px;height:18px;padding:0 4px;
+ border-radius:20px;background:#ff85bc;color:#260f21;font:800 11px/1 system-ui;box-shadow:0 0 0 2px #241928
+}
+html[data-foxie-2026] body #app :is(.foxie-inline-identity,#foxie-account-profile-tools,.fox-profile-library-live>div,[data-fox-shop-cart]){
+ padding:clamp(16px,3vw,26px);background:var(--f26-glass)!important;border:var(--f26-border)!important;border-radius:20px!important;
+ max-width:100%;min-width:0;overflow-wrap:anywhere
+}
+html[data-foxie-2026] body #app :is(.fx5-profile-head h1,.foxie-inline-identity label,.foxie-inline-identity input){min-width:0;max-width:100%;overflow-wrap:anywhere}
+html[data-foxie-2026] #app .foxie-inline-identity input[autocomplete=nickname]{
+ color:white;font:400 16px var(--f26-font);border:var(--f26-border);background:#100e1b;min-height:44px;padding:10px 14px;border-radius:14px
+}
+html[data-foxie-2026] body #app :is(.foxie-inline-identity button[type=submit],[data-fox-cart-link],[data-fox-shop-cart] [data-fox-native=account-login]){
+ background:var(--f26-action)!important;color:#230c1a!important;border-radius:99px!important;min-height:44px
+}
+html[data-foxie-2026] body #app [data-fox-shop-account] [role=status]{width:100%;color:#e8cce1;line-height:1.55}

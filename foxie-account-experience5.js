@@ -805,6 +805,12 @@ window.addEventListener('pageshow',retryConnection);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)retryConnection();});
 async function acceptLogin(result,ticket,destination){
  if(ticket!==epoch)return;
+ // Keep the initiating view only when the login came from its own controls.
+ // The user still has to confirm each store or club action after sign-in.
+ const trigger=dlg.open&&opener?.isConnected?opener:null;
+ const startHash=location.hash;
+ const keepView=trigger?.closest('.foxie-profile-gate,[data-fox-shop-cart],[data-fox-shop-account]')||
+   trigger?.matches('[data-fox-native="account-login"]');
  const next=sessionOf(result);
  const accepted=await underRefreshLock(()=>{
   if(ticket!==epoch||followBrowser())return false;
@@ -818,9 +824,12 @@ async function acceptLogin(result,ticket,destination){
   // Never save or follow a destination supplied by the URL or initiate payment.
   const offer=opener?.closest('[data-fox-club-detail]');
   const continueClub=location.hash==='#club'&&dlg.open&&opener?.isConnected&&opener.getClientRects().length>0&&
-   opener.matches('button[data-vk-detail="check"],button[data-vk-detail="purchase"]')&&
+   opener.matches('button[data-vk-detail="login"],button[data-vk-detail="check"],button[data-vk-detail="purchase"]')&&
    ['BASIC','PREMIUM','VIP'].includes(offer?.dataset.foxClubDetail);
-  mode='account';paint();if(dlg.open)dlg.close();if(!continueClub)go(destination);sync();
+  const stay=continueClub||(keepView&&dlg.open&&location.hash===startHash);
+ mode='account';paint();if(dlg.open)dlg.close();
+ if(!stay)go(destination);
+ sync();
 }
 login.addEventListener('submit',async e=>{
  e.preventDefault();const button=login.querySelector('button');if(button.disabled||restoring)return;
@@ -1243,7 +1252,7 @@ function paint(){
   return;
  }
  gate?.remove();
- setText(profile.querySelector('.pw-name'),card?.name||'Читатель FOXIE');
+ setText(profile.querySelector('.pw-name,.fx5-profile-head h1'),card?.name||'Читатель FOXIE');
  const pic=profile.querySelector('img.pw-avatar-img'), src=card?.avatar||foxProfileAvatarFallback();
  if(pic?.closest('.fx5-avatar')){const avatar=card?.avatar||'';if(avatar&&pic.getAttribute('src')!==avatar)pic.setAttribute('src',avatar);if(pic.hidden===!!avatar)pic.hidden=!avatar;}
  else if(pic&&src&&pic.getAttribute('src')!==src)pic.setAttribute('src',src);

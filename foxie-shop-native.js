@@ -14,6 +14,32 @@
  const norm=s=>s.toLocaleLowerCase('ru').replace(/ё/g,'е');
  const photo=(i,identity='')=>i.coverUrl?'<img loading="lazy" src="'+esc(i.coverUrl)+'" alt="'+esc(identity)+'">':'';
  const action=(l,k,id='',other='')=>'<button type="button" class="fm5-btn" data-fox-native="'+k+'" data-id="'+esc(id)+'" '+other+'>'+esc(l)+'</button>';
+ // When the server owns the cart, do not show the old local item count.
+ const cartButton=w.document?.getElementById?.('cartCount')?.closest('button');
+ const badge=cartButton&&w.document.createElement('span');
+ let badgeVersion=0,refreshMessage=null;
+ if(badge){
+  badge.className='fox-store-count';badge.hidden=true;badge.setAttribute('aria-hidden','true');
+  cartButton.append(badge);
+ }
+ function showCount(count){
+  if(!badge)return;
+  badge.hidden=!count;
+  badge.textContent=count?String(count):'';
+  if(count)cartButton.setAttribute('aria-description','Наборов в корзине: '+count);
+  else cartButton.removeAttribute('aria-description');
+ }
+ async function refreshCount(){
+  const ticket=++badgeVersion;
+  showCount(0);
+  if(!badge||!w.foxieAccount?.isSignedIn())return;
+  try{
+   const first=await w.foxieAccount.shopAccountRequest('list',{});
+   if(ticket!==badgeVersion||!w.foxieAccount.isSignedIn()||!Array.isArray(first.items))return;
+   const count=first.items.filter(row=>row.cartRevision!=null).length;
+   if(!first.nextCursor||count)showCount(first.nextCursor?count+'+':count);
+  }catch{ /* Missing count does not imply an empty basket. */ }
+ }
  const home='<a class="fm5-btn" href="#shop">В магазин</a>';
  const status=msg=>'<p class="fm5-empty" role="status">'+esc(msg)+'</p>';
  function card(i,draft=false){
@@ -84,10 +110,11 @@
   const previewControl=(text,label='')=>'<button type="button" class="fm5-btn" disabled'+(label?' aria-label="'+esc(label)+'"':'')+'>'+esc(text)+'</button>';
   const labels=draft?previewControl('Приобрести')+previewControl('В корзину')+(i.coverUrl?previewControl('Превью'):'')+previewControl('♡','Избранное магазина')+previewControl('В магазин'):
    action('В корзину','cart',id)+(i.coverUrl?action('Посмотреть обложку','preview',id):'')+
-   action('♡','wish',id,'aria-label="Избранное магазина"')+home;
+   action('♡','wish',id,'aria-label="Избранное магазина"')+
+   '<a class="fm5-btn" href="#cart" data-fox-cart-link hidden>К корзине →</a>'+home;
   return '<header class="fm5-hero">'+photo(i)+'<div><p class="fm5-tag">'+(draft?'FOXIE STUDIO':'FOXIE STORE')+'</p><h1 tabindex="-1">'+esc(i.title)+'</h1><p>'+esc(designation(i)||type(i))+'</p></div></header>'+
    '<div class="fm5-box boutique-product"><small>ЦИФРОВОЕ ИЗДАНИЕ</small><h2>Об этом издании</h2><p>'+esc(i.description)+'</p><div class="m7-product-facts"><span>Цифровой материал</span><span>'+esc(draft&&i.hasVolume?'Позиций в черновике: '+i.items.length:'Материалов: '+i.items.length)+'</span><span>'+esc(type(i))+'</span>'+(designation(i)?'<span>'+esc(designation(i))+'</span>':'')+'</div><strong>'+price+'</strong><p class="m7-demo-note">'+(draft?'Предпросмотр черновика. Ничего не публикуется.':'Оплата пока недоступна. Ты можешь сохранить набор в корзину. Подписка FOXIE CLUB не включает этот набор.')+'</p>'+
-   '<div class="fm5-actions"'+(draft?'':' data-fox-shop-account')+'>'+labels+(draft?'':'<span role="status"></span>')+'</div></div>'+
+   '<div class="fm5-actions"'+(draft?'':' data-fox-shop-account data-cart-revision="'+esc(i.revision||'')+'"')+'>'+labels+(draft?'':'<span role="status"></span>')+'</div></div>'+
    '<div class="fm5-box"><h2>Что входит в коллекцию</h2><ul>'+i.items.map(x=>'<li>'+esc(name(x))+'</li>').join('')+'</ul>'+
    (draft&&i.hasVolume?'<p>При публикации целый том будет раскрыт в список опубликованных глав.</p>':'')+'</div>';
  }
@@ -108,11 +135,14 @@
  function paintState(group,item){
   const wish=group.querySelector('[data-fox-native="wish"]'), cart=group.querySelector('[data-fox-native="cart"]');
   if(!wish||!cart)return;
+  const link=group.querySelector('[data-fox-cart-link]');
+  if(link)link.hidden=item.cartRevision==null;
+  cart.disabled=item.status==='unavailable'&&item.cartRevision==null;
   wish.textContent=item.favorite?'♥':'♡';
   wish.setAttribute('aria-pressed',String(item.favorite));
   cart.setAttribute('aria-pressed',String(item.cartRevision!=null));
   cart.textContent=item.cartRevision==null?'В корзину':item.status==='changed'?'Обновить в корзине':'Убрать из корзины';
-  if(item.status==='unavailable')cart.textContent=item.cartRevision==null?'В корзину':'Убрать из корзины';
+  if(item.status==='unavailable')cart.textContent=item.cartRevision==null?'Набор недоступен':'Убрать из корзины';
  }
  const serial=new WeakMap(), state=new WeakMap(), reads=new WeakMap();
  async function accountAction(b){
@@ -128,16 +158,21 @@
   if(notice)notice.textContent='Сохраняем…';
   try{
    const selected=field==='favorite'?!before.favorite:before.cartRevision==null||before.status==='changed';
-   const revision=data()?.detail(id).item?.revision;
+   // Submit only the price revision the reader actually saw on this card.
+   const revision=Number(group.dataset.cartRevision);
    const response=await account.shopAccountRequest('update',{id,field,selected,expectedRevision:revision});
    if(!group.isConnected||serial.get(group)!==key)return;
    state.set(group,response.item);paintState(group,response.item);
    if(notice)notice.textContent=field==='favorite'?(selected?'Добавлено в избранное.':'Убрано из избранного.'):(selected?'Добавлено в корзину.':'Убрано из корзины.');
+   if(field==='cart')void refreshCount();
    w.dispatchEvent(new w.Event('foxie:shop-account-changed'));
   }catch(e){
    if(!group.isConnected||serial.get(group)!==key)return;
    if(notice)notice.textContent=e.code==='SET_CHANGED'?'Набор обновился. Проверьте состав и цену, затем повторите.':e.code==='SET_ARCHIVED'?'Набор снят с витрины.':e.code==='SESSION_REQUIRED'?'Войдите снова и повторите.':'Не удалось сохранить. Повторите.';
-   if(e.code==='SET_CHANGED'||e.code==='SET_ARCHIVED')data()?.detail(id,true);
+   if(e.code==='SET_CHANGED'||e.code==='SET_ARCHIVED'){
+    if(e.code==='SET_CHANGED')refreshMessage={id,text:'Состав или цена изменились. Проверь набор и добавь его заново.'};
+    data()?.detail(id,true);
+   }
    else if(e.code!=='SESSION_REQUIRED')sync(true,true);
   }finally{if(serial.get(group)===key){serial.delete(group);group.removeAttribute('aria-busy');}}
  }
@@ -165,6 +200,8 @@
    for(const row of r.items)p.rows.set(row.id,row);
    p.cursor=r.nextCursor;
    const all=rows();
+   ++badgeVersion;
+   showCount(p.cursor?(all.length?all.length+'+':0):all.length);
    const total=!p.cursor&&all.length&&all.every(x=>!['changed','unavailable'].includes(x.status)&&Number.isSafeInteger(x.priceMinor)&&x.priceMinor>0)
      ?all.reduce((sum,x)=>sum+x.priceMinor,0):null;
    paint(content()+(Number.isSafeInteger(total)?'<p class="fx5-cart-total">Стоимость наборов: <strong>'+cost({priceMinor:total})+'</strong></p>':'')+(p.cursor?action('Загрузить ещё','more-cart'):''));
@@ -179,7 +216,7 @@
   b.disabled=true;
   try{
    await a.shopAccountRequest('update',{id:b.dataset.id,field:'cart',selected:false});
-   if(host.isConnected)void cartPanel(host);
+   if(host.isConnected)void cartPanel(host);else void refreshCount();
   }catch{
    if(b.isConnected){b.disabled=false;const notice=b.closest('li')?.querySelector('small');if(notice)notice.textContent='Не удалось убрать набор. Повторите.';}
   }
@@ -217,6 +254,9 @@
   const notice=group.querySelector('[role="status"]');if(notice&&!keepNotice)notice.textContent='';
   serial.delete(group);group.removeAttribute('aria-busy');
   if(!a?.isSignedIn())return;
+  if(notice&&refreshMessage?.id===id){
+   notice.textContent=refreshMessage.text;refreshMessage=null;
+  }
   const key={};reads.set(group,key);
   a.shopAccountRequest('read',{id}).then(r=>{
    if(group.isConnected&&reads.get(group)===key&&!serial.has(group)&&a.isSignedIn()){
@@ -236,10 +276,16 @@
   new w.MutationObserver(()=>{
    if(!pending){pending=true;w.queueMicrotask(()=>{pending=false;sync();syncCart();});}
   }).observe(w.document.getElementById('app')||w.document.body,{childList:true,subtree:true});
-  w.addEventListener('foxie:feed-account-change',()=>{sync(true);syncCart(true);resetSaved();});
+  function updateHeader(){
+   if(w.document.querySelector('[data-fox-shop-cart]')){
+    ++badgeVersion;showCount(0);syncCart(true);
+   }else void refreshCount();
+  }
+  w.addEventListener('foxie:feed-account-change',()=>{refreshMessage=null;sync(true);updateHeader();resetSaved();});
+  w.addEventListener('hashchange',()=>{refreshMessage=null;});
   w.addEventListener('foxie:shop-account-changed',resetSaved);
   w.addEventListener('foxie:shop-sets-changed',resetSaved);
-  sync();syncCart();
+  sync();updateHeader();
  }
  return Object.freeze({results,product,preview,draftPreview});
 });

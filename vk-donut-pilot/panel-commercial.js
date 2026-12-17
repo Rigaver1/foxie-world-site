@@ -336,8 +336,17 @@ async function prepareDetail(host){
   if(verify)verify.hidden=true;
   if(!state.feedback.dataset.vkAccessState)clubCheckMessage(state.feedback,'loading','Уточняем доступ…');
   let rank;
-  try{rank=await account.clubTier();}catch{}
+  try{rank=await account.clubTier({fresh:true});}catch{}
   if(state.ticket!==ticket||!host.isConnected||!account.isSignedIn())return;
+  if(![0,1,2,3].includes(rank)){
+   if(verify)verify.hidden=false;
+   showControl(host,'retry','Повторить проверку');
+   clubCheckMessage(state.feedback,'error','Не удалось проверить подписку. Повтори проверку перед оформлением.');
+   return;
+  }
+  if(state.feedback.dataset.vkAccessState==='error'){
+   delete state.feedback.dataset.vkAccessState;state.feedback.textContent='';
+  }
   if(Number.isInteger(rank)&&target>0&&rank>=target&&rank<=3){grantedState(rank);return;}
   if(state.feedback.dataset.vkAccessState==='loading'||state.feedback.dataset.vkAccessState==='granted'||state.feedback.dataset.vkAccessState==='owned'){delete state.feedback.dataset.vkAccessState;state.feedback.textContent='';}
   if(verify)verify.hidden=false;
@@ -404,6 +413,7 @@ document.addEventListener('click',async event=>{
  if(!host||!Object.hasOwn(offerIds,plan))return;
  const intent=button.dataset.vkDetail;
  if(intent==='login'){account.openLogin(button);return;}
+ if(intent==='retry'){await prepareDetail(host);return;}
  const state=stateOf(host);
  if(intent==='purchase'){if(!button.hidden)startPurchase(button,host,plan);return;}
  if(intent!=='verify'||state.busy||!state.loaded||!account.isSignedIn())return;
