@@ -107,6 +107,34 @@
       return [record.id];
     });
   }
+  // The landing screen and News are the entry points to the gallery. Warm
+  // only page one and a bounded number of verified public covers, never a viewer.
+  let warmed=false;
+  async function prepareGallery(){
+    const net=navigator.connection;
+    if(warmed||document.hidden||navigator.onLine===false||net?.saveData||/2g|3g/.test(net?.effectiveType)||
+       !['','#world','#home','#feed'].includes(location.hash)||!document.documentElement.hasAttribute('data-foxie-2026'))return;
+    const api=source();
+    if(!api?.active()||job||listed)return;
+    warmed=true;
+    try{
+      const data=await api.list('gallery');
+      if(!data.nextCursor&&!job&&!listed)await refresh();
+      if(document.hidden||visible()||!listed)return;
+      let budget=matchMedia('(max-width: 940px)').matches?2:4;
+      for(const row of entries.values()){
+        if(!row.preview||row.serverLocked)continue;
+        const img=new Image();img.fetchPriority='low';img.decoding='async';img.src=row.preview;
+        if(!--budget)break;
+      }
+    }catch{warmed=false;}
+  }
+  function prepare(){
+    if(window.requestIdleCallback)requestIdleCallback(prepareGallery,{timeout:1300});
+    else setTimeout(prepareGallery,400);
+  }
+  addEventListener('foxie:studio-public-ready',prepare);
+  addEventListener('hashchange',prepare);
   const enabled=()=>!!source()?.active();
   const controller=Object.freeze({
     refresh, status:()=>listed?"ready":failed?"error":"loading", record:id=>enabled()?entries.get(id):undefined,
