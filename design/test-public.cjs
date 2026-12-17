@@ -58,17 +58,17 @@ async function replay(route){
       await page.route('**/*',replay);
       await page.goto(origin+'/#world',{waitUntil:'domcontentloaded'});
       await page.waitForSelector('#foxie-startup',{state:'hidden',timeout:16000});
-      await page.locator('.worldLinks a[href="#home"]').click();
+      await page.locator('.worldLinks [data-do=home]').click();
       const cards=page.locator('.worldNews [data-foxie-home-feed-id]');
       if(free){
         await cards.first().waitFor();
-        const title=page.locator('.f26-feature h1');
+        const title=page.locator('.feature h1');
         assert.match(await title.innerText(),/[^\s.\u3164]/u);
-        if(feed.items[0]===free)await page.waitForFunction(()=>document.querySelector('.f26-feature img')?.naturalWidth>0);
+        if(feed.items[0]===free)await page.locator('.feature img').evaluate(img=>img.decode());
         const more=page.locator('.f26-load');
         if(await more.isVisible()){
-          assert.equal(await page.locator('[data-foxie-home-feed-id]:visible').count(),12);
-          await more.click();
+          assert.equal(await page.locator('[data-foxie-home-feed-id]:visible').count(),6);
+          while(await more.isVisible())await more.click();
         }
         assert.equal(await page.locator('[data-foxie-home-feed-id]:visible').count(),await cards.count());
         assert.equal(await page.locator('[data-news-locked=true] img[src$="/preview"]').count(),0);
@@ -81,7 +81,7 @@ async function replay(route){
       if(free)await page.waitForSelector('.lf-studio-art');
       await go('shop');
       if(!shop.items.length)await page.getByText('Опубликованных наборов пока нет.',{exact:true}).first().waitFor();
-      await page.locator('.f26-cart').click();
+      await page.locator('[data-part=shop] [data-do=cart]').click();
       await page.locator('[data-fox-shop-cart] [data-fox-native=account-login]').click();
       await page.waitForSelector('#foxie-account-login');
       await page.keyboard.press('Escape');

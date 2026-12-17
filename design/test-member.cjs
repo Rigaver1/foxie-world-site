@@ -115,7 +115,7 @@ async function run(browser,width){
     await cart.click();
     await wait('[data-fox-native=cart][aria-pressed=true]');
     assert.equal(test.item.cartRevision,5);
-    await wait('.fox-store-count:not([hidden])');
+    await wait('[data-part=top] [data-do=cart] sup');
     assert.equal(await page.locator('.fox-store-count').textContent(),'1');
     await button('[data-fox-cart-link]').click();
     await wait('.fx5-cart-total');
@@ -129,7 +129,7 @@ async function run(browser,width){
     await button('[data-fox-native=remove-cart]').click();
     await page.getByText('Корзина пуста.',{exact:true}).waitFor();
     assert.equal(test.item.cartRevision,null);
-    assert(await page.locator('.fox-store-count').isHidden());
+    assert(await page.locator('[data-part=top] [data-do=cart] sup').isHidden());
     test.tier=null;
     await go('club');
     await button('[data-roy=pick][data-key=BASIC]').click();
