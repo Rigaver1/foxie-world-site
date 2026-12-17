@@ -9,7 +9,7 @@
  const marker='data-foxie-manga-server';
  const element=(tag,label,cls)=>{const e=document.createElement(tag);if(label)e.textContent=label;if(cls)e.className=cls;return e;};
  let raw=[],rows=[],cursor=null,error=false,busy=false,loaded=false,changed=0,painted='',raf=0,epoch=0,selected=null;
- let pendingFocus=null,refreshPending=false,freshUntil=0;
+ let pendingFocus=null,refreshPending=false;
  const visited=new Set(),openVolumes=new Set();
  function findSlot(){return app.querySelector('#fm4-catalog > #at-results');}
  function button(caption,fn,key,cls='fmc-btn'){
@@ -152,7 +152,7 @@
    const result=await api().list(key);
    if(ticket!==epoch||!here())return;
    if(!Array.isArray(result?.items))throw Error('Manga catalog');
-   raw=reset?result.items:[...raw,...result.items];rows=model.chapters(raw);loaded=true;if(reset)freshUntil=Date.now()+30000;
+   raw=reset?result.items:[...raw,...result.items];rows=model.chapters(raw);loaded=true;
    if(reset)visited.clear();
    if(key)visited.add(key);
    cursor=typeof result.nextCursor==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(result.nextCursor)&&!visited.has(result.nextCursor)?result.nextCursor:null;
@@ -163,12 +163,8 @@
   }}
  }
  function enter(){
-  if(!here()){
-   epoch++;busy=false;refreshPending=false;selected=null;pendingFocus=null;changed++;
-   if(error||!ready()||Date.now()>=freshUntil){loaded=false;raw=[];rows=[];cursor=null;visited.clear();}
-   error=false;return;
-  }
-  if(ready()&&(!loaded||Date.now()>=freshUntil)&&!error)void load(true);queue();
+  if(!here()){epoch++;busy=false;refreshPending=false;loaded=false;error=false;raw=[];rows=[];cursor=null;selected=null;pendingFocus=null;changed++;return;}
+  if(ready()&&!loaded&&!error)void load(true);queue();
  }
  function jump(id,trigger){
   if(!ready()||typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return false;
@@ -178,8 +174,7 @@
  addEventListener('hashchange',enter);
  addEventListener('foxie:manga-public-ready',enter);
  addEventListener('foxie:studio-public-change',()=>{
-  freshUntil=0;
-  if(!here()||!ready()){loaded=false;raw=[];rows=[];cursor=null;visited.clear();return;}
+  if(!here()||!ready())return;
   // Do not lose a publication notification during loading/pagination.
   if(busy)refreshPending=true;else void load(true);
  });

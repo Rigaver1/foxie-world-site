@@ -41,27 +41,25 @@ async function fixture(route) {
       await page.waitForSelector('#foxie-startup',{state:'hidden',timeout:15000});
       const news=page.locator('.worldNews');
       assert.equal(await news.locator('[data-news-kind]').count(),7);
-      assert.equal(await news.locator('.feature h1').textContent(),'Неоновая ночь');
-      await news.locator('.steps button').last().click();
-      assert.equal(await news.locator('.feature h1').textContent(),'Письмо из Токио');
-      await news.locator('[data-do=promo]').click();
-      await news.locator('dialog[open] [data-do=close]').click();
-      await news.locator('button[data-do="kind:3"]').click();
+      assert.equal(await news.locator('.f26-feature h1').textContent(),'Публикация 1');
+      await news.locator('.f26-steps button').last().click();
+      assert.equal(await news.locator('.f26-feature h1').textContent(),'Публикация 2');
+      await news.locator('button[data-kind=news]').click();
       assert.equal(await news.locator('[data-news-kind]:visible').count(),3);
-      await news.locator('[data-do=sort]').click();
+      await news.locator('.f26-sort').click();
       assert.equal(await news.locator('[data-news-kind]').first().evaluate(x=>x.style.order),'7');
-      await news.locator('button[data-do="kind:0"]').click();
+      await news.locator('button[data-kind=all]').click();
       assert.equal(await news.locator('[data-news-locked=true] img').count(),0);
-      assert.match((await news.locator('fox-view[data-part=story] h3').allTextContents()).join(' '),/Юна · /);
-      assert.match((await news.locator('fox-view[data-part=story] h3').allTextContents()).join(' '),/Иллюстрация FOXIE · /);
-      await news.locator('fox-view[data-part=story] [data-do=open]').nth(2).click();
+      assert.match(await news.innerText(),/Юна · /);
+      assert.match(await news.innerText(),/Иллюстрация FOXIE · /);
+      await news.locator('.f26-primary').click();
       await page.waitForURL(u=>u.hash==='#studio-art-'+id(22));
       if(width<941){
-        await page.locator('#more').click();
-        await page.locator('#fm2-menu [data-do=profile]').click();
+        await page.locator('.fm2-dock button').click();
+        await page.locator('#fm2-menu [data-fm2-dest=profile]').click();
       }else{
-        await page.locator('#more').click();
-        await page.locator('.f26-drawer [data-do=profile]').click();
+        await page.locator('.f26-more').click();
+        await page.locator('.f26-drawer .f26-user').click();
       }
       await page.locator('.foxie-profile-gate button').first().click();
       await page.waitForSelector('#foxie-account-login');
@@ -73,14 +71,10 @@ async function fixture(route) {
         assert(await page.evaluate(()=>document.querySelector('#app').offsetHeight>0),key);
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),key+' overflow at '+width);
         if(key==='gallery'){
-          await page.locator('[data-part=gallery] [data-do=filter]').click();
-          await page.locator('.ob-search input').waitFor();
-          await page.locator('[data-part=gallery] [data-do=filter]').click();
-          await page.locator('.ob-search input').waitFor({state:'hidden'});
-          for(const chosen of ['three','two']){
-            const count=(width>=941?4:width>720?3:2)+(chosen==='three'?1:0);
-            await page.locator('[data-do=density]').click();
-            await page.waitForSelector('.ob-layout [data-id="'+chosen+'"][aria-pressed=true]',{state:'attached'});
+          for(const [chosen,count] of [['two',2],['three',3]]){
+            const mode=page.locator('.ob-layout [data-id="'+chosen+'"]');
+            await mode.click();
+            await page.waitForSelector('.ob-layout [data-id="'+chosen+'"][aria-pressed=true]');
             await page.waitForFunction(expected=>{
               const grid=document.querySelector('.ob-stream');
               return grid?.offsetWidth>0 && getComputedStyle(grid).gridTemplateColumns.split(' ').length===expected;
@@ -88,13 +82,13 @@ async function fixture(route) {
           }
         }
         if(key==='feed'){
-          await page.locator('.lf-feed-toolbar [data-do=search]').click();
+          await page.locator('.lf-feed-toolbar [data-lf=search]').click();
           await page.waitForSelector('#lf2dialog[open]');
           await page.locator('#lf2dialog [data-lf=close]').click();
           await page.waitForSelector('#lf2dialog',{state:'hidden'});
           if(width>=941){
-            await page.locator('.f26-rail [data-do=club]').click();
-            await page.waitForSelector('.roy-plans');
+            await page.locator('.f26-rail a[href="#profile-favorites"]').click();
+            await page.waitForSelector('.pw-profile[data-pw-pane=favorites]');
           }
         }
         if(key==='club'){
@@ -102,7 +96,7 @@ async function fixture(route) {
           assert(await page.locator('.roy-compare table').isVisible());
         }
         if(key==='shop'){
-          await page.locator('[data-part=shop] [data-do=cart]').click();
+          await page.locator('.f26-cart').click();
           await page.waitForURL(u=>u.hash==='#cart');
         }
       }

@@ -355,31 +355,10 @@ function publicArtLabel(row){
  const published=Date.parse(row.publishedAt);
  return {...row,title:Number.isFinite(published)?label+' · '+publicationDay.format(published):label};
 }
-// Share the first public page only. No account data, signed media or detail responses.
-const firstPages=new Map();
-addEventListener('foxie:studio-public-change',()=>firstPages.clear(),true);
-async function publicPage(name,cursor){
- if(cursor)return publicJSON(name+'?'+new URLSearchParams({cursor}));
- let entry=firstPages.get(name);
- if(!entry||entry.until<=Date.now()){
-  entry={until:Infinity};
-  firstPages.set(name,entry);
-  entry.work=publicJSON(name).then(packet=>{
-   if(!Array.isArray(packet?.items)||packet.nextCursor!=null&&typeof packet.nextCursor!=='string')throw Error('Invalid public page');
-   entry.until=Date.now()+15000;
-   return packet;
-  }).catch(err=>{
-   if(firstPages.get(name)===entry)firstPages.delete(name);
-   throw err;
-  });
- }
- // The news, search and feed adapters can normalize their own copies.
- return structuredClone(await entry.work);
-}
 async function livingFeed(cursor=null){
  if(!newsEnabled)return publicList('feed',cursor);
  if(cursor!==null&&(typeof cursor!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(cursor)))throw Error('Invalid Studio cursor');
- const packet=await publicPage('living-feed',cursor);
+ const packet=await publicJSON('living-feed'+(cursor?'?'+new URLSearchParams({cursor}):''));
  return Array.isArray(packet?.items)?{...packet,items:packet.items.map(publicArtLabel)}:packet;
 }
 async function publicDetail(id){
@@ -388,7 +367,7 @@ async function publicDetail(id){
 }
 async function publicList(mode,cursor=null){
  if(!enabled||!['gallery','feed'].includes(mode)||(cursor!==null&&(typeof cursor!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(cursor))))throw new Error('Invalid Studio catalogue request');
- const data=await publicPage(mode,cursor);
+ const data=await publicJSON(mode+(cursor?'?'+new URLSearchParams({cursor}):''));
  if(!Array.isArray(data?.items)||!(data.nextCursor===null||typeof data.nextCursor==='string'))throw new Error('Invalid Studio catalogue response');
  return {items:data.items.map(publicArtLabel),nextCursor:data.nextCursor};
 }
@@ -908,7 +887,7 @@ function openLibraryDraft(trigger,id){
  open(trigger);
  openDraft(id);
 }
-Object.defineProperty(window,'foxieStudioPublic',{value:Object.freeze({active:()=>enabled,retry:checkServer,artShell,previewURL:publicPreviewURL,list:publicList,livingFeed,newsActive:()=>newsEnabled,mediaLibraryActive:()=>mediaLibraryEnabled,shopActive:()=>shopEnabled,shopSetsActive:()=>shopSetsEnabled,shopCatalog:()=>publicJSON('shop/catalog'),openGalleryArt,openLibraryDraft,openContentArt,detail:publicDetail,register:registerAdapter})});
+Object.defineProperty(window,'foxieStudioPublic',{value:Object.freeze({active:()=>enabled,artShell,previewURL:publicPreviewURL,list:publicList,livingFeed,newsActive:()=>newsEnabled,mediaLibraryActive:()=>mediaLibraryEnabled,shopActive:()=>shopEnabled,shopSetsActive:()=>shopSetsEnabled,shopCatalog:()=>publicJSON('shop/catalog'),openGalleryArt,openLibraryDraft,openContentArt,detail:publicDetail,register:registerAdapter})});
 async function loadView(view){
  const id=view.dataset.art;if(view.dataset.loading)return;view.dataset.loading='1';
  const back=el('a',source==='feed'?'← В Ленту':'← В Галерею','fsap-back');back.href='#'+(source==='feed'?'feed':'gallery');
@@ -973,19 +952,12 @@ function sync(){
  }else if(section){section.remove();section=null;mounted=null;}
  const view=root.querySelector('#fsap-view');if(view)loadView(view);
 }
-let recovery=0,attempt=0;
-function retryLater(){
- if(enabled||recovery||attempt>=3||navigator.onLine===false)return;
- recovery=setTimeout(()=>{recovery=0;if(!document.hidden)void checkServer();},[1200,3500,9000][attempt++]);
-}
-addEventListener('online',()=>{attempt=0;void checkServer();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!enabled)void checkServer();});
 function checkServer(){
  if(!publicBase||enabled)return Promise.resolve();
  if(healthRequest)return healthRequest;
  healthRequest=(async()=>{
   const response=await fetch(publicBase+'studio-art-health',{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)});
-  if(!response.ok)throw Error('Public API unavailable');
+  if(!response.ok)return;
   const cfg=await response.json();
   if(cfg?.enabled!==true||cfg.version!==1)return;
   mediaLibraryEnabled=cfg.mediaLibrary===true;
@@ -1003,7 +975,7 @@ function checkServer(){
   sync();
   window.dispatchEvent(new Event('foxie:studio-public-ready'));
   window.dispatchEvent(new Event('foxie:studio-ready'));
- })().catch(retryLater).finally(()=>{healthRequest=null;});
+ })().catch(()=>{}).finally(()=>{healthRequest=null;});
  return healthRequest;
 }
 void checkServer();

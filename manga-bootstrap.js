@@ -3,7 +3,7 @@
  'use strict';
  if(location.origin!=='https://miafan.ru'||window.foxieStudioConfig?.enabled!==true)return;
  const revision='manga22';
- const url=name=>new URL('/'+name+'?v='+(name==='manga-health.js'?'manga27':name==='manga-catalog.js'?'2026d':name==='manga-reader.js'?'experience5.5':name==='manga-reader.css'?'experience5.4':name.startsWith('foxie-studio-manga.')?'preview-back1':revision),location.origin).href;
+ const url=name=>new URL('/'+name+'?v='+(name==='manga-health.js'?'manga27':name==='manga-catalog.js'?'2026b':name==='manga-reader.js'?'experience5.5':name==='manga-reader.css'?'experience5.4':name.startsWith('foxie-studio-manga.')?'preview-back1':revision),location.origin).href;
  const loaded=new Map();
  function asset(name,style=false){
   if(loaded.has(name))return loaded.get(name);
@@ -22,7 +22,9 @@
   boot=(async()=>{
    try{
     if(!readerReady){
-     await Promise.all([asset('manga-reader.css',true),asset('manga-catalog.css',true),asset('manga-public.js')]);
+     await asset('manga-reader.css',true);
+     await asset('manga-catalog.css',true);
+     await asset('manga-public.js');
      await asset('manga-reader.js');
      await asset('manga-catalog.js');
      readerReady=true;

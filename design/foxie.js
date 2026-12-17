@@ -7,7 +7,7 @@
   const brand = document.querySelector('body > header .foxie-brand-link');
   // Preserve the template's #news bookmarks while keeping the server's #home contract.
   function normalizeNews() {
-    if (location.hash === '#news' && [...new URLSearchParams(location.search).keys()].every(k=>/^(utm_.+|ref|from|gclid|fbclid|yclid|msclkid)$/i.test(k))) {
+    if (location.hash === '#news' && !location.search) {
       history.replaceState(history.state, '', '#home');
     }
   }
@@ -17,7 +17,6 @@
   let onWorld = false;
 
   function stage(surface, video, togglePlay) {
-    if(window.FoxieTemplate)return window.FoxieTemplate.world(surface,video,togglePlay);
     const panel = document.createElement('div');
     panel.className = 'worldCopy';
     panel.innerHTML = `<h1>Мир <span>FOXIE</span></h1>
@@ -100,28 +99,7 @@
       rows.forEach(({card})=>{card.hidden=true;});
       return;
     }
-    if (!rows.length) {
-      if(window.FoxieTemplate)window.FoxieTemplate.news(section,[],newsPrefs,()=>{});
-      return;
-    } // Server loading, empty and retry panels stay intact.
-    if(window.FoxieTemplate){
-      let visible=6;
-      const more=action('Показать ещё',()=>{visible+=6;apply();},'f26-load');
-      function apply(){
-        const matches=rows.filter(r=>newsPrefs.category==='all'||r.category===newsPrefs.category);
-        if(newsPrefs.reverse)matches.reverse();
-        rows.forEach(({card},i)=>{
-          card.hidden=true;
-          card.style.order=newsPrefs.reverse?rows.length-i:i;
-        });
-        for(const row of matches.slice(0,visible))row.card.hidden=false;
-        more.hidden=matches.length<=visible;
-      }
-      window.FoxieTemplate.news(section,rows,newsPrefs,()=>{visible=6;apply();});
-      grid.after(more);
-      apply();
-      return;
-    }
+    if (!rows.length) return; // Server loading, empty and retry panels stay intact.
     const feature = make('div','f26-feature');
     feature.setAttribute('role','region');
     feature.setAttribute('aria-label','В центре внимания');
@@ -358,7 +336,6 @@
     active = enabled;
     onWorld = world;
     root.toggleAttribute('data-foxie-2026', active);
-    window.FoxieTemplate?.schedule();
     if (!enabled) {
       brand.removeAttribute('aria-current');
       return;
