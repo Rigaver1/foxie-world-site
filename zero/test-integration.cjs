@@ -14,7 +14,7 @@ for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
 }
 assert(html.includes('if(r===\'world\')return \'home\';'));
 assert(html.includes("destination==='home'&&document.documentElement.hasAttribute('data-fox-zero-world')"));
-assert.equal((html.match(/<script src="\.\/zero\/zero\.js\?v=1"><\/script>/g)||[]).length,1);
+assert.equal((html.match(/<script src="\.\/zero\/zero\.js\?v=2"><\/script>/g)||[]).length,1);
 assert.equal((html.match(/<link rel="stylesheet" href="\.\/zero\/zero\.css\?v=1">/g)||[]).length,1);
 assert.equal((html.match(/dock\.className='fm2-dock'/g)||[]).length,1);
 assert.equal((html.match(/sheet\.id='fm2-menu'/g)||[]).length,1);
@@ -64,9 +64,9 @@ for(const route of ['#home','#feed','#gallery','#manga','#club','#characters','#
  b.route('#world');assert(!b.surface.hidden&&!b.video.paused);
 }
 b.route('');assert(b.rootAttrs.has('data-fox-zero-world'));b.document.hidden=true;b.listeners.get('visibilitychange')();assert(b.video.paused);b.document.hidden=false;b.listeners.get('visibilitychange')();assert(!b.video.paused);
-b.preview(true);assert(!b.rootAttrs.has('data-fox-zero-shell'));assert(!b.rootAttrs.has('data-fox-zero-world'));assert.equal(b.brand.getAttribute('href'),'#home');assert.equal(b.label.textContent,'Главная');assert(b.video.paused);b.preview(false);assert(!b.surface.hidden);
-b.setMobile(false);assert(!b.rootAttrs.has('data-fox-zero-shell'));assert(b.surface.hidden);assert.equal(b.brand.getAttribute('href'),'#home');b.setMobile(true);assert(!b.surface.hidden);
+b.preview(true);assert(b.rootAttrs.has('data-fox-zero-shell'));assert(b.rootAttrs.has('data-fox-zero-world'));assert.equal(b.brand.getAttribute('href'),'#world');assert.equal(b.label.textContent,'Новости');b.preview(false);assert(!b.surface.hidden);
+b.setMobile(false);assert(b.rootAttrs.has("data-fox-zero-shell"));assert(!b.surface.hidden);assert.equal(b.brand.getAttribute("href"),"#world");b.setMobile(true);assert(!b.surface.hidden);
 const direct=boot({hash:'#gallery'});assert(!direct.surface);assert.equal(direct.brand.getAttribute('href'),'#world');direct.route('#world');assert(direct.video.src);
-for(const opts of [{mobile:false},{search:'?legacy=1'},{search:'?code=x'},{search:'?payment=done'},{hash:'#access_token=x'},{hash:'#studio-art-3'}]){let c=boot(opts);assert(!c.surface,JSON.stringify(opts));}
+for(const opts of [{search:'?legacy=1'},{search:'?code=x'},{search:'?payment=done'},{hash:'#access_token=x'},{hash:'#studio-art-3'}]){let c=boot(opts);assert(!c.surface,JSON.stringify(opts));}
 const reduced=boot({reduced:true});assert(reduced.surface&&!reduced.video.src&&reduced.video.paused);reduced.surface.handlers.get('pointerdown')();assert(reduced.video.src&&!reduced.video.paused);
 console.log(`PASS: ${parsed} inline scripts compile; exact approved assets; one real dock/menu; mobile navigation, desktop/legacy restoration, direct links, pause/resume, reduced motion.`);

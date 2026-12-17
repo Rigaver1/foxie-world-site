@@ -1,4 +1,4 @@
-/* FOXIE Zero v1 — one mobile navigation shell, no duplicated route or account state. */
+/* FOXIE Zero v1 — shared navigation shell, no duplicated route or account state. */
 (function (global) {
   'use strict';
   const WORLD = '#world';
@@ -11,8 +11,8 @@
     // Do not swallow authentication/payment callbacks or unknown query flows.
     return [...new URLSearchParams(search || '').keys()].every(key => PASSTHROUGH_QUERY.test(key));
   }
-  function isWorld({mobile, desktopPreview, hash, search}) {
-    return !!mobile && !desktopPreview && allowShell(search) && entryQuery(search)
+  function isWorld({hash, search}) {
+    return allowShell(search) && entryQuery(search)
       && (!hash || hash === '#' || hash === WORLD);
   }
   // Export only pure policy functions in Node so routing can be verified without a browser.
@@ -31,6 +31,7 @@
   const originalBrandHref = brand.getAttribute('href');
   const originalBrandLabel = brand.getAttribute('aria-label');
   const reduce = global.matchMedia('(prefers-reduced-motion: reduce)');
+  let pausedByChoice = false;
   let surface, video, scheduled = 0, playingByChoice = false, posterReady = false;
   const dockIcons = new WeakMap();
   const labels = new WeakMap();
@@ -78,7 +79,14 @@
     video.setAttribute('webkit-playsinline','');
     video.setAttribute('aria-hidden','true');
     surface.append(video);
-    surface.addEventListener('pointerdown', () => {
+    if (global.FoxieDesign) {
+      global.FoxieDesign.stage(surface, video, () => {
+        pausedByChoice = !video.paused;
+        playingByChoice = !pausedByChoice;
+        if (pausedByChoice) video.pause();
+        else play();
+      });
+    } else surface.addEventListener('pointerdown', () => {
       if (!surface.hidden) {
         playingByChoice = true;
         play();
@@ -88,7 +96,7 @@
     header.insertAdjacentElement('afterend',surface);
   }
   function play() {
-    if (!video || surface.hidden || doc.hidden || (reduce.matches && !playingByChoice)) return;
+    if (pausedByChoice || !video || surface.hidden || doc.hidden || (reduce.matches && !playingByChoice)) return;
     if (!video.getAttribute('src')) video.src = source;
     video.play().catch(() => { /* Keep poster visible; one user tap retries playback. */ });
   }
@@ -102,10 +110,8 @@
   }
   function sync() {
     scheduled = 0;
-    const mobile = root.hasAttribute('data-fox-mobile2');
-    const desktopPreview = root.hasAttribute('data-fox-pc-preview');
-    const enabled = mobile && !desktopPreview && allowShell(location.search);
-    const world = isWorld({mobile,desktopPreview,hash:location.hash,search:location.search});
+    const enabled = allowShell(location.search) && entryQuery(location.search);
+    const world = isWorld({hash:location.hash,search:location.search});
     root.toggleAttribute('data-fox-zero-shell', enabled);
     if (enabled) {
       installBrand();
@@ -116,6 +122,7 @@
       if (originalBrandLabel !== null) brand.setAttribute('aria-label',originalBrandLabel);else brand.removeAttribute('aria-label');
     }
     changeHomeLinks(enabled);
+    global.FoxieDesign?.sync(enabled, world);
     if (world) {
       // Do not suppress the existing page until the new independent surface exists.
       try {
@@ -144,6 +151,8 @@
         surface.hidden = true;
         video.pause();
         playingByChoice = false;
+        pausedByChoice = false;
+        video.muted = true;
       }
     }
   }
