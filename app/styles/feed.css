@@ -55,3 +55,37 @@
  #lf2dialog .lf-d-list .lf-btn{justify-content:flex-start;text-align:left}
 }
 
+
+/* FOXIE Midnight — scoped to the live feed. */
+html body #app:has(#lf2.mn){background:#0d0c14!important}
+#app #lf2.mn{isolation:isolate;position:relative}
+#app #lf2.mn:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 82% 0%,color-mix(in srgb,var(--mn) 16%,transparent),transparent 58%),radial-gradient(circle at 0 55%,#211a3866,transparent 58%)}
+html body #app #lf2.mn .lf-main{min-width:0}
+html body #app #lf2.mn .mn-week{display:flex!important;position:relative;isolation:isolate;flex-direction:column;justify-content:center;align-items:flex-start;overflow:hidden;text-align:left;width:100%;height:clamp(136px,37vw,177px);border:1px solid #ffffff15!important;border-radius:20px!important;background:linear-gradient(110deg,#16131f 20%,color-mix(in srgb,var(--star) 45%,#151321))!important;padding:18px!important;margin:0 0 19px!important;gap:6px;color:white!important;box-shadow:none!important}
+#app #lf2.mn .mn-week img{position:absolute;inset:0 0 0 auto;width:55%;height:100%;object-fit:cover;object-position:50% 17%;mask-image:linear-gradient(90deg,transparent,#000 38%);z-index:-1}
+#app #lf2.mn .mn-week strong{font-size:clamp(24px,6vw,34px);line-height:1.12;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app #lf2.mn .mn-week span{font-size:13px;font-weight:550;text-shadow:0 1px 5px #000}
+#app #lf2.mn .mn-week .mn-link{background:#fff1f7;color:#241824;border-radius:22px;padding:8px 12px;text-shadow:none;margin-top:3px}
+html body #app #lf2.mn .lf-feed-toolbar{background:transparent!important;box-shadow:none!important;border:0!important;padding:0!important;backdrop-filter:none!important}
+html body #app #lf2.mn .lf-feed-toolbar h1{font-size:clamp(29px,4vw,38px)!important;letter-spacing:-.04em!important}
+#app #lf2.mn .fx5-feed-lead{display:none!important}
+#app #lf2.mn .mn-strip{display:flex;gap:clamp(14px,2vw,24px);overflow-x:auto;padding:7px 4px;scrollbar-width:thin;scrollbar-color:#ffffff20 transparent;max-width:100%}
+html body #app #lf2.mn .mn-strip button{display:grid;justify-items:center;gap:7px;flex:none;min-width:54px;background:none!important;border:none!important;box-shadow:none!important;color:#dedbe7!important;font-size:14px!important;padding:0!important}
+#app #lf2.mn .mn-strip span{display:grid;place-items:center;background:#292539;font-size:23px;border-radius:50%;width:clamp(50px,6vw,62px);aspect-ratio:1;overflow:hidden}
+#app #lf2.mn .mn-strip img{width:100%;height:100%;object-fit:cover;object-position:center 15%}
+#app #lf2.mn .mn-strip [aria-pressed=true] span{outline:2px solid var(--mn);outline-offset:2px}
+html body #app #lf2.mn .lf-feed-tabs{background:none!important;border:0!important;padding:0!important;box-shadow:none!important}
+html body #app #lf2.mn .lf-feed-tabs button[aria-pressed=true]{color:var(--mn)!important;background:color-mix(in srgb,var(--mn) 12%,transparent)!important}
+html body #app #lf2.mn .lf-post{background:#191822!important;border:1px solid #ffffff12!important;border-radius:19px!important;box-shadow:none!important}
+html body #app #lf2.mn .lf-author>img{display:block!important;width:40px!important;height:40px!important;border-radius:50%;object-fit:cover}
+html body #app #lf2.mn article.lf-post:not(.lf-type-manga) .lf-copy:has(>.lf-engage-actions):has(>button[data-fox-save-kind]){display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+#app #lf2.mn .lf-copy>*{grid-column:1/-1}
+#app #lf2.mn .lf-copy>.lf-engage-actions{grid-column:1;grid-row:1}
+html body #app #lf2.mn .lf-copy>.lf-engage-actions~button[data-fox-save-kind]{grid-column:2;grid-row:1;min-height:44px;width:auto!important;font-size:13px!important;background:transparent!important;border:0!important;padding:4px!important;color:var(--mn)!important}
+@media(min-width:941px){
+html body #app #lf2.mn:has(.f26-rail .mn-week) .lf-main>.mn-week{display:none!important}
+html body #app #lf2.mn .f26-rail .mn-week{height:clamp(230px,36vh,370px);justify-content:flex-end;margin:0!important}
+#app #lf2.mn .f26-rail .mn-week img{width:100%;object-position:center 12%;mask-image:linear-gradient(#000 30%,transparent 100%)}
+#app #lf2.mn .f26-rail{max-height:calc(100dvh - 116px);overflow:auto;scrollbar-width:thin}
+}
+@media(max-width:940px){html body #app #lf2.mn .f26-rail .mn-week{display:none!important}}
