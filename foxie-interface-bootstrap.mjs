@@ -1,7 +1,3 @@
-import {mountInterfaceEditor} from './foxie-interface-editor.mjs?v=zero26';
-import {mountStudioWorkflows} from './foxie-studio-workflows.mjs?v=2';
-import {mountStudioWorkspace} from './foxie-studio-workspace.mjs?v=2';
-import {interfaceTransport} from './foxie-interface-transport.mjs?v=sion1';
 import {applyGalleryAppearance,validateGalleryManifest,interfaceTargets} from './foxie-interface-gallery.mjs?v=roster2';
 
 const origin='https://msrbkztfdemgntujpygh.supabase.co';
@@ -9,6 +5,26 @@ const manifestUrl=origin+'/functions/v1/foxie-interface/foxie-interface/manifest
 const directManifest='https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/manifest.json';
 if(window.foxieInterfaceConfig?.enabled===true && location.origin==='https://miafan.ru')start();
 function start(){
+ let adminLoading=false, mountInterfaceEditor, interfaceTransport;
+ async function loadStudio(){
+  if(adminLoading||mountInterfaceEditor)return;
+  adminLoading=true;
+  try {
+   const [editor,workflows,workspace,transport]=await Promise.all([
+    import('./foxie-interface-editor.mjs?v=zero26'),
+    import('./foxie-studio-workflows.mjs?v=2'),
+    import('./foxie-studio-workspace.mjs?v=2'),
+    import('./foxie-interface-transport.mjs?v=sion1')
+   ]);
+   mountInterfaceEditor=editor.mountInterfaceEditor;
+   interfaceTransport=transport.interfaceTransport;
+   document.head.append(css);
+   workspace.mountStudioWorkspace();
+   workflows.mountStudioWorkflows();
+   queue();
+  } catch(error){console.error('Studio modules unavailable',error);}
+  finally{adminLoading=false;}
+ }
  let app, observer, mounted, host, queued=false, manifest=null, signature=null, requestTime=0, inflight, retryTimer, failures=0, recheck=0;
  let priorTargets=[], priorDevice=null, priorManifest=null, priorRecheck=0;
  const desktop=()=>!(document.documentElement.hasAttribute('data-fox-mobile2')||document.documentElement.classList.contains('fox-phone')||document.documentElement.classList.contains('fox-compact'));
@@ -53,6 +69,7 @@ function start(){
   const isHere=location.hash==='#admin'&&window.foxieAccount?.isAdmin()===true;
   const panel=app?.querySelector('.foxie-studio-entries')?.closest('.foxie-studio-panel');
   let own=panel?.querySelector('[data-fui-studio-entry]');
+  if(isHere&&!mountInterfaceEditor)void loadStudio();
   if(isHere&&panel&&!own){
    own=document.createElement('details');
    own.dataset.fuiStudioEntry='';
@@ -63,7 +80,7 @@ function start(){
   }
   if(!isHere)own?.remove();
   const nextHost=isHere&&(own?.open?own.querySelector('[data-fui-studio-surface]'):app?.querySelector('[data-foxie-interface-pilot]'));
-  if(nextHost!==host){
+  if((!nextHost||mountInterfaceEditor)&&nextHost!==host){
    mounted?.destroy();mounted=null;host=nextHost;
    if(host)mounted=mountInterfaceEditor(host,{...interfaceTransport(window.foxieAccount),initialSlot:'home.hero',stageBackdrop(slot,device){
     const key=slot.slice('characters.stage.'.length), fallback=window.foxieCharacterStageBackdrop?.(key);
@@ -89,13 +106,13 @@ function start(){
   refresh();
  }
  function queue(){if(!queued){queued=true;requestAnimationFrame(repaint);}}
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./foxie-studio-workspace.css?v=4',import.meta.url);document.head.append(css);
+ const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./foxie-studio-workspace.css?v=4',import.meta.url);
  function bind(){
   new MutationObserver(queue).observe(document.documentElement,{attributes:true,attributeFilter:['data-fox-zero-world','data-fox-mobile2']});
   new MutationObserver(changes=>{
    if(changes.some(c=>Array.from(c.addedNodes).some(n=>n.nodeType===1&&(n.matches('dialog,.fcOffer')||n.querySelector('.fcOffer')))))queue();
   }).observe(document.body,{childList:true,subtree:true});
-  mountStudioWorkspace();mountStudioWorkflows();app=document.getElementById('app');if(!app)return;observer=new MutationObserver(queue);observer.observe(app,{childList:true,subtree:true});queue();}
+  app=document.getElementById('app');if(!app)return;observer=new MutationObserver(queue);observer.observe(app,{childList:true,subtree:true});queue();}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
  window.addEventListener('hashchange',queue);window.addEventListener('resize',queue);window.addEventListener('foxie:account',queue);
  window.addEventListener('foxie:studio-published',e=>{

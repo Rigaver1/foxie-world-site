@@ -294,5 +294,5 @@
   global.addEventListener('focus',loadMovie);
   loadMovie();
   sync();
-  global.FoxieZeroWorld = Object.freeze({refresh:schedule,show:()=>{location.hash=WORLD},isVisible:()=>!!surface&&!surface.hidden});
+  global.FoxieZeroWorld = Object.freeze({refresh:schedule,isCurrent:()=>isWorld(location),show:()=>{location.hash=WORLD},isVisible:()=>!!surface&&!surface.hidden});
 })(typeof window !== 'undefined' ? window : globalThis);
