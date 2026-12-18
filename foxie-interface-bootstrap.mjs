@@ -1,4 +1,4 @@
-import {mountInterfaceEditor} from './foxie-interface-editor.mjs?v=sion1';
+import {mountInterfaceEditor} from './foxie-interface-editor.mjs?v=zero26';
 import {mountStudioWorkflows} from './foxie-studio-workflows.mjs?v=2';
 import {mountStudioWorkspace} from './foxie-studio-workspace.mjs?v=2';
 import {interfaceTransport} from './foxie-interface-transport.mjs?v=sion1';
@@ -22,11 +22,31 @@ function start(){
    const data=await r.json();if(data?.schema!==1||!Array.isArray(data.slots)||data.slots.length>100)throw Error('Invalid manifest');
    const next=validateGalleryManifest(data,origin);
    if(direct&&(next.size!==data.slots.length||[...next.values()].some(v=>[v.desktop,v.mobile].some(u=>!u.startsWith(directManifest.replace('manifest.json','published/'))))))throw Error('Invalid direct manifest');
+   // Earlier banners belonged to the retired layouts. Keep the new defaults until republished.
+   for(const item of data.slots){
+    if((item?.slot==='home.hero'&&item.revision<=10)||(item?.slot==='club.hero'&&item.revision<=2))next.delete(item.slot);
+   }
    return next;
   };
   inflight=pick(directManifest,true).catch(()=>pick(manifestUrl,false))
     .then(next=>{const key=JSON.stringify([...next].sort(([a],[b])=>a.localeCompare(b)));clearTimeout(retryTimer);failures=0;window.dispatchEvent(new CustomEvent('foxie:startup-appearance',{detail:{slots:[...next.keys()]}}));if(key!==signature){manifest=next;signature=key;mounted?.refreshStageBackdrop();queue();}})
     .catch(()=>{clearTimeout(retryTimer);if(navigator.onLine!==false&&failures<2){const delay=[3500,12000][failures++];retryTimer=setTimeout(()=>{requestTime=0;queue();},delay);}}).finally(()=>{clearTimeout(timeout);inflight=null;});
+ }
+ const originals=new WeakMap(),pendingCovers=new WeakMap();
+ let lastPoster;
+ function applyClub(node,device){
+  const tier=node.closest('[data-vk-tier],[data-roy-plan]');
+  const id=tier?.dataset.vkTier||tier?.dataset.royPlan;
+  const slot=id?'club.plan.'+id.toLowerCase():'club.hero';
+  if(!originals.has(node))originals.set(node,node.getAttribute('src'));
+  const url=manifest?.get(slot)?.[device];
+  if(!url){pendingCovers.delete(node);if(node.getAttribute('src')!==originals.get(node))node.src=originals.get(node);return;}
+  if(pendingCovers.get(node)===url)return;
+  pendingCovers.set(node,url);
+  const img=new Image();
+  img.onload=()=>{if(node.isConnected&&pendingCovers.get(node)===url)node.src=url;};
+  img.onerror=()=>{if(pendingCovers.get(node)===url)pendingCovers.delete(node);};
+  img.src=url;
  }
  function repaint(){
   queued=false;
@@ -52,18 +72,30 @@ function start(){
   }
   if(!app)return;
   const targets=interfaceTargets(app),d=desktop()?'desktop':'mobile';
+  const world=document.documentElement.hasAttribute('data-fox-zero-world');
+  const clubImages=document.querySelectorAll('.fc26 .fcBanner>img,.fc26 [data-vk-tier]>img,[data-roy-plan] .fcOffer>img');
+  for(const node of clubImages)applyClub(node,d);
+  if(world){
+   const poster=manifest?.get('home.hero')?.[d]||'';
+   if(lastPoster!==poster){lastPoster=poster;window.dispatchEvent(new CustomEvent('foxie:zero-cover',{detail:poster}));}
+  }
   const appearance=manifest;
   if(priorDevice!==d || priorManifest!==appearance || priorRecheck!==recheck || targets.length!==priorTargets.length ||
      targets.some((node,i)=>node!==priorTargets[i])){
    priorTargets=targets;priorDevice=d;priorManifest=appearance;priorRecheck=recheck;
    void applyGalleryAppearance(app,appearance??new Map(),d);
   }
-  if(!targets.length&&!host)return;
+  if(!targets.length&&!host&&!world&&!clubImages.length)return;
   refresh();
  }
  function queue(){if(!queued){queued=true;requestAnimationFrame(repaint);}}
  const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./foxie-studio-workspace.css?v=4',import.meta.url);document.head.append(css);
- function bind(){mountStudioWorkspace();mountStudioWorkflows();app=document.getElementById('app');if(!app)return;observer=new MutationObserver(queue);observer.observe(app,{childList:true,subtree:true});queue();}
+ function bind(){
+  new MutationObserver(queue).observe(document.documentElement,{attributes:true,attributeFilter:['data-fox-zero-world','data-fox-mobile2']});
+  new MutationObserver(changes=>{
+   if(changes.some(c=>Array.from(c.addedNodes).some(n=>n.nodeType===1&&(n.matches('dialog,.fcOffer')||n.querySelector('.fcOffer')))))queue();
+  }).observe(document.body,{childList:true,subtree:true});
+  mountStudioWorkspace();mountStudioWorkflows();app=document.getElementById('app');if(!app)return;observer=new MutationObserver(queue);observer.observe(app,{childList:true,subtree:true});queue();}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
  window.addEventListener('hashchange',queue);window.addEventListener('resize',queue);window.addEventListener('foxie:account',queue);
  window.addEventListener('foxie:studio-published',e=>{
