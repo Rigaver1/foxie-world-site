@@ -443,3 +443,33 @@ html[data-foxie-2026][data-fox-mobile2][data-fox-wall] body #app .bd-reference>.
 
 /* Let swipes starting on gallery portraits scroll the row or the page. */
 html[data-fox-mobile2] body #app .ob-gallery .ob-heroes button{touch-action:manipulation}
+
+/* Feed glass sits behind the post, keeping artwork and controls sharp. */
+html body #app #lf2 article.lf-post[data-lf-post]{
+ background:linear-gradient(135deg,#fff2,transparent 42%,#e0adff0d),rgba(22,16,34,.72)!important;
+ border:1px solid #ffffff30!important;
+ border-top-color:#ffffff4a!important;
+ box-shadow:inset 0 1px 0 #ffffff12,0 8px 26px #07031333!important;
+}
+html body #app #lf2 article.lf-post[data-lf-post] :is(.lf-author,.lf-copy,.lf-actions){
+ background:transparent!important;
+}
+html body #app #lf2 article.lf-post[data-lf-post] .lf-copy{
+ background:linear-gradient(110deg,#ffffff08,#ffd1eb05 50%,transparent)!important;
+ box-shadow:inset 0 1px #ffffff1c;
+ text-shadow:0 1px 4px #09041466;
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ html body #app #lf2 article.lf-post[data-lf-post]{
+  background:linear-gradient(135deg,#ffffff1c,transparent 42%,#edaaff0b),rgba(21,15,32,.43)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(135%)!important;
+  backdrop-filter:blur(16px) saturate(135%)!important;
+ }
+}
+@media (prefers-reduced-transparency:reduce){
+ html body #app #lf2 article.lf-post[data-lf-post]{
+  background:#1b1626!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+ }
+}
