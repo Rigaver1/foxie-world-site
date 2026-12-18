@@ -392,19 +392,25 @@ html[data-foxie-2026][data-fox-mobile2] body>nav.fm2-dock>:is(a,button)::before{
 html[data-foxie-2026][data-fox-mobile2]:not([data-fox-zero-world]) body>nav.fm2-dock:not(:has(>button[aria-expanded=true]))>:is([aria-current=page],.fm2-current),
 html[data-foxie-2026][data-fox-mobile2] body>nav.fm2-dock>button[aria-expanded=true]{color:var(--f26-pink)!important}
 html[data-foxie-2026][data-fox-mobile2] body>nav.fm2-dock::after{
- content:'';pointer-events:none;position:absolute;inset:0 auto 0 0;width:20%;
+ content:'';pointer-events:none;position:absolute;inset:0 auto 0 0;width:calc(100% / var(--dock-count,5));
  background:radial-gradient(ellipse at center,#fb74b228,transparent 74%);
  transform:translateX(var(--tab-x,0%));transition:transform .48s cubic-bezier(.22,.85,.25,1);
 }
 html[data-foxie-2026][data-fox-mobile2] body>nav.fm2-dock::before{
  content:'';pointer-events:none;position:absolute;inset:0 auto auto calc(10% - 14px);
  width:28px;height:3px;border-radius:6px;background:var(--f26-pink);box-shadow:0 0 12px #fb519f;
- left:calc(10% + var(--tab-x,0%) / 5 - 14px);transition:left .48s cubic-bezier(.22,.85,.25,1);
+ left:calc((50% + var(--tab-x,0%)) / var(--dock-count,5) - 14px);transition:left .48s cubic-bezier(.22,.85,.25,1);
 }
 .fm2-dock:has(>[href="#feed"][aria-current]){--tab-x:100%}
 .fm2-dock:has(>[href="#gallery"][aria-current]){--tab-x:200%}
 .fm2-dock:has(>[href="#manga"][aria-current]){--tab-x:300%}
 .fm2-dock:has(>button:is(.fm2-current,[aria-expanded=true])){--tab-x:400%}
+/* Zero hides News, so the first visible tab is Feed. */
+html[data-fox-zero-shell] .fm2-dock:has(>a[href="#home"]){--dock-count:4}
+html[data-fox-zero-shell] .fm2-dock:has(>[href="#feed"][aria-current]){--tab-x:0%}
+html[data-fox-zero-shell] .fm2-dock:has(>[href="#gallery"][aria-current]){--tab-x:100%}
+html[data-fox-zero-shell] .fm2-dock:has(>[href="#manga"][aria-current]){--tab-x:200%}
+html[data-fox-zero-shell] .fm2-dock:has(>button:is(.fm2-current,[aria-expanded=true])){--tab-x:300%}
 html[data-foxie-2026][data-fox-zero-world] body>nav.fm2-dock:not(:has(>button[aria-expanded=true]))::before,
 html[data-foxie-2026][data-fox-zero-world] body>nav.fm2-dock:not(:has(>button[aria-expanded=true]))::after{opacity:0}
 html[data-foxie-2026][data-fox-mobile2]:not([data-fox-zero-world]) body{padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))}
