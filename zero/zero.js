@@ -38,7 +38,51 @@
       grid-template-columns:repeat(4,minmax(0,1fr))!important;
     }
   `;
+  // Temporarily unavailable sections. Keep content and saved progress intact.
+  newsStyle.textContent += `
+    html body :is(#app [data-fox-paused],#lf2 [data-fox-paused],a[href="#manga"],a[href^="#manga-"],a[href="#kiri"],a[href^="#kiri-"],
+      [data-fm2-dest="manga"],[data-fm2-dest="kiri"],[data-studio-module="manga"],
+      [data-fox-content-tab="manga"],[data-fox-workspace-go="manga"],[data-fox-workspace-go="kiri"],
+      [data-bd-section="manga"],[data-roy="category"][data-key="chapters"],
+      [data-fh-tab="chapters"],[data-tab="chapters"],[data-v="Манга"],[data-v="Kiri"],
+      [data-fui-section] option[value="manga"],.lf-post.lf-type-manga,[data-fox-paused]){display:none!important}
+    html[data-fox-zero-shell][data-fox-mobile2] body .fm2-dock:has(>a[href="#manga"]),
+    html[data-fox-zero-shell][data-fox-mobile2] #fm2-menu .fm2-menu-nav:has(>a[href="#manga"]){
+      grid-template-columns:repeat(3,minmax(0,1fr))!important;--dock-count:3;
+    }
+    html[data-fox-zero-shell][data-fox-mobile2] body .fm2-dock:has(>button:is(.fm2-current,[aria-expanded=true])){--tab-x:200%}
+  `;
   doc.head.append(newsStyle);
+  const controls='a,button,option,[role="tab"]';
+  function checkControl(el){
+    const paused=/^(?:манга|манга · главы|kiri|кири)$/i.test((el.textContent||'').trim());
+    if(paused&&el.textContent.trim()==='Манга · главы'&&el.tagName==='OPTION'&&el.selected&&el.parentElement?.options){
+      const other=Array.from(el.parentElement.options).find(o=>o!==el&&!o.disabled&&!o.hidden&&!o.hasAttribute('data-fox-paused'));
+      if(other){other.selected=true;el.parentElement.dispatchEvent(new Event('change',{bubbles:true}));}
+    }
+    if(paused!==el.hasAttribute('data-fox-paused'))el.toggleAttribute('data-fox-paused',paused);
+  }
+  function checkSection(node){
+    if(node.nodeType!==1)return;
+    if(node.matches(controls))checkControl(node);
+    node.querySelectorAll(controls).forEach(checkControl);
+  }
+  checkSection(doc.body);
+  new MutationObserver(records=>{
+    for(const record of records){
+      const parent=record.target.closest?.(controls);
+      if(parent)checkControl(parent);
+      record.addedNodes.forEach(checkSection);
+    }
+  }).observe(doc.body,{childList:true,subtree:true});
+  function skipPaused(){
+    if(/^#(?:manga|kiri)(?:$|[-/?])/i.test(location.hash)&&entryQuery(location.search)){
+      location.replace(location.pathname+location.search+WORLD);
+    }
+  }
+  global.addEventListener('hashchange',skipPaused,true);
+  global.addEventListener('pageshow',skipPaused);
+  skipPaused();
   function skipNews() {
     if (allowShell(location.search) && entryQuery(location.search) &&
         ['#news','#home'].includes(location.hash)) {
