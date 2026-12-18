@@ -28,6 +28,26 @@
   const app = doc.getElementById('app');
   const brand = header?.querySelector('a.foxie-brand-link');
   if (!header || !brand || !app) return; // Old site remains usable if markup changes.
+  // Temporarily hide public News without removing posts or studio tools.
+  const newsStyle = doc.createElement('style');
+  newsStyle.textContent = `
+    html[data-fox-zero-shell] body a:is([href="#home"],[href="#news"]):not(.foxie-brand-link),
+    html[data-fox-zero-shell] footer button[onclick="go('home')"] {display:none!important}
+    html[data-fox-zero-shell][data-fox-mobile2] body .fm2-dock:has(>a[href="#home"]),
+    html[data-fox-zero-shell][data-fox-mobile2] #fm2-menu .fm2-menu-nav:has(>a[href="#home"]) {
+      grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    }
+  `;
+  doc.head.append(newsStyle);
+  function skipNews() {
+    if (allowShell(location.search) && entryQuery(location.search) &&
+        ['#news','#home'].includes(location.hash)) {
+      location.replace(location.pathname + location.search + WORLD);
+    }
+  }
+  global.addEventListener('hashchange', skipNews, true);
+  global.addEventListener('pageshow', skipNews);
+  skipNews();
   const source = new URL('./assets/mia-world.mp4', doc.currentScript.src).href;
   const poster = new URL('./assets/mia-world.webp', doc.currentScript.src).href;
   const originalBrandHref = brand.getAttribute('href');
