@@ -1,8 +1,7 @@
 import {outputFrame} from './foxie-interface-zone.mjs?v=max1';
 import {getPreset, slots} from './foxie-interface-crop.mjs?v=sion1';
 const gallerySelectors = new Map([
-  ['gallery.hero','.ob-gallery .ob-banner > img'],
-  ['gallery.filter.mia','.ob-gallery .ob-heroes [data-g-action="hero"][data-id="Мия"] .ob-portrait > img']
+  ['gallery.hero','.ob-gallery .ob-banner > img']
 ]);
 const heroFallback=slot=>{
  const match=/^(gallery\.filter|home\.heroines|characters\.(?:stage|scene|profile|roster|compare)|feed\.author)\.(ayame|alice|si)$/.exec(slot);
