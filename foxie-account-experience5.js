@@ -610,6 +610,18 @@ async function studioLaunchArchive(action,input={}){
  }
  return row;
 }
+async function publishZeroVideo(file){
+ if(location.origin!=='https://miafan.ru'||!admin())throw Error('Требуется вход администратора.');
+ if(file!==null&&(!(file instanceof File)||file.type!=='video/mp4'||file.size>32*1024*1024))throw Error('Выбери MP4 до 32 МБ.');
+ const active=current,ticket=epoch;
+ const response=await fetch(STUDIO_ORIGIN+'/functions/v1/foxie-zero-studio/'+(file?'publish':'reset'),{
+  method:'POST',headers:{Authorization:'Bearer '+active.token,'Content-Type':'video/mp4'},
+  body:file,credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(120000)
+ });
+ if(ticket!==epoch||active!==current||!admin())throw Error('Сессия поменялась.');
+ if(!response.ok)throw Error('Не удалось опубликовать видео ('+response.status+').');
+ return response.json();
+}
 async function visitorSummary(){
  if(location.origin!=='https://miafan.ru'||API.replace(/\/$/,'')!==STUDIO_ORIGIN||!admin())throw Error('Статистика недоступна.');
  const active=current,ticket=epoch;
@@ -620,7 +632,7 @@ async function visitorSummary(){
  if(ticket!==epoch||active!==current||!admin())throw Error('Сессия поменялась.');
  return data;
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({visitorSummary,galleryPackRequest,studioVideoRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({publishZeroVideo,visitorSummary,galleryPackRequest,studioVideoRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function openRegistration(el){
