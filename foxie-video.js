@@ -163,7 +163,7 @@ function pickCard(){
    const src=signedURL(q.url,row.id);if(!src)throw Error('Видео недоступно.');
 
    v.onerror=()=>{if(active()){if(!retried){retried=true;v.hidden=true;delete best.dataset.sharpVideo;lockCard(best,row);void startFull();}else resetCardMedia(best);}};
-   put(src,row.access==='vip');
+   trackLength(v,row,src);put(src,row.access==='vip');
   }catch(e){
    if(!active())return;
    resetCardMedia(best);
@@ -189,8 +189,44 @@ const io='IntersectionObserver'in window?new IntersectionObserver(es=>{
 },{threshold:[0,.2,.35,.55,.75,1]}):null;
 function clipLinks(r){const u=new URL(location.href);u.searchParams.delete('collection');u.searchParams.set('video',r.id);u.hash='gallery';return u.pathname+u.search+u.hash;}
 const records=()=>rows.filter(r=>!r.packId).map(r=>({id:'video-'+r.id,videoId:r.id,galleryPack:true,foxVideo:true,format:'Видео',kind:'arts',serverKind:'art',serverFeed:true,type:'Видео',title:r.title,desc:'',heroes:[],createdAt:r.publishedAt,publishedAt:Date.parse(r.publishedAt)||0,access:r.access==='vip'?'club':'free',hasClub:r.access==='vip',hasFree:r.access==='free'}));
+// Standalone clips have no server reaction endpoint. Keep a device-local favorite.
+const clipKey=id=>'foxie.video.favorite.'+id;
+function clipHeart(id){
+ let liked=false;
+ try{liked=localStorage.getItem(clipKey(id))==='1';}catch{}
+ return `<div class="lf-actions"><button type="button" aria-label="Нравится · на этом устройстве" aria-pressed="${liked}" data-clip-heart="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21 3.5 12.4C-2 6.5 6 0 12 6.1 18 0 26 6.5 20.5 12.4Z"/></svg></button></div>`;
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-clip-heart]');if(!b)return;
+ const on=b.getAttribute('aria-pressed')!=='true';
+ b.setAttribute('aria-pressed',String(on));
+ try{const key=clipKey(b.dataset.clipHeart);if(on)localStorage.setItem(key,'1');else localStorage.removeItem(key);}catch{}
+});
+const clipTimes=new Map();
+function clipClock(seconds){
+ const t=Math.max(1,Math.round(seconds));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+}
+function trackLength(v,r,src){
+ const read=()=>{
+  if(v.getAttribute('src')!==src||!Number.isFinite(v.duration)||v.duration<=0)return;
+  clipTimes.set(r.id,v.duration);
+  for(const badge of root.querySelectorAll('[data-clip-time="'+r.id+'"]'))badge.textContent=clipClock(v.duration);
+ };
+ v.addEventListener('loadedmetadata',read,{once:true});
+}
+function clipBadge(r){
+ const length=clipTimes.get(r.id)||Number(r.durationSeconds||r.duration_seconds||r.duration||r.durationMs/1000);
+ return `<span class="fx-media-badge"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M6 4a1 1 0 0 1 1.5-.85l13 8a1 1 0 0 1 0 1.7l-13 8A1 1 0 0 1 6 20z"/></svg><span data-clip-time="${r.id}">${length>0&&Number.isFinite(length)?clipClock(length):'Видео'}</span></span>`;
+}
 function standaloneTile(record,surface){
  const r=select(record.videoId);if(!r)return '';
+ if(surface==='feed'||surface==='gallery'){
+  const feed=surface==='feed';
+  const date=new Date(r.publishedAt);
+  const day=Number.isFinite(+date)?date.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}):'';
+  const link=`<a class="${feed?'pack-feed-cover':'fm3-open'}" data-fox-video-open="${r.id}" href="${esc(clipLinks(r))}" aria-label="${esc('Открыть видео: '+r.title)}">${teaser(r,true)}${clipBadge(r)}${feed?'':'<span class="pack-gallery-label">'+esc(r.title)+'</span>'}</a>`;
+  return feed?`<article class="lf-post foxpack lf-type-video" data-lf-post="${esc(record.id)}"><header class="lf-editorial-head"><b>Видео</b><time>${day}</time></header>${link}<div class="lf-copy">${clipHeart(r.id)}<h3>${esc(r.title)}</h3></div></article>`:`<article class="fm3-tile foxpack foxpack-inline" data-g-card="${esc(record.id)}">${link}</article>`;
+ }
  const caption=`<span class="pack-caption"><small class="pack-tag">Видео</small><strong>${esc(r.title)}</strong></span>`;
  const link=`<a class="${surface==='gallery'?'fm3-open':'pack-card'}" data-fox-video-open="${r.id}" aria-label="${esc('Открыть видео: '+r.title)}" href="${esc(clipLinks(r))}">${teaser(r,surface==='feed'||surface==='gallery')}${caption}</a>`;
  return surface==='home'?link:`<article class="${surface==='gallery'?'fm3-tile foxpack foxpack-inline':'lf-post foxpack'}" data-${surface==='gallery'?'g-card':'lf-post'}="${esc(record.id)}">${link}</article>`;
@@ -330,7 +366,7 @@ function open(r,trigger,resume){
    if(!active)return;
    if(pos)v.addEventListener('loadedmetadata',()=>{if(active&&Number.isFinite(v.duration))v.currentTime=Math.min(pos,v.duration);},{once:true});
    full=true;lockedBox.hidden=true;v.loop=true;v.classList.remove('fox-video-blur');if(sharpURL)v.poster=sharpURL;else if(r.access==='vip')v.removeAttribute('poster');
-   setControls(true);v.src=src;status.textContent='';tryPlay(wantsSound);controls();
+   setControls(true);trackLength(v,r,src);v.src=src;status.textContent='';tryPlay(wantsSound);controls();
   }catch(e){if(active){if([401,403].includes(e.status))locked();else{status.textContent=e.message;retry.hidden=false;revealPanels();}}}
   finally{requesting=false;}
  }
