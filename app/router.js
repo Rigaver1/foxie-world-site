@@ -40,7 +40,7 @@
     "./foxie-studio-shell.css?v=3",
     "./foxie-gallery-packs.css?v=mixed-slide1",
     "./foxie-gallery-packs.js?v=club3",
-    "./foxie-video.js?v=vipcovers1"
+    "./foxie-video.js?v=videowait1"
   ],
   "home": [
     "./app/pages/home.js?v=routes1",
@@ -48,20 +48,20 @@
     "./app/styles/home.css?v=routes1",
     "./foxie-gallery-packs.css?v=mixed-slide1",
     "./foxie-gallery-packs.js?v=club3",
-    "./foxie-video.js?v=vipcovers1"
+    "./foxie-video.js?v=videowait1"
   ],
   "gallery": [
     "./app/pages/gallery.js?v=routes1",
     "./foxie-gallery-packs.css?v=mixed-slide1",
     "./foxie-gallery-packs.js?v=club3",
-    "./foxie-video.js?v=vipcovers1"
+    "./foxie-video.js?v=videowait1"
   ],
   "club": [
     "./app/pages/club.js?v=routes1",
     "./app/styles/club.css?v=routes1",
     "./foxie-gallery-packs.css?v=mixed-slide1",
     "./foxie-gallery-packs.js?v=club3",
-    "./foxie-video.js?v=vipcovers1"
+    "./foxie-video.js?v=videowait1"
   ],
   "feed": [
     "./app/pages/feed.js?v=desk2",

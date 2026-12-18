@@ -65,6 +65,16 @@ const get=p=>fetch(api+p,{cache:'no-store',credentials:'omit',redirect:'error',s
 function select(r){return rows.find(x=>x.id===r);}
 const previewStyle=document.createElement('style');
 previewStyle.textContent=`
+ @keyframes fox-video-turn{to{transform:rotate(360deg)}}
+ .fox-vwait,.fox-vstill{position:absolute;inset:0;pointer-events:none}
+ .fox-vstill{z-index:1;background:radial-gradient(ellipse at top left,#813e68,#312049) center/cover no-repeat}
+ .fox-vstill[hidden],.fox-vwait[hidden]{display:none!important}
+ .fox-vwait{z-index:3;display:grid;place-content:center}
+ .fox-vwait::before{content:"";display:block;width:40px;height:40px;border-radius:50%;box-sizing:border-box;border:3px solid #ffffff59;border-top-color:white;border-right-color:white;box-shadow:0 0 0 7px #160e24aa,inset 0 0 0 24px #160e24aa;animation:fox-video-turn .85s linear infinite}
+ @media(prefers-reduced-motion:reduce){.fox-vwait::before{animation:none}}
+ .fox-release-video[data-tap-play]::before{display:none!important}
+ .fox-release-video[data-tap-play]::after{content:"▶";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:32px;text-shadow:0 2px 6px #000}
+ .fox-release-video:has(.fox-vwait:not([hidden]))::before{display:none!important}
  .fox-release-video[data-locked="pending"]>:is(img,video,.pack-video-lock),
  .fox-release-video[data-locked="false"]:not([data-sharp-poster])>img,
  .fox-release-video[data-locked="false"]:not([data-sharp-video])>video,
@@ -124,15 +134,38 @@ function lockCard(node,row){
  if(node.dataset.locked!==locked)node.dataset.locked=locked;
 }
 let playingCard=null, cardGeneration=0, cardFrame=0;
+// The first frame replaces the cover. Rebuffering keeps the last frame visible.
+function videoWait(host,v,still=null){
+ const ring=el('span');ring.className='fox-vwait';ring.hidden=true;
+ ring.setAttribute('role','status');ring.setAttribute('aria-label','Загрузка видео');
+ host.append(ring);
+ const events=new AbortController();
+ let timer;
+ function hide(){clearTimeout(timer);ring.hidden=true;}
+ function show(){
+  clearTimeout(timer);ring.hidden=false;
+  timer=setTimeout(()=>{
+   hide();
+   if(still)v.dispatchEvent(new Event('fox-timeout'));
+   else host.dataset.tapPlay='';
+  },35000);
+ }
+ function ready(){hide();delete host.dataset.tapPlay;if(still)still.hidden=true;}
+ const on=(key,fn)=>v.addEventListener(key,fn,{signal:events.signal});
+ on('waiting',()=>{if(!v.paused&&!v.ended)show();});
+ on('playing',ready);
+ on('pause',hide);on('ended',hide);
+ return {show,hide,ready,close(){hide();events.abort();ring.remove();}};
+}
 function resetCardMedia(node){
  const v=node?.querySelector('video');if(!v)return;
- v.onerror=null;v.pause();v.hidden=true;
+ delete node.dataset.tapPlay;v.onerror=null;v.pause();v.hidden=true;
  delete node.dataset.sharpVideo;lockCard(node,select(node.dataset.foxMedia));
  if(v.hasAttribute('src')){v.removeAttribute('src');v.load();}
 }
 function stopCard(){
  if(!playingCard)return;
- const {node}=playingCard;playingCard=null;cardGeneration++;
+ const {node,wait}=playingCard;wait.close();playingCard=null;cardGeneration++;
  resetCardMedia(node);
 }
 function pickCard(){
@@ -147,38 +180,47 @@ function pickCard(){
   if(next>score){best=node;score=next;}
  }
  const row=best&&select(best.dataset.foxMedia);
- if(row?.access==='vip'&&(checkingClub()||(!row.packId&&tier()>=3&&['#gallery','#feed'].includes(location.hash)))){stopCard();return;}
+ if(row?.access==='vip'&&checkingClub()){stopCard();return;}
  const full=row&&canView(row);
  if(!row){stopCard();return;}
  if(playingCard?.node===best&&playingCard.row.id===row.id&&playingCard.row.access===row.access&&playingCard.full===full)return;
  stopCard();
  const slot={node:best,row,full};playingCard=slot;
  const generation=++cardGeneration,v=best.querySelector('video');
+ const wait=slot.wait=videoWait(best,v);
  let retried=false;
  const active=()=>generation===cardGeneration&&playingCard===slot&&best.isConnected&&!document.hidden&&!view&&fullCardRoute()&&select(row.id)?.access===row.access&&(!slot.full||canView(row));
  function put(src,authorized=false){
   if(!active()||!src)return;
-  v.muted=true;v.src=src;
-  void v.play().then(()=>{if(active()){v.hidden=false;if(authorized){best.dataset.sharpVideo='true';lockCard(best,row);}}}).catch(()=>{});
+  delete best.dataset.tapPlay;wait.show();v.muted=true;v.src=src;
+  const current=()=>active()&&v.getAttribute('src')===src;
+  void v.play().then(()=>{
+   if(!current())return;
+   wait.ready();v.hidden=false;
+   if(authorized){best.dataset.sharpVideo='true';lockCard(best,row);}
+  }).catch(()=>{
+   if(current()){wait.hide();best.dataset.tapPlay='';}
+  });
  }
  function locked(){
   if(!active())return;
   best.dataset.locked='true';
   resetCardMedia(best);
-  v.onerror=()=>{if(active())resetCardMedia(best);};
+  v.onerror=()=>{if(active()){wait.hide();resetCardMedia(best);best.dataset.tapPlay='';}};
   put(mediaURL(row,'teaser'));
  }
  async function startFull(){
+  wait.show();
   try{
    const q=await (row.access==='free'?get('play?id='+row.id):req('play?id='+row.id));
    if(!active())return;
    const src=signedURL(q.url,row.id);if(!src)throw Error('Видео недоступно.');
 
-   v.onerror=()=>{if(active()){if(!retried){retried=true;v.hidden=true;delete best.dataset.sharpVideo;lockCard(best,row);void startFull();}else resetCardMedia(best);}};
+   v.onerror=()=>{if(active()){if(!retried){retried=true;v.hidden=true;delete best.dataset.sharpVideo;lockCard(best,row);void startFull();}else{wait.hide();resetCardMedia(best);best.dataset.tapPlay='';}}};
    trackLength(v,row,src);put(src,row.access==='vip');
   }catch(e){
    if(!active())return;
-   resetCardMedia(best);
+   wait.hide();resetCardMedia(best);best.dataset.tapPlay='';
    if(row.access==='vip'&&[401,403].includes(e.status)){slot.denied=true;clearPosterCard(best);locked();}
   }
  }
@@ -300,7 +342,7 @@ function open(r,trigger,resume){
  let playAttempt=0;
  const close=next=>gallery.closeCollection(next);
  const overlay=gallery.openVideo(trigger,{step(){},closed(){
-  active=false;v.pause();v.removeAttribute('src');v.load();
+  active=false;wait.close();still.remove();v.pause();v.removeAttribute('src');v.load();
   if(view?.overlay===overlay)view=null;
   scheduleCard();
  }},resume);
@@ -311,10 +353,17 @@ function open(r,trigger,resume){
   stage:'<video data-fox-video-stage muted playsinline preload="auto" aria-label="Видео"></video><div data-fox-video-gate class="fox-video-gate" hidden></div><button type="button" class="fox-video-tap-sound" hidden>Включить звук</button>',
   actions:'<button type="button" data-fox-play hidden>Пауза</button><button type="button" data-fox-sound hidden>Включить звук</button><label class="fox-video-seek" hidden>Перемотка <input type="range" min="0" max="0" step="0.05" value="0" aria-label="Перемотка видео"></label><output data-fox-time hidden></output><p data-fox-status role="status"></p><button type="button" data-fox-retry hidden>Повторить</button>'});
  const v=overlay.querySelector('[data-fox-video-stage]'),status=overlay.querySelector('[data-fox-status]'),lockedBox=overlay.querySelector('[data-fox-video-gate]');
- if(r.access==='free')v.poster=mediaURL(r,'poster');
+ const still=el('span');still.className='fox-vstill';still.setAttribute('aria-hidden','true');
+ v.after(still);
+ const wait=videoWait(v.parentElement,v,still);
+ function cover(url){v.poster=url;still.style.backgroundImage='url("'+url+'")';still.style.backgroundSize='contain';}
+ const card=trigger?.closest?.('[data-fox-video-open]')?.querySelector('[data-sharp-poster] img');
+ if(r.access==='vip'&&tier()>=3&&card)sharpURL=signedURL(card.src,r.id,'poster-hd.webp')||'';
+ cover(sharpURL||mediaURL(r,'poster'));
+ wait.show();
  function requestPoster(){
   const n=++posterTry;
-  void sharpPoster(r,()=>active&&n===posterTry,url=>{sharpURL=url;v.poster=url;v.classList.remove('fox-video-blur');});
+  void sharpPoster(r,()=>active&&n===posterTry,url=>{sharpURL=url;cover(url);v.classList.remove('fox-video-blur');});
  }
  const retry=overlay.querySelector('[data-fox-retry]'),play=overlay.querySelector('[data-fox-play]'),sound=overlay.querySelector('[data-fox-sound]');
  const tapSound=overlay.querySelector('.fox-video-tap-sound');
@@ -341,11 +390,15 @@ function open(r,trigger,resume){
  function togglePanels(){stage?.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));}
  function revealPanels(){if(overlay.classList.contains('fm3-clean'))togglePanels();}
  function tryPlay(withSound=false){
+  if(v.readyState<3)wait.show();
   const attempt=++playAttempt;
   v.muted=!withSound;tapSound.hidden=true;
   const current=()=>active&&attempt===playAttempt;
   const failed=e=>{
-   if(current()&&e?.name==='NotAllowedError'&&full){status.textContent='Нажми «Воспроизвести», чтобы запустить видео.';revealPanels();controls();}
+   if(!current())return;
+   wait.hide();
+   if(full&&e?.name!=='NotAllowedError'&&e?.name!=='AbortError'){status.textContent='Не удалось запустить видео.';retry.hidden=false;revealPanels();}
+   if(e?.name==='NotAllowedError'&&full){status.textContent='Нажми «Воспроизвести», чтобы запустить видео.';revealPanels();controls();}
   };
   void v.play().catch(e=>{
    if(!current())return;
@@ -359,9 +412,9 @@ function open(r,trigger,resume){
  const setControls=show=>{for(const t of [play,sound,seek.parentElement,time])t.hidden=!show;};
  function locked(){
   posterTry++;sharpURL='';full=false;tapSound.hidden=true;setControls(false);retry.hidden=true;v.muted=true;v.loop=true;v.classList.add('fox-video-blur');
-  v.pause();v.poster=mediaURL(r,'poster');
+  v.pause();wait.hide();still.hidden=false;cover(mediaURL(r,'poster'));
   const src=mediaURL(r,'teaser');
-  if(src&&!matchMedia('(prefers-reduced-motion: reduce)').matches){v.src=src;tryPlay();}
+  if(src&&!matchMedia('(prefers-reduced-motion: reduce)').matches){wait.show();v.src=src;tryPlay();}
   else if(v.hasAttribute('src')){v.removeAttribute('src');v.load();}
   status.textContent='';lockedBox.hidden=false;
   const note=el('strong','Полный ролик доступен с VIP.');
@@ -369,7 +422,7 @@ function open(r,trigger,resume){
   club.onclick=()=>close(()=>{location.hash='club';});lockedBox.replaceChildren(note,club);
  }
  async function playback(reload=false){
-  if(requesting||!active)return;requesting=true;retry.hidden=true;
+  if(requesting||!active)return;requesting=true;retry.hidden=true;wait.show();
   const pos=reload?v.currentTime:0;
   try{
    status.textContent='Подключаю видео…';
@@ -377,13 +430,18 @@ function open(r,trigger,resume){
    const src=signedURL(q.url,r.id);if(!src)throw Error('Видео недоступно.');
    if(!active)return;
    if(pos)v.addEventListener('loadedmetadata',()=>{if(active&&Number.isFinite(v.duration))v.currentTime=Math.min(pos,v.duration);},{once:true});
-   full=true;lockedBox.hidden=true;v.loop=true;v.classList.remove('fox-video-blur');if(sharpURL)v.poster=sharpURL;else if(r.access==='vip')v.removeAttribute('poster');
+   full=true;lockedBox.hidden=true;v.loop=true;v.classList.remove('fox-video-blur');cover(sharpURL||mediaURL(r,'poster'));
    setControls(true);trackLength(v,r,src);v.src=src;status.textContent='';tryPlay(wantsSound);controls();
-  }catch(e){if(active){if([401,403].includes(e.status))locked();else{status.textContent=e.message;retry.hidden=false;revealPanels();}}}
+  }catch(e){if(active){if([401,403].includes(e.status))locked();else{wait.hide();status.textContent=e.message;retry.hidden=false;revealPanels();}}}
   finally{requesting=false;}
  }
+ v.addEventListener('fox-timeout',()=>{
+  if(active){status.textContent='Загрузка занимает больше времени, чем обычно.';retry.hidden=false;revealPanels();}
+ });
+ v.addEventListener('playing',()=>{status.textContent='';retry.hidden=true;});
  v.addEventListener('error',()=>{
   if(!active)return;
+  wait.hide();
   if(full&&!refreshed){refreshed=true;void playback(true);}
   else {status.textContent='Не удалось загрузить видео.';retry.hidden=false;revealPanels();}
  });
@@ -394,7 +452,7 @@ function open(r,trigger,resume){
  function begin(){
   if(!active)return;
   if(r.access==='vip'&&checkingClub()&&!window.foxieAccount?.isSignedIn?.()){
-   if(++waitAttempts>40){status.textContent='Не удалось проверить доступ';retry.hidden=false;return;}
+   if(++waitAttempts>40){wait.hide();status.textContent='Не удалось проверить доступ';retry.hidden=false;return;}
    status.textContent='Подключаю видео…';setTimeout(begin,300);return;
   }
   if(r.access==='free'||window.foxieAccount?.isSignedIn?.()){requestPoster();void playback();}else locked();
