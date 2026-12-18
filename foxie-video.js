@@ -166,7 +166,7 @@ function refresh(force=false){
 function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;sync();});}
 function sync(){
  const r=location.hash.slice(1)||'home';
- if(['home','feed','gallery'].includes(r)&&Date.now()-loaded>=30000)refresh();
+ if(['home','feed','gallery','club','club-compare'].includes(r)&&Date.now()-loaded>=30000)refresh();
  if(isAdmin()){
   const shell=root.querySelector('.foxie-studio-shell');
   if(shell&&!shell.querySelector('[data-fox-video-editor]')){
