@@ -12,7 +12,7 @@ async function run(browser,width){
  const page=await browser.newPage({viewport:{width,height:820},isMobile:width<941,hasTouch:width<941,
   serviceWorkers:'block',reducedMotion:'reduce'});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(11000);
- let offline=true,first=true,loginRequests=0;
+ let offline=true,first=true,loginRequests=0,previewAttempts=0,coverAttempts=0;
  const go=key=>page.evaluate(k=>{location.hash=k;},key);
  const wait=s=>page.waitForSelector(s);
  const click=s=>page.locator(s).first().click();
@@ -30,6 +30,8 @@ async function run(browser,width){
   if(art)return json(art);
   if(p.endsWith('/foxie-gallery-packs/list'))return json({items:[{id:id(82),title:'Город',description:'',heroes:['MIA'],count:2,covers:{},publishedAt:items[0].publishedAt}]});
   if(/\/(sets|list|catalog|top-arts)$/.test(p))return json({items:[],nextCursor:null});
+  if(p.endsWith('/'+id(90)+'/preview')&&++previewAttempts===1)return json({},503);
+  if(p.endsWith('/'+id(91)+'/cover')){coverAttempts++;return json({},503);}
   if(p.endsWith('/preview'))return route.fulfill({path:path.join(root,'design/stage.webp'),headers});
   if(p.includes('/auth/v1/token')||p.includes('nick-auth'))loginRequests++;
   return route.abort();
@@ -47,6 +49,16 @@ async function run(browser,width){
   await click('#foxie-account-login [type=submit]');
   assert.match(await page.locator('#foxie-account-status').innerText(),/адрес/);
   assert.equal(loginRequests,0);await page.keyboard.press('Escape');
+  // One image recovers, the other must reach its ordinary fallback exactly once.
+  await page.evaluate(([art,cover])=>{
+   const base='https://msrbkztfdemgntujpygh.supabase.co/functions/v1/';
+   for(const [key,path] of [['preview','foxie-studio-art/artworks/'+art+'/preview'],['cover','foxie-gallery-packs/asset/'+art+'/'+cover+'/cover']]){
+    const img=new Image();img.id='test-'+key;img.onerror=()=>img.dataset.failed='1';
+    document.querySelector('#app').append(img);img.src=base+path;
+   }
+  },[id(90),id(91)]);
+  await page.waitForFunction(()=>document.querySelector('#test-preview')?.naturalWidth>0&&document.querySelector('#test-cover')?.dataset.failed==='1');
+  assert.equal(previewAttempts,2);assert.equal(coverAttempts,2);
   await go('news');await wait('.f26-load');
   assert.equal(new URL(page.url()).hash,'#home');
   await click('.f26-load');

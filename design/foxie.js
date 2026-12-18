@@ -403,3 +403,24 @@
  new MutationObserver(queue).observe(app,{childList:true});
  reset();
 })();
+
+// Allow a transient outage to recover before the normal image error UI runs.
+// Restrict retries to visible-page public media, never originals or viewer URLs.
+(()=>{
+ 'use strict';
+ if(location.origin!=='https://miafan.ru')return;
+ const root='https://msrbkztfdemgntujpygh.supabase.co/functions/v1/';
+ const publicImage=/^(?:foxie-studio-art\/artworks\/[a-f0-9-]{36}\/(?:preview|teaser)|foxie-gallery-packs\/asset\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/(?:cover|image)|foxie-interface\/foxie-interface\/published\/[a-f0-9]{64}\.webp)$/;
+ const tried=new WeakSet();
+ window.addEventListener('error',event=>{
+  const image=event.target;
+  if(!(image instanceof HTMLImageElement)||!image.isConnected||!navigator.onLine||tried.has(image)||image.srcset)return;
+  const src=image.src;
+  if(!src.startsWith(root)||!publicImage.test(src.slice(root.length))||!image.closest('#app'))return;
+  tried.add(image);
+  event.stopImmediatePropagation();
+  setTimeout(()=>{
+   if(image.isConnected&&image.src===src&&!image.srcset&&!image.naturalWidth)image.src=src;
+  },1000+Math.random()*800);
+ },true);
+})();
