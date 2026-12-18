@@ -26,17 +26,18 @@ async function track(){
  }catch{}finally{busy=false;}
 }
 let version=0, pending=false, poll=null, last=0, counts=null;
-const home=()=>!location.hash||/^#home$/.test(location.hash);
+const home=()=>!location.hash||['#world','#home'].includes(location.hash);
 const allowed=()=>home()&&window.foxieAccount?.isAdmin()===true;
 let ownerDenied=false;
 function paint(){
- const root=document.getElementById('app'),old=el();
+ const root=document.body,old=el();
  if(!root||!allowed()||!counts){old?.remove();return;}
  const fmt=new Intl.NumberFormat('ru-RU');
  const label='Посетители сегодня: '+fmt.format(counts.today)+' · За 7 дней: '+fmt.format(counts.week);
  if(old){if(old.textContent!==label)old.textContent=label;return;}
  const n=document.createElement('aside');n.id='foxie-visitor-summary';n.setAttribute('aria-label','Статистика посещений, только для владельца');n.textContent=label;
- root.prepend(n);
+ n.style.cssText='position:fixed;z-index:38;top:calc(var(--fox-zero-top,64px) + 10px);left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;box-sizing:border-box;text-align:center;padding:7px 13px;border:1px solid #ffffff30;border-radius:20px;background:#120d20dc;color:#fff4fb;font:600 clamp(11px,3vw,13px)/1.4 system-ui;pointer-events:none';
+ root.append(n);
 }
 async function stats(){
  if(!allowed()||ownerDenied||document.hidden||pending||Date.now()-last<45000)return;
