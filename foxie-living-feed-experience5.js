@@ -30,17 +30,21 @@ function validSummary(s,id){
 }
 function rememberSummary(s,id){
  if(!validSummary(s,id))return false;
- engagement.set(id,{likes:s.likes,comments:s.comments,liked:s.liked});
+ engagement.set(id,{studioStart:Number.isInteger(s.studioStart)&&s.studioStart>0&&s.studioStart<=200?s.studioStart:0,likes:s.likes,comments:s.comments,liked:s.liked});
  return true;
 }
 function setText(node,value){if(node&&node.textContent!==String(value))node.textContent=value;}
 function paintOneActions(root){
  const id=root.dataset.feedEngagePost,s=engagement.get(id),like=root.querySelector('.lf-engage-like'),view=root.querySelector('.lf-engage-comments');
  if(!like||!view)return;
- const liked=s?.liked||false;
+ const liked=s?.liked||false,start=s?.studioStart||0,total=(s?.likes||0)+start;
+ let credit=root.querySelector('.lf-start-credit');
+ if(start&&!credit){credit=document.createElement('small');credit.className='lf-start-credit';credit.style.cssText='font-size:11px;opacity:.78;white-space:nowrap';like.after(credit);}
+ if(credit){credit.hidden=!start;setText(credit,start+' от Studio');}
+ like.title=start?'Реакции читателей — '+s.likes+' · От Studio — '+start:'';
  like.disabled=engageBusy.has(id);
  like.setAttribute('aria-pressed',String(liked));
- like.setAttribute('aria-label',(liked?'Убрать отметку «Нравится»':'Нравится')+(s?' · '+s.likes:''));
+ like.setAttribute('aria-label',(liked?'Убрать отметку «Нравится»':'Нравится')+(s?' · '+total+' '+like.title:''));
  like.setAttribute('aria-busy',String(engageBusy.has(id)));
  view.setAttribute('aria-label','Комментарии'+(s?' · '+s.comments:''));
  if(liked&&!like.dataset.wasLiked&&engageBusy.has(id)){
@@ -48,7 +52,7 @@ function paintOneActions(root){
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)icon?.animate([{transform:'scale(.86)'},{transform:'scale(1.24)',offset:.52},{transform:'scale(1)'}],{duration:270,easing:'ease-out'});
  }
  if(liked)like.dataset.wasLiked='true';else delete like.dataset.wasLiked;
- setText(like.querySelector('.lf-engage-count'),s?s.likes:'—');
+ setText(like.querySelector('.lf-engage-count'),s?total:'—');
  setText(view.querySelector('.lf-engage-count'),s?s.comments:'—');
 }
 function actionsInFeed(){return document.querySelectorAll('#lf2 [data-feed-engage-post]');}
