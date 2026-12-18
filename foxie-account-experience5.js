@@ -488,7 +488,7 @@ async function heroLinks(op,payload){
  let body;
  if(write){
   if(!admin()||!target(payload)||!Number.isSafeInteger(payload.version)||payload.version<0||payload.version>2147483647||
-    !Array.isArray(payload.heroIds)||payload.heroIds.length>8||payload.heroIds.some(h=>!['MIA','EMI','AKANE','RIN','YUNA','AYAME','ALICE','SI'].includes(h)))throw Error('Invalid association');
+    !Array.isArray(payload.heroIds)||payload.heroIds.length>8||payload.heroIds.some(h=>window.FoxRoster?!Object.hasOwn(FoxRoster.names,h):!['MIA','EMI','AKANE','RIN','YUNA','AYAME','ALICE','SI'].includes(h)))throw Error('Invalid association');
   body={p_kind:payload.kind,p_id:payload.id,p_heroes:payload.heroIds,p_version:payload.version};
  }else{
   if(op!=='read'||!Array.isArray(payload)||payload.length>100||payload.some(x=>!target(x)))throw Error('Invalid associations');
@@ -522,7 +522,7 @@ async function profileCard(op,input={}){
  return row;
 }
 const profileAvatarOK=v=>typeof v==='string'&&v.length<=131072&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
-const HERO_IDS=['MIA','EMI','AKANE','RIN','YUNA','AYAME','ALICE','SI'];
+const HERO_IDS=window.FoxRoster?Object.keys(FoxRoster.names):['MIA','EMI','AKANE','RIN','YUNA','AYAME','ALICE','SI'];
 async function heroPreference(op,input={}){
  if(location.origin!=='https://miafan.ru'||(API!==STUDIO_ORIGIN&&API!==STUDIO_ORIGIN+'/')||!isSignedIn())
   throw Error('Account required');
@@ -534,7 +534,7 @@ async function heroPreference(op,input={}){
  const row=await request('/rest/v1/rpc/'+path,{method:'POST',token:user.token,body});
  if(ticket!==epoch||user!==current||!isSignedIn())throw Error('Preference session changed');
  if(op==='read'){
-  if(!['follow','favorite'].every(k=>Array.isArray(row?.[k])&&row[k].length<=5&&row[k].every(id=>HERO_IDS.includes(id))))throw Error('Unexpected preferences');
+  if(!['follow','favorite'].every(k=>Array.isArray(row?.[k])&&row[k].length<=HERO_IDS.length&&row[k].every(id=>HERO_IDS.includes(id))))throw Error('Unexpected preferences');
  }else if(row?.hero!==input.id||row.kind!==input.kind||row.selected!==input.selected)throw Error('Unexpected preference');
  return row;
 }
@@ -610,6 +610,14 @@ async function studioLaunchArchive(action,input={}){
  }
  return row;
 }
+async function saveCharacter(form){
+ if(location.origin!=='https://miafan.ru'||!admin()||!(form instanceof FormData))throw Error('Требуется вход администратора.');
+ const active=current,ticket=epoch;
+ const response=await fetch(STUDIO_ORIGIN+'/functions/v1/foxie-characters',{method:'POST',body:form,headers:{Authorization:'Bearer '+active.token},credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(90000)});
+ if(ticket!==epoch||active!==current||!admin())throw Error('Войди в Студию повторно.');
+ if(!response.ok)throw Error(response.status===409?'Каталог изменился. Обнови страницу.':response.status===422?'Проверь имя и описание. Не используй символы <, > и &.':'Не удалось сохранить героиню ('+response.status+').');
+ return response.json();
+}
 async function publishZeroVideo(file){
  if(location.origin!=='https://miafan.ru'||!admin())throw Error('Требуется вход администратора.');
  if(file!==null&&(!(file instanceof File)||file.type!=='video/mp4'||file.size>32*1024*1024))throw Error('Выбери MP4 до 32 МБ.');
@@ -632,7 +640,7 @@ async function visitorSummary(){
  if(ticket!==epoch||active!==current||!admin())throw Error('Сессия поменялась.');
  return data;
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({publishZeroVideo,visitorSummary,galleryPackRequest,studioVideoRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({saveCharacter,publishZeroVideo,visitorSummary,galleryPackRequest,studioVideoRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 function openRegistration(el){
@@ -1476,10 +1484,10 @@ queue();
 (()=>{
 'use strict';
 if(location.origin!=='https://miafan.ru')return;
-const names={Мия:'MIA',Эми:'EMI',Акане:'AKANE',Рин:'RIN',Юна:'YUNA',Аяме:'AYAME',Элис:'ALICE',Сион:'SI'};
+const names=window.FoxRoster?Object.fromEntries(FoxRoster.rows.map(r=>[r.name,r.id])):{Мия:'MIA',Эми:'EMI',Акане:'AKANE',Рин:'RIN',Юна:'YUNA',Аяме:'AYAME',Элис:'ALICE',Сион:'SI'};
 const ids=new Set(Object.values(names)), account=()=>window.foxieAccount;
-const relevant=()=>route()==='characters'||/^#(?:hero-(?:MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI|compare)$|profile(?:$|-)|feed$|gallery$)/.test(location.hash);
-const redrawable=()=>route()==='characters'||/^#(?:hero-(?:MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI)$|profile(?:$|-))/.test(location.hash);
+const relevant=()=>route()==='characters'||/^#(?:hero-(?:MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI|H[0-9A-F]{12}|compare)$|profile(?:$|-)|feed$|gallery$)/.test(location.hash);
+const redrawable=()=>route()==='characters'||/^#(?:hero-(?:MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI|H[0-9A-F]{12})$|profile(?:$|-))/.test(location.hash);
 const focusKeys=['data-cu-action','data-hero-profile-follow','data-hero-favorite','data-fh'];
 const state=()=>({follow:new Set(),favorite:new Set()});
 let lists=state(),generation=0,loaded=false,inflight=null,checked=0;

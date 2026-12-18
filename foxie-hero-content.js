@@ -3,7 +3,7 @@
 'use strict';
 const base='https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/';
 const id=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-const routeHero=/^#hero-(MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI)$/;
+const routeHero=/^#hero-(MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI|H[0-9A-F]{12})$/;
 const related=()=>route()==='characters'||routeHero.test(location.hash)||route()==='hero-compare';
 const tier=['','Basic','Premium','VIP'];
 const kinds={art:'Иллюстрация',chapter:'Манга',news:'История',shop:'Набор магазина'};
@@ -69,7 +69,7 @@ function redraw(){
   if(focus)[...el.querySelectorAll('[data-hero-item]')].find(x=>x.dataset.heroItem===focus)?.focus({preventScroll:true});
  }
 }
-const named=new Map([['MIA','Мия'],['EMI','Эми'],['AKANE','Акане'],['RIN','Рин'],['YUNA','Юна'],['AYAME','Аяме'],['ALICE','Элис'],['SI','Сион']]);
+const named=new Map(window.FoxRoster?Object.entries(FoxRoster.names):[['MIA','Мия'],['EMI','Эми'],['AKANE','Акане'],['RIN','Рин'],['YUNA','Юна'],['AYAME','Аяме'],['ALICE','Элис'],['SI','Сион']]);
 const op=(verb,payload)=>window.foxieAccount.heroLinks(verb,payload);
 const ref=row=>({kind:row.kind,id:row.targetId});
 const linkKey=row=>row.kind+':'+(row.targetId||row.id);
@@ -152,7 +152,7 @@ function mountEditorial(){
  const b=make('button','Связать с героинями');b.type='button';b.className='btn outline';
  b.addEventListener('click',()=>void openEditorial(b));
  managePanel.append(make('h2','Материалы героинь'),make('p','Главы, истории и наборы: выбери материал и отметь, в чьих профилях его показывать. Арты настраиваются в редакторе артов.'),b);
- shell.append(managePanel);
+ shell.append(managePanel);window.mountFoxRoster?.(managePanel);
 }
 async function openEditorial(trigger){
  if(!admin()||manageDialog?.open)return;
@@ -170,7 +170,7 @@ async function openEditorial(trigger){
  type.setAttribute('aria-label','Раздел');item.setAttribute('aria-label','Опубликованный материал');
  fields.append(make('legend','В чьём профиле показать'));
  const checks=new Map();
- for(const [key,name] of named){const l=make('label'),x=make('input');x.type='checkbox';x.value=key;l.append(x,' '+name);fields.append(l);checks.set(key,x);}
+ for(const [key,name] of named){const l=make('label'),x=make('input');x.type='checkbox';x.value=key;if(window.FoxRoster?.shown(key)===false)l.style.display='none';l.append(x,' '+name);fields.append(l);checks.set(key,x);}
  const save=make('button','Сохранить связи');save.type='submit';save.className='btn';
  const option=(value,label)=>{const a=make('option',label);a.value=value;return a;};
  type.append(option('chapter','Манга · главы'),option('news','Лента · истории'),option('shop','Магазин · наборы'));

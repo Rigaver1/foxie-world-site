@@ -3,7 +3,7 @@
 const app=document.querySelector('#app');
 if(!app||location.origin!=='https://miafan.ru')return;
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
-const heroes=['Мия','Эми','Акане','Рин','Юна','Аяме','Элис','Сион'];
+const heroes=window.FoxRoster?FoxRoster.rows.filter(r=>r.visible).map(r=>r.name):['Мия','Эми','Акане','Рин','Юна','Аяме','Элис','Сион'];
 const levels=['Бесплатно','Basic','Premium','VIP'];
 const allow=()=>location.hash==='#gallery'&&window.foxieAccount?.isAdmin()===true;
 const escape=x=>String(x??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[k]));

@@ -69,7 +69,7 @@ function showArtworkFormat(img,w,h){
 }
 const part=name=>dialog.querySelector(`[data-part="${name}"]`);
 const action=name=>dialog.querySelector(`[data-action="${name}"]`);
-const heroNames=Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна',AYAME:'Аяме',ALICE:'Элис',SI:'Сион'});
+const heroNames=window.FoxRoster?.names||Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна',AYAME:'Аяме',ALICE:'Элис',SI:'Сион'});
 let attributionEnabled=false,paidArtEnabled=false,clubArtEnabled=false;
 const tierNames=Object.freeze({1:'Basic',2:'Premium',3:'VIP'});
 const form=part('form'),file=dialog.querySelector('[name=image]');
@@ -230,8 +230,10 @@ function option(select,id,label){const node=el('option',label);node.value=id;sel
 option(form.elements.author,'studio','FOXIE Studio');
 for(const [id,name] of Object.entries(heroNames)){
  option(form.elements.author,id,name);
+ const absent=window.FoxRoster?.shown(id)===false;
+ if(absent)form.elements.author.lastElementChild.hidden=true;
  const label=el('label'); const input=el('input'); input.type='checkbox';input.name='heroIds';input.value=id;
- label.style.cssText='display:flex;align-items:center;gap:.45rem;min-height:44px';
+ label.style.cssText='display:flex;align-items:center;gap:.45rem;min-height:44px';if(absent)label.style.display='none';
  input.style.cssText='width:auto;min-width:1rem';label.append(input,document.createTextNode(name));part('heroes').append(label);
 }
 const heroInputs=()=>[...part('heroes').querySelectorAll('input')];
