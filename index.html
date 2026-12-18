@@ -144,7 +144,7 @@ window.mountFoxRoster=panel=>{
 <link rel="preload" as="style" href="./foxie-studio-art.css?v=5">
 <link rel="preload" as="style" href="./zero/zero.css?v=1">
 <link rel="preload" as="style" href="./design/foxie.css?v=6">
-<link rel="preload" as="script" href="./foxie-account-experience5.js?v=artstart1">
+<link rel="preload" as="script" href="./foxie-account-experience5.js?v=avatar26a">
 <link rel="preload" as="script" href="./foxie-studio-art-news.js?v=artstart1">
 <link rel="preload" as="script" href="./foxie-living-feed-experience5.js?v=artstart1">
 <link rel="preload" as="script" href="./design/foxie.js?v=5">
@@ -3059,7 +3059,7 @@ html:not(.fox-phone):not(.fox-compact) #app.fx-desktop-enter{animation:fxDesktop
 
 </style><style id="foxie-mobile-2-profile-style">
 @media(max-width:940px){
-html[data-fox-mobile2] .tools .fp-head-avatar{width:30px;height:30px;border-radius:50%;border:1px solid var(--fm2-line);object-fit:cover}
+html[data-fox-mobile2] .tools .fp-head-avatar{display:block;flex:none;background-size:cover;background-position:center;width:30px;height:30px;border-radius:50%;border:1px solid var(--fm2-line);object-fit:cover}
 html[data-fox-mobile2] .tools button:has(.fp-head-avatar)>svg{display:none}
 html[data-fox-mobile2] .fp {margin:0 auto;max-width:940px;color:var(--fm2-text)}
 .fp p,.fp li small,.fp li span,.fp label span,.fp dt {color:var(--fm2-muted)}
@@ -14572,16 +14572,6 @@ document.addEventListener('click',e=>{
 });
 const focusEdit=settings=>document.querySelector(settings?'#fp-body [data-fp=edit]':'.fp-hero [data-fp=edit]')?.focus({preventScroll:true});
 function syncShell(){
- const head=document.querySelector('header .tools button[data-icon=user]');
- if(head){
-  let thumb=head.querySelector('.fp-head-avatar');
-  if(!active())thumb?.remove();
-  else{
-   if(!thumb){thumb=document.createElement('img');thumb.className='fp-head-avatar';thumb.alt='';head.append(thumb);}
-   const uri=foxProfileAvatarSource();
-   if(thumb.getAttribute('src')!==uri)thumb.setAttribute('src',uri);
-  }
- }
  const tabs=document.querySelector('.fp-tabs'),selected=tabs?.querySelector('[aria-current=page]');
  if(selected&&tabs.scrollWidth>tabs.clientWidth){
   tabs.scrollLeft=Math.max(0,selected.offsetLeft-tabs.firstElementChild.offsetLeft-24);
@@ -16390,7 +16380,7 @@ body>footer a.foxie-brand-link{flex:0 0 auto;gap:0;}
 #app .roy-kicker .foxie-brand-mark{width:30px;height:32px}
 @media(max-width:360px){body>header nav #logo.foxie-brand-wide{width:95px!important}}
 </style>
-<script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script><link rel="stylesheet" href="./foxie-interface-editor.css?v=stage1"><script type="module" src="./foxie-interface-bootstrap.mjs?v=sion1"></script><script src="./foxie-account-experience5.js?v=artstart1"></script><link rel="stylesheet" href="./foxie-visitors.css?v=1"><script defer src="./foxie-visitors.js?v=1"></script><script defer src="./vk-donut-pilot/panel-commercial.js?v=13"></script><script src="./foxie-studio-art-news.js?v=artstart1"></script><link rel="stylesheet" href="./foxie-club-members.css?v=2"><script src="./foxie-club-members.js?v=2"></script><script src="./foxie-gallery-studio.js?v=sion1"></script><script src="./foxie-living-feed-experience5.js?v=artstart1"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=sion1"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=preview-back1"></script><script src="./foxie-studio-content.js?v=content3"></script><script src="./foxie-shop-load.js?v=2026d"></script><script src="./foxie-hero-content.js?v=sion2"></script><script id="foxie-club-catalog-v3">(()=>{
+<script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script><link rel="stylesheet" href="./foxie-interface-editor.css?v=stage1"><script type="module" src="./foxie-interface-bootstrap.mjs?v=sion1"></script><script src="./foxie-account-experience5.js?v=avatar26a"></script><link rel="stylesheet" href="./foxie-visitors.css?v=1"><script defer src="./foxie-visitors.js?v=1"></script><script defer src="./vk-donut-pilot/panel-commercial.js?v=13"></script><script src="./foxie-studio-art-news.js?v=artstart1"></script><link rel="stylesheet" href="./foxie-club-members.css?v=2"><script src="./foxie-club-members.js?v=2"></script><script src="./foxie-gallery-studio.js?v=sion1"></script><script src="./foxie-living-feed-experience5.js?v=artstart1"></script><link rel="stylesheet" href="./foxie-studio-news.css?v=1"><script src="./foxie-studio-news.js?v=sion1"></script><script src="./foxie-mobile-preview.js?v=1"></script><link rel="stylesheet" href="./foxie-studio-shell.css?v=3"><script src="./foxie-studio-media.js?v=1"></script><script src="./foxie-studio-shop.js?v=preview-back1"></script><script src="./foxie-studio-content.js?v=content3"></script><script src="./foxie-shop-load.js?v=2026d"></script><script src="./foxie-hero-content.js?v=sion2"></script><script id="foxie-club-catalog-v3">(()=>{
  const root=document.getElementById('app');
  if(!root)return;
  const uid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
