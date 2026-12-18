@@ -9,7 +9,7 @@ const el=(tag,text)=>{const a=document.createElement(tag);if(text)a.textContent=
 const oid=x=>typeof x==='string'&&idPattern.test(x);
 const tier=()=>Number(window.foxieAccount?.clubCurrent?.())||0;
 const isAdmin=()=>window.foxieAccount?.isAdmin?.()===true&&location.hash==='#admin';
-const messages={format:'Нужен MP4 (H.264, AAC) до 32 МБ и до минуты. Тизер должен быть коротким и без звука.',size:'Файл слишком большой.',login:'Войди в FOXIE.',access:'Нужен уровень VIP.',missing:'Ролик недоступен.',pack:'Сначала опубликуй коллекцию.',state:'Этот ролик уже обработан. Обнови список.'};
+const messages={cover:'Не удалось сохранить обложку. Проверь формат изображения.',format:'Нужен MP4 (H.264, AAC) до 32 МБ и до минуты. Тизер должен быть коротким и без звука.',size:'Файл слишком большой.',login:'Войди в FOXIE.',access:'Нужен уровень VIP.',missing:'Ролик недоступен.',pack:'Сначала опубликуй коллекцию.',state:'Этот ролик уже обработан. Обнови список.'};
 let rows=[],byPack=new Map(),job=null,loaded=0,frame=0,lastTier=-1,view,editor;
 function mediaURL(row,part){
  if(!oid(row.id))return '';
@@ -69,7 +69,19 @@ previewStyle.textContent=`
  .fox-release-video[data-locked="false"]:not([data-sharp-poster])>img,
  .fox-release-video[data-locked="false"]:not([data-sharp-video])>video,
  .fox-release-video[data-locked="false"]>.pack-video-lock{visibility:hidden!important}
- .fox-release-video[data-locked="pending"],.fox-release-video[data-locked="false"]{background:#16121e}
+ .foxpack .fox-release-video:is([data-locked="pending"],[data-locked="false"]):not([data-sharp-poster],[data-sharp-video]){
+  background:radial-gradient(ellipse at 12% 0%,#a14b79,transparent 58%),linear-gradient(145deg,#502b65,#30204d 65%,#644982)!important;
+ }
+ .fox-release-video:is([data-locked="pending"],[data-locked="false"]):not([data-sharp-poster],[data-sharp-video])::before{
+  content:"▶";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:clamp(23px,4vw,44px);
+ }
+ .fox-video-dialog .fox-cover-preview{display:block;max-height:38dvh;max-width:100%;margin:12px auto;border-radius:12px}
+ .fox-video-dialog .fox-cover-preview[hidden]{display:none}
+ .fox-video-dialog input[type=file]{width:100%;max-width:100%;box-sizing:border-box}
+ .fox-video-dialog .fox-cover-save:not(:disabled){background:#873367;color:white}
+ .fox-video-dialog [data-vip-cover][hidden]{display:none!important}
+ .fox-video-dialog button{white-space:normal;overflow-wrap:anywhere}
+
  [data-foxie-club-pending]>:is(.fm3-club-glass,.m7-thumb-lock,.fm3-studio-lock-glass,.fls-caption),
  [data-wait-art]>:is(.fm3-club-glass,.m7-thumb-lock,.fm3-studio-lock-glass,.fls-caption,.fm3-studio-teaser,.lf-locked-teaser){visibility:hidden!important}
 `;
@@ -135,7 +147,7 @@ function pickCard(){
   if(next>score){best=node;score=next;}
  }
  const row=best&&select(best.dataset.foxMedia);
- if(row?.access==='vip'&&checkingClub()){stopCard();return;}
+ if(row?.access==='vip'&&(checkingClub()||(!row.packId&&tier()>=3&&['#gallery','#feed'].includes(location.hash)))){stopCard();return;}
  const full=row&&canView(row);
  if(!row){stopCard();return;}
  if(playingCard?.node===best&&playingCard.row.id===row.id&&playingCard.row.access===row.access&&playingCard.full===full)return;
@@ -391,18 +403,61 @@ function open(r,trigger,resume){
 }
 async function stage(file,slide=false,blur=slide,coverFile=null){
  if(!file?.size||file.size>32*1024*1024||!/^video\/mp4$/.test(file.type))throw Error(messages.format);
- const {makeCoverPreview}=await import('./foxie-video-preview.mjs?v=custom-vip-cover1');
+ const {makeCoverPreview}=await import('./foxie-video-preview.mjs?v=vipcovers1');
  const media=await makeCoverPreview(file,{mp4Only:true,blur,privatePoster:blur&&!slide,coverFile});
  const f=new FormData();f.append('full',file,'full.mp4');f.append('preview',media.preview,'loop.mp4');f.append('poster',media.poster,'poster.webp');
  if(media.sharp)f.append('sharp',media.sharp,'poster-hd.webp');
  if(slide)f.append('usage','collection');
  return (await req('stage',{method:'POST',body:f})).item;
 }
+function editCover(item,parent,status){
+ if(!isAdmin()||!parent.open)return;
+ const dialog=modal('Обложка VIP · '+item.title);
+ const label=el('label','Выбрать изображение'),input=el('input');
+ input.type='file';input.accept='image/jpeg,image/png,image/webp';label.append(input);
+ const preview=el('img'),note=el('p'),save=el('button','Сохранить обложку');
+ preview.className='fox-cover-preview';preview.alt='Как будет выглядеть обложка';preview.hidden=true;
+ save.type='button';save.className='fox-cover-save';save.disabled=true;
+ note.setAttribute('role','status');
+ dialog.append(el('p','Только для VIP в ленте и галерее. Видео и размытое превью для гостей останутся прежними.'),
+  label,el('small','JPG, PNG или WebP до 12 МБ. Кадрирование по центру под размер видео.'),preview,note,save);
+ let image=null,local='',seq=0,saving=false;
+ function reset(){if(local)URL.revokeObjectURL(local);local='';image=null;preview.removeAttribute('src');preview.hidden=true;save.disabled=true;}
+ dialog.onclose=()=>{seq++;reset();};
+ parent.addEventListener('close',()=>dialog.close(),{once:true});
+ dialog.oncancel=e=>{if(saving)e.preventDefault();};
+ input.onchange=async()=>{
+  const ticket=++seq,file=input.files[0];reset();note.textContent='';
+  if(!file)return;
+  try{
+   const {makeUploadedPoster}=await import('./foxie-video-preview.mjs?v=vipcovers1');
+   const blob=await makeUploadedPoster(file,item.width,item.height);
+   if(seq!==ticket||!dialog.open)return;
+   image=blob;local=URL.createObjectURL(blob);preview.src=local;preview.hidden=false;save.disabled=false;
+  }catch(e){if(seq===ticket)note.textContent=e.message;}
+ };
+ save.onclick=async()=>{
+  if(!image||saving||!isAdmin()||!parent.open)return;
+  const close=dialog.querySelector('button');
+  saving=close.disabled=input.disabled=save.disabled=true;
+  note.textContent='Сохраняю обложку…';
+  try{
+   const body=new FormData();body.set('id',item.id);body.set('sharp',image,'poster-hd.webp');
+   const result=await req('cover',{method:'POST',body});
+   if(result.id!==item.id||!result.saved)throw Error('Не удалось подтвердить сохранение.');
+   for(const node of [...posterCards.keys()])if(node.dataset.foxMedia===item.id)clearPosterCard(node);
+   status.textContent='Обложка «'+item.title+'» сохранена для VIP.';dialog.close();
+   if(parent.open)status.scrollIntoView({block:'nearest'});
+  }catch(e){note.textContent=e.message;}
+  finally{saving=close.disabled=input.disabled=save.disabled=false;}
+ };
+ dialog.showModal();
+}
 function studio(){
  if(!isAdmin()||editor?.open)return;
  const d=modal('Видео FOXIE Studio');editor=d;
  d.classList.add('fox-video-studio');const status=el('p'),list=el('div');status.setAttribute('role','status');
- const f=el('form');f.innerHTML='<label>Название <input name="title" maxlength="120" required></label><label>Файл MP4 <input name="video" type="file" accept=".mp4,video/mp4"></label><label>Назначение <select name="pack"><option value="">Отдельное видео</option></select></label><label>Доступ <select name="access"><option value="vip">VIP</option><option value="free">Бесплатно</option></select></label><label data-vip-cover>Чёткая обложка для VIP (необязательно) <input name="cover" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="fox-vip-cover-help"><small id="fox-vip-cover-help">JPG, PNG или WebP до 12 МБ. Для гостей останется размытое превью из видео. Если не выбрать файл, Studio возьмёт первый кадр.</small></label><button type="submit">Опубликовать видео</button>';
+ const f=el('form');f.innerHTML='<label>Название <input name="title" maxlength="120" required></label><label>Файл MP4 <input name="video" type="file" accept=".mp4,video/mp4"></label><label>Назначение <select name="pack"><option value="">Отдельное видео</option></select></label><label>Доступ <select name="access"><option value="vip">VIP</option><option value="free">Бесплатно</option></select></label><label data-vip-cover>Обложка для VIP в ленте и галерее <input name="cover" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="fox-vip-cover-help"><small id="fox-vip-cover-help">JPG, PNG или WebP до 12 МБ. Картинка обрезается по центру. Для гостей останется размытое превью из видео. Если не выбрать файл, Studio возьмёт первый кадр.</small></label><button type="submit">Опубликовать видео</button>';
  d.append(status,f,list);d.showModal();
  let selected=null,selectedFile=null,selectedAccess=null,selectedCover=null,busy=false;
  const updateCover=()=>{
@@ -446,7 +501,13 @@ function studio(){
        await refresh(true);
       }catch(e){if(d.open)status.textContent=e.message;}finally{busy=false;a.disabled=false;submit.disabled=false;}
      };
-     box.append(' ',p,' ',a);
+     box.append(' ',p);
+     if(state==='published'&&!item.packId&&item.access==='vip'){
+      const change=el('button','Изменить обложку');change.type='button';
+      change.onclick=()=>{if(!busy)editCover(item,d,status);};
+      box.append(' ',change);
+     }
+     box.append(' ',a);
     }
     entries.append(box);
    }
@@ -459,7 +520,7 @@ function studio(){
   e.preventDefault();if(busy||!isAdmin())return;
   const file=f.elements.video.files[0],title=f.elements.title.value.trim(),packId=f.elements.pack.value||null,access=packId?'vip':f.elements.access.value;
   const coverFile=(!packId&&access==='vip'&&f.elements.cover.files[0])||null;
-  if(coverFile&&!file){status.textContent='Чтобы загрузить новую обложку, выбери и файл MP4.';return;}
+  if(coverFile&&!file){status.textContent='Для нового видео выбери MP4. Для опубликованного нажми «Изменить обложку» в списке ниже.';return;}
   if(!title||!file&&!selected){status.textContent='Укажи название и выбери файл или черновик.';return;}
   const button=f.querySelector('button');busy=true;button.disabled=true;
   try{

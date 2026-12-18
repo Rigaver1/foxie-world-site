@@ -198,9 +198,9 @@ async function galleryPackRequest(path,body){
 async function studioVideoRequest(url,{method='GET',body}={}){
  if(location.origin!=='https://miafan.ru'||API.replace(/\/$/,'')!==STUDIO_ORIGIN)throw Error('Видео недоступно.');
  const uuid='[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
- const route=String(url),upload=route==='stage';
+ const route=String(url),upload=route==='stage'||route==='cover';
  const media=/^(?:play|poster)\?/.test(route);
- const path=method==='GET'?new RegExp('^(?:list|(?:preview|play|poster)\\?id='+uuid+')$'):method==='POST'?/^(?:stage|publish|archive)$/:null;
+ const path=method==='GET'?new RegExp('^(?:list|(?:preview|play|poster)\\?id='+uuid+')$'):method==='POST'?/^(?:stage|cover|publish|archive)$/:null;
  if(!path?.test(route)||upload&&!(body instanceof FormData)||media&&!isSignedIn()||!media&&!admin())throw Error('Войди с подходящими правами.');
  const active=current,ticket=epoch,h=new Headers({Authorization:'Bearer '+active.token});
  if(body!==undefined&&!upload)h.set('Content-Type','application/json');
