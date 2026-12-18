@@ -1,4 +1,26 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8">
+<script>
+// First visit to the public landing page only. Leave deep links and callbacks intact.
+(()=>{
+ if(window!==window.top||location.origin!=='https://miafan.ru'||!['/','/index.html'].includes(location.pathname)||location.hash)return;
+ if([...new URLSearchParams(location.search).keys()].some(k=>!/^(utm_.+|ref|from|gclid|fbclid|yclid|msclkid)$/i.test(k)))return;
+ try{
+  const store=window.localStorage;
+  let progress;
+  try{progress=JSON.parse(store.getItem('foxie.welcome.v1'));}catch{}
+  if(progress?.version===1&&progress.phase==='completed'){store.removeItem('foxie.welcome.pending.v1');return;}
+  const started=progress?.version===1&&['named','story'].includes(progress.phase);
+  const pending='foxie.welcome.pending.v1';
+  if(!started&&!store.getItem(pending)){
+   if(['foxie.visitor.v1','foxie-master','foxie.livingfeed.seen.v1','foxie-gallery-columns'].some(k=>store.getItem(k)))return;
+   if(Object.keys(store).some(k=>k.startsWith('foxie.auth.browser.v1')))return;
+  }
+  // Confirm storage works before redirecting, so a blocked store cannot cause a loop.
+  store.setItem(pending,'1');
+  if(store.getItem(pending)==='1')location.replace('/welcome/'+location.search);
+ }catch{/* Keep Zero available when storage is disabled. */}
+})();
+</script>
 <link rel="preload" as="style" href="./foxie-account.css?v=session3">
 <link rel="preload" as="style" href="./foxie-studio-art.css?v=5">
 <link rel="preload" as="style" href="./zero/zero.css?v=1">
