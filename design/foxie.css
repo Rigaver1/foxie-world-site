@@ -41,16 +41,16 @@ html[data-foxie-2026][data-fox-mobile2] body .fm2-dock>:is(a,button){font:700 11
 html[data-foxie-2026][data-fox-mobile2] body #fm2-menu .fm2-menu-body{background:linear-gradient(160deg,#2c1e39fa,#15121efa)!important;border-radius:28px 28px 0 0}
 html[data-foxie-2026][data-fox-zero-world] #foxie-zero-world:not([hidden]){
  display:flex;align-items:center;isolation:isolate;left:0;right:0;width:100%;transform:none;
- background:linear-gradient(90deg,#0d091586,#1c102078 45%,#120c1cde 73%,#120b16ad),url(stage.webp) center 40%/cover;
+ background:#0d0915;
  font-family:var(--f26-font);color:#faf9ff;
 }
 html[data-foxie-2026] #foxie-zero-world:after{
  content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
- background:linear-gradient(0deg,#0d0817f5,transparent 27%),linear-gradient(90deg,#09091665,transparent 53%);
+ background:none;
 }
 html[data-foxie-2026][data-fox-zero-world] #foxie-zero-world .fox-zero-video{
- inset:0 max(5%,calc(31% - 33.5dvh)) 0 auto;width:min(52%,67dvh);object-fit:contain;object-position:center bottom;mix-blend-mode:screen;z-index:-2;
- mask-image:linear-gradient(90deg,transparent,black 14%,black 86%,transparent)
+ inset:0 max(5%,calc(31% - 33.5dvh)) 0 auto;width:min(52%,67dvh);object-fit:contain;object-position:center bottom;mix-blend-mode:normal;z-index:-2;background:transparent;
+ mask-image:none
 }
 #foxie-zero-world .worldCopy{margin-left:max(7%,(100vw - 1300px)/2);width:46%;text-shadow:0 3px 28px #10071f}
 #foxie-zero-world .worldCopy h1{font:800 clamp(3rem,7.6vw,8.5rem)/1.04 var(--f26-font);letter-spacing:-.07em;margin:0;color:white}
@@ -73,7 +73,7 @@ html[data-foxie-2026][data-fox-zero-world] #foxie-zero-world .fox-zero-video{
 }
 @media(max-width:940px) and (orientation:portrait){
  html[data-foxie-2026][data-fox-zero-world] #foxie-zero-world .fox-zero-video{width:100%;inset:0;object-fit:cover;object-position:49% top;mask-image:none}
- html[data-foxie-2026] #foxie-zero-world:after{background:linear-gradient(to top,#0a0813,#0d0915ed 22%,#14091988 38%,transparent 60%)}
+ html[data-foxie-2026] #foxie-zero-world:after{background:linear-gradient(to top,#0d0915 0%,#0d0915cc 17%,transparent 43%)}
  #foxie-zero-world .worldCopy{align-self:flex-end;margin:0 0 calc(106px + env(safe-area-inset-bottom));width:100%;padding:0 6%}
  #foxie-zero-world .worldCopy h1{font-size:clamp(2.4rem,12.4vw,4.7rem)}
  #foxie-zero-world .worldCopy p{font-size:1rem;margin:10px 0 20px;max-width:290px}
