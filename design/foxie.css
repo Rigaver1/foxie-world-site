@@ -547,3 +547,39 @@ html[data-foxie-2026] body #app #lf2 .lf-layout{background:transparent!important
   background-size:137px 187px,233px 257px,83px 113px,auto,auto,auto,auto,auto!important;
  }
 }
+
+/* Gallery only. Keep the backdrop anchored while the portraits scroll. */
+html body #app .fm3-gallery.ob-gallery .ob-heroes[role=group]{
+  --portrait-size:70px;
+  box-sizing:border-box;
+  width:100%;max-width:none;min-width:0;
+  display:flex!important;align-items:flex-start;justify-content:space-between;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;
+  margin:16px auto;padding:17px 5%;gap:20px;
+  border:1px solid #fff2;border-radius:26px;
+  background:linear-gradient(100deg,#181329bd,#31203888),url("./gallery-night.webp") center 55%/cover no-repeat,#181329;
+}
+html body #app .fm3-gallery.ob-gallery .ob-heroes[role=group] button{
+  background:transparent!important;box-shadow:none!important;border:none!important;
+  flex:0 0 calc(var(--portrait-size) + 2px);gap:6px;padding:0;
+  font-size:14px;line-height:1.25;text-shadow:0 1px 5px #10071e;
+}
+html body #app .fm3-gallery.ob-gallery .ob-heroes[role=group] .ob-portrait{
+  box-sizing:border-box;width:var(--portrait-size)!important;height:var(--portrait-size)!important;
+  padding:3px;border:1px solid #fff3!important;
+  transition:border-color .25s,transform .28s cubic-bezier(.22,.85,.25,1);
+}
+html body #app .fm3-gallery.ob-gallery .ob-heroes[role=group] [aria-pressed=true] .ob-portrait{
+  border:2px solid #ff82b9!important;padding:2px;
+}
+html body #app .fm3-gallery.ob-gallery .ob-heroes[role=group] [aria-pressed=true] > span:last-child{color:#ff9dca!important}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  html body #app .fm3-gallery.ob-gallery .ob-heroes[role=group] button:hover .ob-portrait{transform:scale(1.055)}
+}
+@media(max-width:940px){
+  html body #app .fm3-gallery.ob-gallery .ob-heroes[role=group]{
+    --portrait-size:58px;gap:12px;padding:13px 15px;border-radius:21px;margin:14px auto;
+    background-position:center,center 49%,center;
+  }
+  html body #app .fm3-gallery.ob-gallery .ob-heroes[role=group] button{font-size:13px;touch-action:manipulation}
+}
