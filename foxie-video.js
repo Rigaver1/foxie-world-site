@@ -46,7 +46,12 @@ function sharpPosterCard(node,row){
  const marker={},img=node.querySelector('img');if(!img)return;
  posterCards.set(node,marker);
  void sharpPoster(row,()=>node.isConnected&&posterCards.get(node)===marker,url=>{
-  img.src=url;node.dataset.sharpPoster='true';lockCard(node,row);
+  img.src=url;
+  void img.decode().then(()=>{
+   if(node.isConnected&&posterCards.get(node)===marker&&tier()>=3){
+    node.dataset.sharpPoster='true';lockCard(node,row);
+   }
+  }).catch(()=>{});
  });
 }
 const canView=r=>r.access==='free'||tier()>=3;
@@ -58,19 +63,53 @@ async function ask(r){
 const req=(p,opts)=>window.foxieAccount.studioVideoRequest(p,opts).then(ask);
 const get=p=>fetch(api+p,{cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(9000)}).then(ask);
 function select(r){return rows.find(x=>x.id===r);}
+const previewStyle=document.createElement('style');
+previewStyle.textContent=`
+ .fox-release-video[data-locked="pending"]>:is(img,video,.pack-video-lock),
+ .fox-release-video[data-locked="false"]:not([data-sharp-poster])>img,
+ .fox-release-video[data-locked="false"]:not([data-sharp-video])>video,
+ .fox-release-video[data-locked="false"]>.pack-video-lock{visibility:hidden!important}
+ .fox-release-video[data-locked="pending"],.fox-release-video[data-locked="false"]{background:#16121e}
+ [data-foxie-club-pending]>:is(.fm3-club-glass,.m7-thumb-lock,.fm3-studio-lock-glass,.fls-caption),
+ [data-wait-art]>:is(.fm3-club-glass,.m7-thumb-lock,.fm3-studio-lock-glass,.fls-caption,.fm3-studio-teaser,.lf-locked-teaser){visibility:hidden!important}
+`;
+document.head.append(previewStyle);
+function checkingClub(){
+ const a=window.foxieAccount;
+ return !a||a.isStudioRecovering?.()||a.isSignedIn?.()&&a.clubCurrent?.()==null;
+}
+// Suppress the public lock during the first paint, before the gallery renderer runs.
+function prepareArt(){
+ const account=window.foxieAccount;
+ const rank=account?.clubCurrent?.();
+ const pending=checkingClub();
+ for(const el of document.querySelectorAll('.ob-gallery .fm3-studio-locked-tile,#lf2 .lf-studio-art .lf-locked-link,.fm3-view-dialog[open] .fm3-stage,.fm3-view-dialog[open] .fm3-film>button')){
+  const card=el.closest('[data-studio-feed-id]');
+  const id=el.dataset.id||el.querySelector('[data-g-action="studio-locked"]')?.dataset.id;
+  const item=card?window.foxieLivingFeedServer?.post?.(card.dataset.studioFeedId):id?window.foxieGalleryStudio?.record?.(id):null;
+  const required=item?.clubTier;
+  el.toggleAttribute('data-wait-art',!!(pending||required&&rank>=required));
+ }
+}
+new MutationObserver(records=>{
+ if(records.some(r=>Array.from(r.addedNodes).some(n=>n.nodeType===1)))prepareArt();
+}).observe(document.body,{childList:true,subtree:true});
+for(const event of ['foxie:club-status-confirmed','foxie:feed-account-change','foxie:club-session-cleared'])window.addEventListener(event,prepareArt);
+prepareArt();
 function teaser(r,fullCard=false){
+ if(r.access==='vip'&&['#gallery','#feed'].includes(location.hash))fullCard=true;
  const poster=mediaURL(r,'poster');
  if(!poster)return '';
- return `<span class="pack-video-cover fox-release-video" data-fox-media="${r.id}"${fullCard?' data-fox-full-card':''}${r.access==='vip'?' data-locked="true"':''} style="--cover-ratio:${r.width/r.height}"><img src="${poster}" loading="lazy" decoding="async" alt=""><video muted playsinline loop hidden preload="none" aria-hidden="true"></video>${r.access==='vip'?'<small class="pack-video-lock">🔒 FOXIE CLUB · VIP</small>':''}</span>`;
+ return `<span class="pack-video-cover fox-release-video" data-fox-media="${r.id}"${fullCard?' data-fox-full-card':''}${r.access==='vip'?' data-locked="pending"':''} style="--cover-ratio:${r.width/r.height}"><img src="${poster}" loading="lazy" decoding="async" alt=""><video muted playsinline loop hidden preload="none" aria-hidden="true"></video>${r.access==='vip'?'<small class="pack-video-lock">🔒 FOXIE CLUB · VIP</small>':''}</span>`;
 }
 const visibleCards=new Map();
 const homeRoute=()=>['','#home'].includes(location.hash);
 const fullCardRoute=()=>homeRoute()&&tier()>=3||location.hash==='#feed'||location.hash==='#gallery';
 function lockCard(node,row){
  if(row?.access!=='vip')return;
- const managed=homeRoute()||'foxFullCard' in node.dataset;
- const locked=tier()<3||playingCard?.node===node&&playingCard.denied||managed&&!node.dataset.sharpPoster&&!node.dataset.sharpVideo;
- if(node.dataset.locked!==String(Boolean(locked)))node.dataset.locked=String(Boolean(locked));
+ const denied=playingCard?.node===node&&playingCard.denied;
+ const locked=denied?'true':tier()>=3?'false':checkingClub()?'pending':'true';
+ if(node.dataset.locked!==locked)node.dataset.locked=locked;
 }
 let playingCard=null, cardGeneration=0, cardFrame=0;
 function resetCardMedia(node){
@@ -96,6 +135,7 @@ function pickCard(){
   if(next>score){best=node;score=next;}
  }
  const row=best&&select(best.dataset.foxMedia);
+ if(row?.access==='vip'&&checkingClub()){stopCard();return;}
  const full=row&&canView(row);
  if(!row){stopCard();return;}
  if(playingCard?.node===best&&playingCard.row.id===row.id&&playingCard.row.access===row.access&&playingCard.full===full)return;
@@ -137,7 +177,7 @@ const io='IntersectionObserver'in window?new IntersectionObserver(es=>{
  for(const e of es){
   const node=e.target,v=node.querySelector('video'),r=select(node.dataset.foxMedia);
   if(!v||!r||!node.isConnected){io.unobserve(node);visibleCards.delete(node);continue;}
-  if(homeRoute()?r.access==='vip'&&tier()>=3:'foxFullCard' in node.dataset){if(e.isIntersecting){visibleCards.set(node,e.intersectionRatio);sharpPosterCard(node,r);}else{visibleCards.delete(node);clearPosterCard(node);}continue;}
+  if('foxFullCard' in node.dataset||homeRoute()&&r.access==='vip'&&tier()>=3){if(e.isIntersecting){visibleCards.set(node,e.intersectionRatio);sharpPosterCard(node,r);}else{visibleCards.delete(node);clearPosterCard(node);}continue;}
   visibleCards.delete(node);clearPosterCard(node);
   if(e.isIntersecting&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    if(!v.getAttribute('src'))v.src=mediaURL(r,'teaser');
@@ -151,7 +191,7 @@ function clipLinks(r){const u=new URL(location.href);u.searchParams.delete('coll
 const records=()=>rows.filter(r=>!r.packId).map(r=>({id:'video-'+r.id,videoId:r.id,galleryPack:true,foxVideo:true,format:'Видео',kind:'arts',serverKind:'art',serverFeed:true,type:'Видео',title:r.title,desc:'',heroes:[],createdAt:r.publishedAt,publishedAt:Date.parse(r.publishedAt)||0,access:r.access==='vip'?'club':'free',hasClub:r.access==='vip',hasFree:r.access==='free'}));
 function standaloneTile(record,surface){
  const r=select(record.videoId);if(!r)return '';
- const caption=`<span class="pack-caption"><small class="pack-tag">Видео${r.access==='vip'?' · VIP':''}</small><strong>${esc(r.title)}</strong></span>`;
+ const caption=`<span class="pack-caption"><small class="pack-tag">Видео</small><strong>${esc(r.title)}</strong></span>`;
  const link=`<a class="${surface==='gallery'?'fm3-open':'pack-card'}" data-fox-video-open="${r.id}" aria-label="${esc('Открыть видео: '+r.title)}" href="${esc(clipLinks(r))}">${teaser(r,surface==='feed'||surface==='gallery')}${caption}</a>`;
  return surface==='home'?link:`<article class="${surface==='gallery'?'fm3-tile foxpack foxpack-inline':'lf-post foxpack'}" data-${surface==='gallery'?'g-card':'lf-post'}="${esc(record.id)}">${link}</article>`;
 }
@@ -219,12 +259,11 @@ function open(r,trigger,resume){
  if(!overlay)return;
  stopCard();
  view={overlay,vip:r.access==='vip',close,upgrade:()=>{if(active&&!full&&!lockedBox.hidden){requestPoster();void playback();}}};
- gallery.paintCollection({video:true,title,label:'FOXIE Studio · Видео',meta:r.access==='vip'?'VIP':'Бесплатно',
+ gallery.paintCollection({video:true,title,label:'FOXIE Studio · Видео',meta:r.access==='vip'?'Видео':'Бесплатно',
   stage:'<video data-fox-video-stage muted playsinline preload="auto" aria-label="Видео"></video><div data-fox-video-gate class="fox-video-gate" hidden></div><button type="button" class="fox-video-tap-sound" hidden>Включить звук</button>',
   actions:'<button type="button" data-fox-play hidden>Пауза</button><button type="button" data-fox-sound hidden>Включить звук</button><label class="fox-video-seek" hidden>Перемотка <input type="range" min="0" max="0" step="0.05" value="0" aria-label="Перемотка видео"></label><output data-fox-time hidden></output><p data-fox-status role="status"></p><button type="button" data-fox-retry hidden>Повторить</button>'});
  const v=overlay.querySelector('[data-fox-video-stage]'),status=overlay.querySelector('[data-fox-status]'),lockedBox=overlay.querySelector('[data-fox-video-gate]');
- v.poster=mediaURL(r,'poster');
- v.classList.toggle('fox-video-blur',r.access==='vip');
+ if(r.access==='free')v.poster=mediaURL(r,'poster');
  function requestPoster(){
   const n=++posterTry;
   void sharpPoster(r,()=>active&&n===posterTry,url=>{sharpURL=url;v.poster=url;v.classList.remove('fox-video-blur');});
@@ -290,7 +329,7 @@ function open(r,trigger,resume){
    const src=signedURL(q.url,r.id);if(!src)throw Error('Видео недоступно.');
    if(!active)return;
    if(pos)v.addEventListener('loadedmetadata',()=>{if(active&&Number.isFinite(v.duration))v.currentTime=Math.min(pos,v.duration);},{once:true});
-   full=true;lockedBox.hidden=true;v.loop=true;v.classList.remove('fox-video-blur');v.poster=sharpURL||mediaURL(r,'poster');
+   full=true;lockedBox.hidden=true;v.loop=true;v.classList.remove('fox-video-blur');if(sharpURL)v.poster=sharpURL;else if(r.access==='vip')v.removeAttribute('poster');
    setControls(true);v.src=src;status.textContent='';tryPlay(wantsSound);controls();
   }catch(e){if(active){if([401,403].includes(e.status))locked();else{status.textContent=e.message;retry.hidden=false;revealPanels();}}}
   finally{requesting=false;}
@@ -300,10 +339,19 @@ function open(r,trigger,resume){
   if(full&&!refreshed){refreshed=true;void playback(true);}
   else {status.textContent='Не удалось загрузить видео.';retry.hidden=false;revealPanels();}
  });
- retry.onclick=()=>{refreshed=false; if(full||r.access==='free'||window.foxieAccount?.isSignedIn?.())void playback(true);else locked();};
+ retry.onclick=()=>{refreshed=false;if(waitAttempts>40){waitAttempts=0;retry.hidden=true;begin();return;} if(full||r.access==='free'||window.foxieAccount?.isSignedIn?.())void playback(true);else locked();};
  v.addEventListener('click',togglePanels);
  stage?.focus({preventScroll:true});
- if(r.access==='free'||window.foxieAccount?.isSignedIn?.()){requestPoster();void playback();}else locked();
+ let waitAttempts=0;
+ function begin(){
+  if(!active)return;
+  if(r.access==='vip'&&checkingClub()&&!window.foxieAccount?.isSignedIn?.()){
+   if(++waitAttempts>40){status.textContent='Не удалось проверить доступ';retry.hidden=false;return;}
+   status.textContent='Подключаю видео…';setTimeout(begin,300);return;
+  }
+  if(r.access==='free'||window.foxieAccount?.isSignedIn?.()){requestPoster();void playback();}else locked();
+ }
+ begin();
 }
 async function stage(file,slide=false,blur=slide,coverFile=null){
  if(!file?.size||file.size>32*1024*1024||!/^video\/mp4$/.test(file.type))throw Error(messages.format);
@@ -399,7 +447,7 @@ function slideMarkup(r){
 }
 function mountSlide(r,stage){
  const v=stage?.querySelector('[data-fox-pack-video]');if(!v||!visible(r))return ()=>{};
- v.poster=mediaURL(r,'poster');
+ if(r.access==='free')v.poster=mediaURL(r,'poster');
  v.classList.toggle('fox-video-blur',r.access==='vip');
  const gate=stage.querySelector('[data-fox-slide-gate]'),repair=stage.querySelector('[data-fox-slide-repair]'),btn=repair.querySelector('button');
  const preferredSound=navigator.userActivation?.hasBeenActive===true;
@@ -422,11 +470,16 @@ function mountSlide(r,stage){
   if(!current(n))return;
   locked=teaser;gate.hidden=!teaser;
   v.classList.toggle('fox-video-blur',teaser);
-  v.poster=mediaURL(r,'poster');v.src=src;
+  if(teaser||r.access==='free')v.poster=mediaURL(r,'poster');else v.removeAttribute('poster');v.src=src;
   void startMedia(!teaser&&preferredSound,n);
  }
  async function load(){
   const n=++seq;repair.hidden=true;
+  if(r.access==='vip'&&checkingClub()){
+   if(window.foxieAccount?.isSignedIn?.())try{await window.foxieAccount.clubTier();}catch{}
+   if(!current(n))return;
+   if(checkingClub()){notice('Повторить загрузку',()=>void load());return;}
+  }
   if(r.access==='vip'&&tier()<3){paint(mediaURL(r,'teaser'),true,n);return;}
   try{
    const q=await (r.access==='free'?get('play?id='+r.id):req('play?id='+r.id));
@@ -439,8 +492,11 @@ function mountSlide(r,stage){
   }
  }
  v.addEventListener('error',()=>{if(alive&&v.isConnected)notice('Повторить загрузку',()=>void load());});
+ const resume=()=>{if(alive&&locked)void load();};
+ window.addEventListener('foxie:club-status-confirmed',resume);
+ window.addEventListener('foxie:feed-account-change',resume);
  void load();
- return ()=>{alive=false;seq++;btn.onclick=null;v.pause();v.removeAttribute('src');v.load();};
+ return ()=>{window.removeEventListener('foxie:club-status-confirmed',resume);window.removeEventListener('foxie:feed-account-change',resume);alive=false;seq++;btn.onclick=null;v.pause();v.removeAttribute('src');v.load();};
 }
 async function previewCollectionDraft(id){
  if(!oid(id))throw Error('Ролик недоступен.');
