@@ -104,7 +104,7 @@ function foxSearchPage() {
  }
  function resultList(){
   const q=normalize(value), tokens=q.split(' ').filter(Boolean);
-  const known=new Map(local.map(x=>[x.key,x]));
+  const known=new Map((matchMedia("(min-width:941px)").matches?[]:local).map(x=>[x.key,x]));
   for(const key of remoteKeys)for(const x of sources[key].rows.values())if(!known.has(x.key))known.set(x.key,x);
   return [...known.values()]
    .filter(x=>filter==='all'||x.kind===filter)
@@ -196,7 +196,8 @@ function foxSearchPage() {
   const form=node('form',null,'fxs-form'), input=node('input');input.id='fox-search';input.maxLength=100;input.type='search';input.autocomplete='off';input.placeholder='Героиня, история или иллюстрация';input.value=value;
   input.setAttribute('aria-label','Поиск FOXIE');
   const select=node('select');select.setAttribute('aria-label','Раздел поиска');
-  for(const [key,label] of [['all','Все'],...Object.entries(labels)]){const opt=node('option',label);opt.value=key;select.append(opt);}
+  for(const [key,label] of [['all','Все'],...Object.entries(labels)]){const opt=node('option',label);opt.value=key;if(key==='hero')opt.hidden=matchMedia('(min-width:941px)').matches;select.append(opt);}
+  if(filter==='hero'&&matchMedia('(min-width:941px)').matches)filter='all';
   select.value=filter;
   const submit=node('button','Найти','fxs-button');submit.type='submit';form.append(input,select,submit);
   const result=node('div',null,'fxs-content');
@@ -207,6 +208,13 @@ function foxSearchPage() {
   form.addEventListener('submit',e=>{e.preventDefault();foxSearchRemember(input.value);apply(input.value);});
   input.focus({preventScroll:true});apply(value);
  }
+ matchMedia('(min-width:941px)').addEventListener('change',()=>{
+   if(!isSearch())return;
+   const opt=app.querySelector('.fxs-form option[value=hero]');
+   if(opt)opt.hidden=matchMedia('(min-width:941px)').matches;
+   if(opt?.hidden&&filter==='hero'){filter='all';opt.parentElement.value='all';}
+   draw();
+ });
  const oldPage=foxSearchPage;foxSearchPage=function(){
   return location.origin==='https://miafan.ru'?page('Найди что-то своё','Героини, иллюстрации, манга и коллекции FOXIE.','<section class="fxs-search" data-fox-public-search></section>'):oldPage();
  };

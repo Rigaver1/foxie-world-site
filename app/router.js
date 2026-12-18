@@ -16,7 +16,7 @@
     "./app/styles/characters.css?v=routes1"
   ],
   "search": [
-    "./app/pages/search.js?v=routes1"
+    "./app/pages/search.js?v=desk2"
   ],
   "info": [
     "./app/pages/info.js?v=routes1"
@@ -64,7 +64,7 @@
     "./foxie-video.js?v=club3"
   ],
   "feed": [
-    "./app/pages/feed.js?v=routes1",
+    "./app/pages/feed.js?v=desk2",
     "./foxie-living-feed-experience5.js?v=artstart1",
     "./app/styles/feed.css?v=routes1",
     "./app/styles/timeline.css?v=routes1"
