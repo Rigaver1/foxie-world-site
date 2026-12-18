@@ -65,8 +65,9 @@
   ],
   "feed": [
     "./app/pages/feed.js?v=desk2",
+    "./app/pages/feed-midnight.js?v=1",
     "./foxie-living-feed-experience5.js?v=artstart1",
-    "./app/styles/feed.css?v=routes1",
+    "./app/styles/feed.css?v=midnight1",
     "./app/styles/timeline.css?v=routes1"
   ],
   "manage": [
