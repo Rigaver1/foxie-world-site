@@ -5,7 +5,7 @@
  const app=document.getElementById('app'), isSearch=()=>location.hash==='#search';
  if(!app)return;
  const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, CURSOR=/^[\w-]{1,160}$/;
- const labels={hero:'Героини',art:'Иллюстрации',chapter:'Манга',set:'Коллекции'};
+ const labels={hero:'Героини',art:'Иллюстрации',set:'Коллекции'};
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
  const clean=(v,max=200)=>typeof v==='string'?v.trim().slice(0,max):'';
  const normalize=v=>clean(v,1400).toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/\s+/g,' ');
@@ -43,7 +43,7 @@
   }),collection),
   art:model(c=>server()?.active()?server().list('gallery',c):null,art),
   feedArt:model(c=>server()?.active()?server().livingFeed(c):null,art),
-  chapter:model(c=>manga()?.active()?manga().list(c):null,chapter),
+
   // Only live server sets; no demo products or collections enter the results.
   set:model(c=>server()?.shopSetsActive?.()?fetch(base+'shop/sets'+(c?'?'+new URLSearchParams({after:c}):''),{
    credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(10000)
