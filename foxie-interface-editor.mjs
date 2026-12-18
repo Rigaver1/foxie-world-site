@@ -65,19 +65,24 @@ export async function inspectSource(blob) {
 // The storage registry keeps old IDs for existing manifests and saved drafts.
 // Only current public image placements belong in the picker.
 const interfaceSections=[
-  ['home','Главная'],['feed','Лента'],['gallery','Галерея'],['characters','Героини'],
-  ['manga','Манга'],['shop','Магазин'],['club','FOXIE CLUB']
+  ['home','Zero · стартовая страница'],['feed','Лента'],['gallery','Галерея'],['characters','Героини'],
+  ['manga','Манга'],['shop','Магазин'],['club','Foxy Club']
 ];
 const dormantPlaces=new Set(['home.collections','home.manga','home.studio','feed.hero','club.experience.products','club.vault','club.lounge']);
-const sharedPromoRoutes=new Set(['home','feed','gallery','characters','manga','shop']);
+const sharedPromoRoutes=new Set(['feed','gallery','characters','manga','shop']);
 const featuredPlaces={
-  home:['home.hero','home.story','home.library'],
+  home:['home.hero'],
   feed:['feed.studio'],
   gallery:['gallery.hero','gallery.filter.mia'],
   characters:['characters.stage.mia','characters.scene.mia'],
   club:['club.hero','club.plan.basic','club.plan.premium','club.plan.vip']
 };
 const placeLabels={
+  'home.hero':'Zero · обложка до запуска видео',
+  'club.hero':'Foxy Club · обложка с лепестками',
+  'club.plan.basic':'Basic · карточка и окно «Подробнее»',
+  'club.plan.premium':'Premium · карточка и окно «Подробнее»',
+  'club.plan.vip':'VIP · карточка и окно «Подробнее»',
   'home.story':'Карточка манги · если нет рекомендованной главы',
   'home.library':'Библиотека · запасная иллюстрация на ПК',
   'club.experience.arts':'Карточка каталога · Иллюстрации',
@@ -94,6 +99,7 @@ const heroPlaceGroups=[
   ['Общие изображения',()=>true]
 ];
 function interfacePlaces(route){
+  if(route==='home')return [['home.hero',slots['home.hero']]];
   const featured=featuredPlaces[route]||[];
   const eligible=Object.entries(slots).filter(([id,p])=>p.route===route&&id!=='club.promo'&&!dormantPlaces.has(id));
   const places=[...featured.map(id=>[id,slots[id]]),...eligible.filter(([id])=>!featured.includes(id))];
@@ -142,6 +148,43 @@ export function mountInterfaceEditor(host, options={}) {
   const q = key => host.querySelector('[data-fui-'+key+']');
   const canvas = q('preview'), zone=q('zone'), widthControl=q('width'), zoom = q('zoom'), file = q('file'), select = q('slot'), sectionSelect=q('section');
   let section=initialSection, sectionChoices=initialChoices;
+  const movie=doc.createElement('section');
+  movie.style.cssText='padding:16px;margin-block:14px;background:#ffffff09;border:1px solid #ffffff24;border-radius:16px;display:grid;gap:12px';
+  movie.innerHTML=`<h3>Zero · видео</h3><p>Общий ролик для телефона и ПК. MP4 (H.264), до 32 МБ. Видео будет доступно всем посетителям. Обложка настраивается отдельно ниже.</p>
+   <video controls muted playsinline preload="none" style="width:100%;max-height:300px;background:#100e18;border-radius:12px"></video>
+   <input type="file" accept="video/mp4" aria-label="Выбрать видео Zero">
+   <button type="button" disabled>Опубликовать видео</button><button type="button">Вернуть исходное видео</button><small role="status"></small>`;
+  sectionSelect.closest('label').after(movie);
+  const clip=movie.querySelector('video'),picker=movie.querySelector('input'),[publishClip,resetClip]=movie.querySelectorAll('button'),note=movie.querySelector('small');
+  let localURL='',readyClip=false,busyClip=false;
+  const setMovie=()=>{clip.src=window.FoxieZeroMedia?.current?.()||'./zero/assets/mia-world.mp4';};
+  setMovie();
+  function discardClip(){if(localURL)URL.revokeObjectURL(localURL);localURL='';readyClip=false;publishClip.disabled=true;}
+  abort.signal.addEventListener('abort',()=>{clip.pause();discardClip();});
+  listen(picker,'change',()=>{
+   discardClip();const f=picker.files[0];
+   if(!f||f.type!=='video/mp4'||!f.size||f.size>33554432){setMovie();note.textContent='Выбери MP4 до 32 МБ.';return;}
+   localURL=URL.createObjectURL(f);clip.src=localURL;clip.preload='auto';clip.load();note.textContent='Проверяю видео…';
+  });
+  listen(clip,'loadeddata',()=>{
+   if(!localURL||clip.currentSrc!==localURL||!clip.videoWidth||!Number.isFinite(clip.duration))return;
+   readyClip=true;publishClip.disabled=busyClip;note.textContent='Предпросмотр · '+clip.videoWidth+' × '+clip.videoHeight+' · '+Math.ceil(clip.duration)+' с';
+  });
+  listen(clip,'error',()=>{if(localURL){readyClip=false;publishClip.disabled=true;note.textContent='Не удалось воспроизвести MP4.';}});
+  listen(window,'foxie:zero-media',()=>{if(!localURL)setMovie();});
+  async function saveClip(reset){
+   if(busyClip||(!reset&&!readyClip))return;
+   if(reset&&!window.confirm('Вернуть исходное видео Мии на Zero?'))return;
+   busyClip=true;picker.disabled=publishClip.disabled=resetClip.disabled=true;
+   note.textContent='Публикую…';
+   try{
+    const result=await window.foxieAccount.publishZeroVideo(reset?null:picker.files[0]);
+    window.FoxieZeroMedia?.apply(result.file);
+    discardClip();picker.value='';setMovie();note.textContent=reset?'Исходное видео восстановлено.':'Видео опубликовано на Zero.';
+   }catch(error){note.textContent=error.message||'Ошибка публикации.';}
+   finally{busyClip=false;picker.disabled=resetClip.disabled=false;publishClip.disabled=!readyClip;}
+  }
+  listen(publishClip,'click',()=>saveClip(false));listen(resetClip,'click',()=>saveClip(true));
   const lastPlace=new Map([[section,initialSlot]]);
   let device = 'desktop', slot = initialSlot, loaded = null, pending = false, loading = false;
   let generation = 0, destroyed = false, zoneGesture=null;
@@ -204,6 +247,8 @@ export function mountInterfaceEditor(host, options={}) {
     for (const x of [target.x,target.x+target.width])for(const y of [target.y,target.y+target.height])c.fillRect(x-5,y-5,10,10);
   }
   function paint() {
+    movie.style.display=section==='home'?'grid':'none';
+    if(section!=='home'&&!clip.paused)clip.pause();
     const stage=stageMode();
     const p = getPreset(slot,device), isCircle = p.shape==='circle';
     canvas.hidden=!loaded;
