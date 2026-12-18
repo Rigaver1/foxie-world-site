@@ -26,29 +26,7 @@
         <a href="#club"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16L2 6l5.6 4L12 3l4.4 7 7-4-1.5 10zM5 20h14"/></svg>Foxy Club</a>
       </div>
       <a href="#characters">Все героини　→</a>`;
-    const controls = document.createElement('div');
-    controls.className = 'movieTools';
-    const sound = document.createElement('button');
-    const play = document.createElement('button');
-    const icon = (button, label, path) => {
-      button.type = 'button';
-      button.title = label;
-      button.setAttribute('aria-label', label);
-      button.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
-    };
-    function update() {
-      icon(sound, video.muted ? 'Включить звук' : 'Выключить звук',
-        'M3 9h4l5-4v14l-5-4H3z' + (video.muted ? 'M16 9l6 6m0-6-6 6' : 'M16 9q3 3 0 6M19 6q6 6 0 12'));
-      icon(play, video.paused ? 'Воспроизвести' : 'Пауза',
-        video.paused ? 'M6 4l13 8-13 8z' : 'M8 5v14M16 5v14');
-    }
-    sound.onclick = () => { video.muted = !video.muted; };
-    play.onclick = togglePlay;
-    for (const event of ['play', 'pause', 'volumechange']) video.addEventListener(event, update);
-    video.addEventListener('error', () => { controls.hidden = true; });
-    update();
-    controls.append(sound, play);
-    surface.append(panel, controls);
+    surface.append(panel);
   }
 
   const make = (tag, cls, text) => {
