@@ -377,6 +377,7 @@ function sync(){
   bar.innerHTML='<button data-pstudio type="button">Коллекции артов</button>';
   const h=shell.querySelector('h1');if(h)h.after(bar);else shell.prepend(bar);
  }
+ if(r==='club'||r==='club-compare'){refresh();return;}
  if(r==='gallery'||r==='feed'){root.querySelector('[data-pack-route]')?.remove();if(!cache)refresh();return;}
  if(r!=='home'){root.querySelector('[data-pack-route]')?.remove();return;}
  if(!cache){refresh();return;}
@@ -429,7 +430,7 @@ function refresh(force=false){
   if(!Array.isArray(r.items))throw Error('catalog');
   failures=0;clearTimeout(retryTimer);
   const next=r.items.filter(p=>idOK(p.id)),changed=JSON.stringify(cache)!==JSON.stringify(next);cache=next;stamp=Date.now();
-  if(changed&&route()==='gallery')window.fm2Gallery?.refreshStudio?.();
+  if(changed&&['gallery','club','club-compare'].includes(route()))window.fm2Gallery?.refreshStudio?.();
   if(changed&&route()==='feed')window.foxieLivingFeed?.serverRefresh?.();
  }).catch(()=>{
   clearTimeout(retryTimer);
