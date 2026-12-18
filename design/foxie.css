@@ -511,3 +511,39 @@ html body #app #lf2 .lf-post .lf-actions button svg{width:22px!important;height:
  #app .fm3-tile.foxpack-inline .pack-gallery-label{padding:24px 8px 9px}
  #app #lf2 .lf-post:not(.lf-type-manga) .lf-author>div{gap:4px 9px}
 }
+
+/* Лунная сакура — fixed scenery only behind the feed. */
+html[data-foxie-2026] body:has(#app #lf2){
+ isolation:isolate;background:#0d0a19!important;
+}
+html[data-foxie-2026] body:has(#app #lf2)::before{
+ content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+ --sakura-light:86% 16%;
+ --iris-light:8% 52%;
+ background:
+  radial-gradient(circle,#fff5fc88 0 .7px,transparent 1.4px) 18px 37px/173px 197px,
+  radial-gradient(circle,#ffd4ef52 0 1px,transparent 1.8px) 50px 94px/269px 317px,
+  radial-gradient(circle,#d2ccff55 0 .55px,transparent 1.1px) 8px 26px/97px 131px,
+  radial-gradient(ellipse 52% 92% at 50% 46%,#0d0a19b5,transparent 94%),
+  radial-gradient(ellipse 55% 78% at var(--sakura-light),#c94a893f,#8c295a26 45%,transparent 78%),
+  radial-gradient(ellipse 48% 82% at var(--iris-light),#8d70ff44,#5941b526 49%,transparent 82%),
+  radial-gradient(ellipse 90% 62% at 92% 110%,#5747ae50,transparent 74%),
+  linear-gradient(154deg,#21142e,#100e21 55%,#180f22)!important;
+}
+html[data-foxie-2026] body #app:has(#lf2),
+html[data-foxie-2026] body #app #lf2,
+html[data-foxie-2026] body #app #lf2 .lf-layout{background:transparent!important}
+@media(min-width:941px){
+ html[data-foxie-2026] body:has(#app #lf2)::after{
+  content:"";position:fixed;pointer-events:none;z-index:-1;
+  width:clamp(42px,4.2vw,80px);aspect-ratio:1;right:3.2vw;top:15vh;
+  border-radius:50%;box-shadow:-9px 5px 1px #ffdcf28c;
+  filter:drop-shadow(0 0 16px #fda3d587);transform:rotate(-26deg);
+ }
+}
+@media(max-width:940px){
+ html[data-foxie-2026] body:has(#app #lf2)::before{
+  --sakura-light:103% 19%;--iris-light:-7% 66%;
+  background-size:137px 187px,233px 257px,83px 113px,auto,auto,auto,auto,auto!important;
+ }
+}
