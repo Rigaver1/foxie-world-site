@@ -21,3 +21,6 @@
 #foxie-club-members .fox-member-group h3{margin:.25rem 0 .65rem;font-size:1.04rem}
 #foxie-club-members .fox-member-registered{font-variant-numeric:tabular-nums;color:#e2cfe7}
 #foxie-club-members .fox-member-date-note{color:#c4b5cb;font-size:.86rem}
+#foxie-club-members .fox-member-recovery{border-top:1px solid #ffffff20;margin-top:12px;padding-top:6px;color:#dfd3e6}
+#foxie-club-members .fox-member-recovery summary{cursor:pointer;color:#ffc1df;font-weight:650;padding:12px 0}
+#foxie-club-members .fox-member-recovery button{margin:5px 5px 0 0}

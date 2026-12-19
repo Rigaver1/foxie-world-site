@@ -562,6 +562,13 @@ async function savedMaterial(op,input={}){
  if(op==='set'&&(row?.id!==input.id||row.kind!==input.kind||row.selected!==input.selected))throw Error('Unexpected saved item');
  return row;
 }
+async function recoveryAdmin(op,target,invitation){
+ if(!admin()||location.hash!=='#admin'||!['status','invite','cancel','revoke'].includes(op))throw Error('Studio required');
+ const active=current;
+ const result=await request('/functions/v1/foxie-vk-recovery',{method:'POST',token:active.token,body:{op,target,invitation}});
+ if(!admin()||active!==current||location.hash!=='#admin')throw Error('Studio required');
+ return result;
+}
 async function vkDonutPilotRequest(action,input={}){
  if(location.origin!=='https://miafan.ru'||!['start','finish','status','unlink'].includes(action))throw Error('PILOT_DISABLED');
  if(!isSignedIn()&&renewal)await renewal;
@@ -646,7 +653,7 @@ async function visitorSummary(){
  if(ticket!==epoch||active!==current||!admin())throw Error('Сессия поменялась.');
  return data;
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({saveCharacter,publishZeroVideo,setArtLikeChoice,visitorSummary,galleryPackRequest,studioVideoRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,openRecoveryCode:()=>openRecovery(true),canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({saveCharacter,publishZeroVideo,setArtLikeChoice,visitorSummary,galleryPackRequest,studioVideoRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,openRecoveryCode:()=>openRecovery(true),canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,recoveryAdmin,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 // Password recovery is independent of the session refresh and Studio flows.
@@ -687,7 +694,7 @@ function openRecovery(issue){
  rec('h2').textContent=issue?'Резервный код':'Восстановление пароля';
  rec('[data-intro]').textContent=issue?
   'Код позволит сменить забытый пароль по нику. Он действует 365 дней и только один раз. После выпуска прежний код перестанет работать.':
-  'Введите ник и код, который вы сохранили в настройках профиля. Без кода сбросить пароль по нику нельзя. Если на другом устройстве остался вход, не выходите из аккаунта.';
+  'Введите ник и код, который вы сохранили в настройках профиля. Если кода нет, но VK ID уже привязан, запросите у команды FOXIE ссылку для восстановления через VK. Никому не сообщайте пароль или код.';
  login.elements.password.value='';
  if(!issue&&!login.elements.email.value.includes('@'))rf.nickname.value=login.elements.email.value;
  for(const node of recovery.querySelectorAll('[data-reset]')){node.hidden=issue;node.querySelector('input').required=!issue;}

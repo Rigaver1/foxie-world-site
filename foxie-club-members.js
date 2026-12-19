@@ -52,6 +52,52 @@ function options(){
 const registered=x=>x.registeredAt?Date.parse(x.registeredAt):-Infinity;
 function newest(a,b){return registered(a)===registered(b)?(b.id>a.id?1:b.id<a.id?-1:0):registered(b)>registered(a)?1:-1;}
 function subscribed(x){return (x.subscriptionTier??x.activeTier)>0;}
+function recoveryPanel(x){
+ const box=document.createElement('details'),heading=document.createElement('summary'),body=document.createElement('div');
+ box.className='fox-member-recovery';heading.textContent='Восстановление пароля';
+ box.append(heading,body);
+ let pending=false;
+ const line=text=>{const p=document.createElement('p');p.textContent=text;body.append(p);return p;};
+ const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn outline';b.textContent=label;b.onclick=fn;body.append(b);};
+ async function run(op,invitation){
+  if(pending||!box.isConnected||!still(generation))return;
+  const t=generation;pending=true;body.replaceChildren();line('Проверяем…');
+  try{
+   const data=await window.foxieAccount.recoveryAdmin(op,x.id,invitation);
+   if(!still(t)||!box.isConnected)return;
+   body.replaceChildren();
+   line(data.used?'Код использован · '+dateText(data.used):!data.expires?'Резервного кода нет':
+     Date.parse(data.expires)<=Date.now()?'Код истёк':'Резервный код действует');
+   if(data.issued)line('Выпущен '+dateText(data.issued)+' · до '+dateText(data.expires));
+   if(!data.used&&Date.parse(data.expires)>Date.now())button('Аннулировать код',()=>{
+    if(confirm('Аннулировать резервный код пользователя «'+display(x)+'»?'))run('revoke');
+   });
+   line(data.linked?'VK ID привязан':'VK ID не привязан. Подключить его может только сам читатель в настройках профиля.');
+   if(data.lastReset)line('Подтверждение использовано · '+dateText(data.lastReset));
+   const invite=data.request;
+   if(invite&&idPattern.test(invite.id)){
+    line('Ссылка до '+dateText(invite.until)+'. Отправьте её владельцу аккаунта. Потребуется подтверждение VK ID.');
+    const input=document.createElement('input');input.readOnly=true;input.setAttribute('aria-label','Ссылка для восстановления');
+    input.value='https://miafan.ru/recover/#'+invite.id;body.append(input);
+    button('Копировать ссылку',async e=>{
+     const b=e.currentTarget;
+     if(Date.parse(invite.until)<=Date.now())return run('status');
+     try{await navigator.clipboard.writeText(input.value);b.textContent='Скопировано';}
+     catch{input.focus();input.select();b.textContent='Скопируйте выделенную ссылку';}
+    });
+    button('Отменить ссылку',()=>run('cancel',invite.id));
+   }else if(data.linked&&data.enabled)button('Создать ссылку на 15 минут',()=>run('invite'));
+   else if(data.linked)line('Проверка VK сейчас недоступна.');
+   button('Обновить',()=>run('status'));
+  }catch(e){
+   if(!still(t)||!box.isConnected)return;
+   body.replaceChildren();line(e.status===403?'Восстановление недоступно для этого профиля или сеанса Studio.':'Не удалось проверить статус. Повторите попытку.');
+   button('Обновить',()=>run('status'));
+  }finally{pending=false;}
+ }
+ box.ontoggle=()=>{if(box.open)run('status');else body.replaceChildren();};
+ return box;
+}
 function memberRow(x){
  const row=document.createElement('li');
  const title=document.createElement('strong');title.textContent=display(x);
@@ -73,7 +119,7 @@ function memberRow(x){
    b.setAttribute('aria-label',(v?'Выдать '+tiers[v]:'Снять доступ')+' · '+display(x));
    b.addEventListener('click',()=>selectMember(x,v,b));actions.append(b);
   }
-  row.append(actions);
+  row.append(actions,recoveryPanel(x));
  }
  return row;
 }
