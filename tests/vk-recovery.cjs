@@ -11,6 +11,12 @@ let expected,identity='123',updates=0;
 async function fake(url,opts){
  const u=new URL(url),p=u.pathname;
  if(p==='/auth/v1/user')return Response.json({id:actor});
+ if(p.endsWith('/rpc/foxie_manual_reset_v1')){
+  const b=JSON.parse(opts.body);
+  const a=['op','actor','sid','target','proof'].map(k=>b[k]??null);
+  const data=await db.query('select public.foxie_manual_reset_v1($1,$2,$3,$4,$5) result',a);
+  return Response.json(data.rows[0].result);
+ }
  if(p.endsWith('/rpc/foxie_vk_reset_v1')){
   const b=JSON.parse(opts.body);
   const a=['op','actor','sid','target','invitation','vk','proof'].map(k=>b[k]??null);
@@ -39,7 +45,7 @@ async function run(){
  insert into auth.sessions values('${sid}','${actor}',null);
  insert into public.foxie_studio_admins values('${actor}');
  insert into auth.users(id,email,raw_app_meta_data) values('${target}','nick-'||repeat('1',32)||'@accounts.miafan.invalid','{"foxie_nickname":true}');`);
- for(const p of ['pilot/vk-donut/foxie_vk_identity_links.sql','supabase/migrations/202612190001_foxie_reader_recovery.sql','supabase/migrations/202612190002_foxie_vk_recovery.sql'])await db.exec(fs.readFileSync(p,'utf8'));
+ for(const p of ['pilot/vk-donut/foxie_vk_identity_links.sql','supabase/migrations/202612190001_foxie_reader_recovery.sql','supabase/migrations/202612190002_foxie_vk_recovery.sql','supabase/migrations/202612190003_foxie_manual_recovery.sql'])await db.exec(fs.readFileSync(p,'utf8'));
  const env={SUPABASE_URL:'https://example.invalid',VK_PILOT_APP_ID:'123',VK_PILOT_STATE_SECRET:'f'.repeat(64),VK_PILOT_ENABLED:'1'};
  global.Deno={env:{get:k=>env[k]||'offline'}};
  const {recoverVK}=await import('../supabase/functions/foxie-vk-recovery/handler.ts');
@@ -76,6 +82,25 @@ async function run(){
  assert.equal((await admin('invite')).status,403);
  await db.exec(`delete from public.foxie_studio_admins where user_id='${target}'`);
  console.log('PASS roles, backup revocation, unlinked, wrong VK, browser binding, relink, cancel, expiry');
+ // Manual codes do not depend on VK or on knowing the user's nickname.
+ await db.exec('delete from public.foxie_vk_identity_links');
+ env.VK_PILOT_ENABLED='0';
+ assert.equal((await send({op:'manual_issue',target})).status,403);
+ assert.equal((await admin('manual_status')).issued,null);
+ const old=(await admin('manual_issue')).code;assert(old);
+ const fresh=(await admin('manual_issue')).code;assert(fresh&&old!==fresh);
+ const manual=(code,password='offline-test-only')=>send({op:'manual_consume',code,password});
+ assert.equal((await manual(old)).status,403);
+ assert.equal((await manual(fresh,'test-rejected')).status,422);
+ assert.equal((await admin('manual_status')).code,undefined);
+ await admin('manual_revoke');assert.equal((await manual(fresh)).status,403);
+ const expired=(await admin('manual_issue')).code;
+ await db.exec("update studio_private.reader_manual_resets set expires_at=now()-interval '1 minute'");
+ assert.equal((await manual(expired)).status,403);
+ await db.exec(`insert into public.foxie_studio_admins values('${target}')`);
+ assert.equal((await admin('manual_issue')).status,403);
+ await db.exec(`delete from public.foxie_studio_admins where user_id='${target}'`);
+ console.log('PASS manual without VK, authorization, rotation, rejection, revocation and expiry');
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
  try{
  for(const width of [390,1366]){
@@ -89,7 +114,7 @@ async function run(){
    if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers});
    if(p.endsWith('studio-art-health'))return r.fulfill({headers,json:{clubAdmin:true}});
    if(p.endsWith('foxie-vk-recovery')){
-    const b=r.request().postDataJSON();if(b.op==='consume')last=b;
+    const b=r.request().postDataJSON();if(b.op==='manual_consume')last=b;
     const {status,...json}=await send(b);return r.fulfill({status,headers,json});
    }
    if(u.hostname==='id.vk.ru'){
@@ -105,13 +130,20 @@ async function run(){
   });
   await page.goto(origin+'/#admin');
   await page.click('[data-club-members]');await page.click('.fox-member-recovery summary');
-  await page.getByText('Создать ссылку на 15 минут').click();
-  const url=await page.locator('.fox-member-recovery input').inputValue();
-  await page.goto(url);await page.click('#vk');await page.waitForSelector('#password');
+  page.on('dialog',d=>d.accept());
+  await page.getByText('Сгенерировать код на 24 часа').click();
+  const input=page.getByRole('textbox',{name:'Одноразовый код восстановления'});
+  await input.waitFor();
+  const code=await input.inputValue();
+  await page.goto(origin+'/recover/');await page.waitForSelector('#code');
+  await page.fill('#code','0'.repeat(40));
+  await page.fill('#password','offline-test-only');await page.fill('#repeat','offline-test-only');
+  await page.click('form button');await page.getByText('Код неверный, использован или истёк.',{exact:false}).waitFor();
+  await page.fill('#code',code);
   await page.fill('#password','offline-test-only');await page.fill('#repeat','offline-test-only');
   await page.click('form button');await page.getByText('Пароль изменён.',{exact:false}).waitFor();
   assert.equal((await send(last)).status,403);assert.deepEqual(errors,[]);
-  console.log('PASS Studio, callback and single use',width);await page.close();
+  console.log('PASS Studio, code-only form and single use',width);await page.close();
  }
  assert.equal(updates,2);
  }finally{global.fetch=original;await browser.close();}

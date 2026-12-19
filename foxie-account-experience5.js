@@ -563,7 +563,7 @@ async function savedMaterial(op,input={}){
  return row;
 }
 async function recoveryAdmin(op,target,invitation){
- if(!admin()||location.hash!=='#admin'||!['status','invite','cancel','revoke'].includes(op))throw Error('Studio required');
+ if(!admin()||location.hash!=='#admin'||!['status','invite','cancel','revoke','manual_status','manual_issue','manual_revoke'].includes(op))throw Error('Studio required');
  const active=current;
  const result=await request('/functions/v1/foxie-vk-recovery',{method:'POST',token:active.token,body:{op,target,invitation}});
  if(!admin()||active!==current||location.hash!=='#admin')throw Error('Studio required');
@@ -665,7 +665,7 @@ recovery.id='fox-recovery';
 recovery.setAttribute('aria-labelledby','fox-recovery-title');
 recovery.innerHTML=`
  <div class="fr-head"><h2 id="fox-recovery-title"></h2><button type="button" aria-label="Закрыть" data-close>×</button></div>
- <p data-intro></p>
+ <p data-intro></p><a data-studio-code hidden href="/recover/">Ввести код от Foxie Studio</a>
  <form method="dialog">
   <label>Ник при регистрации<input name="nickname" autocomplete="username" maxlength="24" autocapitalize="none" spellcheck="false" required></label>
   <label data-reset>Резервный код<input name="code" autocomplete="off" maxlength="80" autocapitalize="none" spellcheck="false"></label>
@@ -691,10 +691,11 @@ function openRecovery(issue){
  if(!signupsEnabled||restoring||issue!==isSignedIn()||admin()||recovery.open)return;
  wipeRecovery();
  recovery.dataset.action=issue?'issue':'reset';
+ rec('[data-studio-code]').hidden=issue;
  rec('h2').textContent=issue?'Резервный код':'Восстановление пароля';
  rec('[data-intro]').textContent=issue?
   'Код позволит сменить забытый пароль по нику. Он действует 365 дней и только один раз. После выпуска прежний код перестанет работать.':
-  'Введите ник и код, который вы сохранили в настройках профиля. Если кода нет, но VK ID уже привязан, запросите у команды FOXIE ссылку для восстановления через VK. Никому не сообщайте пароль или код.';
+  'Введите ник и код, который вы сохранили в настройках профиля. Если код выдала команда FOXIE, выберите «Ввести код от Foxie Studio». Никому не сообщайте пароль или код.';
  login.elements.password.value='';
  if(!issue&&!login.elements.email.value.includes('@'))rf.nickname.value=login.elements.email.value;
  for(const node of recovery.querySelectorAll('[data-reset]')){node.hidden=issue;node.querySelector('input').required=!issue;}

@@ -10,3 +10,5 @@ button,input{width:100%;font:inherit;padding:13px;border:1px solid #ffffff36;bor
 button{border:none;border-radius:40px;font-weight:700;color:#260f21;background:#ffc2de;cursor:pointer;margin-top:16px}
 button:disabled{opacity:.55}
 a{display:block;text-align:center;margin-top:24px;color:#ffc7e6}
+
+[hidden]{display:none!important}

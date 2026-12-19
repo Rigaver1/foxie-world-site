@@ -74,6 +74,11 @@ async function rpc(args: object) {
   if (!r.ok) throw Error();
   return await r.json();
 }
+async function manual(args: object) {
+  const r = await call('/rest/v1/rpc/foxie_manual_reset_v1', service, args);
+  if (!r.ok) throw Error();
+  return await r.json();
+}
 async function vk(path: string, params: Record<string, string>, body: Record<string, string>) {
   const r = await fetch(
     'https://id.vk.ru/oauth2/' + path + '?' + new URLSearchParams({ client_id: app, ...params }),
@@ -105,7 +110,7 @@ export async function recoverVK(req: Request) {
   const enabled = /^[1-9]\d+$/.test(app) && secret.length >= 64 &&
     Deno.env.get('VK_PILOT_ENABLED') === '1';
   try {
-    if (['status', 'revoke', 'invite', 'cancel'].includes(op)) {
+    if (['status', 'revoke', 'invite', 'cancel', 'manual_status', 'manual_issue', 'manual_revoke'].includes(op)) {
       const jwt = req.headers.get('authorization')?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/)?.[1];
       if (!jwt || !uuid(b.target)) return response(403);
       const auth = await call('/auth/v1/user', anon, undefined, jwt, 'GET');
@@ -114,6 +119,15 @@ export async function recoverVK(req: Request) {
       const sid =
         JSON.parse(atob(jwt.split('.')[1].replaceAll('-', '+').replaceAll('_', '/'))).session_id;
       if (!uuid(actor) || !uuid(sid)) return response(403);
+      if (op.startsWith('manual_')) {
+        const code = op === 'manual_issue' ? hex(crypto.getRandomValues(new Uint8Array(20))) : null;
+        const data = await manual({
+          op: op.slice(7), actor, sid, target: b.target,
+          proof: code ? await digest('FOXIE:studio-reset:v1:' + code) : null,
+        });
+        if (!data) return response(403);
+        return response(200, code ? { ...data, code: code.match(/.{5}/g)!.join('-') } : data);
+      }
       if (op === 'invite' && !enabled) return response(503);
       if (op === 'cancel' && !uuid(invitation)) return response(400);
       const data = await rpc({
@@ -124,6 +138,27 @@ export async function recoverVK(req: Request) {
         invitation: op === 'cancel' ? invitation : null,
       });
       return data ? response(200, { ...data, enabled }) : response(403);
+    }
+    if (op === 'manual_consume') {
+      const code = typeof b.code === 'string' ? b.code.replace(/[\s-]/g, '').toLowerCase() : '';
+      if (!/^[a-f0-9]{40}$/.test(code)) return response(400);
+      if (typeof b.password !== 'string' || Array.from(b.password).length < 10 ||
+          enc.encode(b.password).length > 72) return response(422);
+      const proof = await digest('FOXIE:studio-reset:v1:' + code);
+      const record = await manual({ op: 'consume', proof });
+      if (!uuid(record?.reader)) return response(403);
+      const updated = await call('/auth/v1/admin/users/' + record.reader, service,
+        { password: b.password }, service, 'PUT');
+      if (updated.ok) {
+        await manual({ op: 'changed', proof });
+        return response(200, { changed: true });
+      }
+      if ([400, 422].includes(updated.status)) {
+        const reason = await updated.json();
+        if (['weak_password', 'same_password'].includes(reason?.error_code) &&
+            (await manual({ op: 'rejected', proof }))?.ok) return response(422);
+      }
+      return response(503);
     }
     if (!enabled) return response(503);
     if (!uuid(invitation)) return response(400);

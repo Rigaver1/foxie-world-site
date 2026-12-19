@@ -66,36 +66,33 @@ function recoveryPanel(x){
    const data=await window.foxieAccount.recoveryAdmin(op,x.id,invitation);
    if(!still(t)||!box.isConnected)return;
    body.replaceChildren();
-   line(data.used?'Код использован · '+dateText(data.used):!data.expires?'Резервного кода нет':
-     Date.parse(data.expires)<=Date.now()?'Код истёк':'Резервный код действует');
-   if(data.issued)line('Выпущен '+dateText(data.issued)+' · до '+dateText(data.expires));
-   if(!data.used&&Date.parse(data.expires)>Date.now())button('Аннулировать код',()=>{
-    if(confirm('Аннулировать резервный код пользователя «'+display(x)+'»?'))run('revoke');
-   });
-   line(data.linked?'VK ID привязан':'VK ID не привязан. Подключить его может только сам читатель в настройках профиля.');
-   if(data.lastReset)line('Подтверждение использовано · '+dateText(data.lastReset));
-   const invite=data.request;
-   if(invite&&idPattern.test(invite.id)){
-    line('Ссылка до '+dateText(invite.until)+'. Отправьте её владельцу аккаунта. Потребуется подтверждение VK ID.');
-    const input=document.createElement('input');input.readOnly=true;input.setAttribute('aria-label','Ссылка для восстановления');
-    input.value='https://miafan.ru/recover/#'+invite.id;body.append(input);
-    button('Копировать ссылку',async e=>{
+   line(data.used?'Одноразовый код использован · '+dateText(data.used):!data.expires?'Нет активного кода':
+     Date.parse(data.expires)<=Date.now()?'Код истёк':'Одноразовый код действует до '+dateText(data.expires));
+   if(data.code&&/^[a-f0-9]{5}(-[a-f0-9]{5}){7}$/.test(data.code)){
+    line('Отправьте только владельцу аккаунта. Страница ввода: miafan.ru/recover/');
+    const input=document.createElement('input');input.readOnly=true;input.setAttribute('aria-label','Одноразовый код восстановления');
+    input.value=data.code;body.append(input);
+    button('Копировать код',async e=>{
      const b=e.currentTarget;
-     if(Date.parse(invite.until)<=Date.now())return run('status');
+     if(Date.parse(data.expires)<=Date.now())return run('manual_status');
      try{await navigator.clipboard.writeText(input.value);b.textContent='Скопировано';}
-     catch{input.focus();input.select();b.textContent='Скопируйте выделенную ссылку';}
+     catch{input.focus();input.select();b.textContent='Скопируйте выделенный код';}
     });
-    button('Отменить ссылку',()=>run('cancel',invite.id));
-   }else if(data.linked&&data.enabled)button('Создать ссылку на 15 минут',()=>run('invite'));
-   else if(data.linked)line('Проверка VK сейчас недоступна.');
-   button('Обновить',()=>run('status'));
+   }
+   button('Сгенерировать код на 24 часа',()=>{
+    if(confirm('Вы подтвердили, что обращается владелец аккаунта «'+display(x)+'»? Новый код заменит предыдущий.'))run('manual_issue');
+   });
+   if(!data.used&&Date.parse(data.expires)>Date.now())button('Аннулировать код',()=>{
+    if(confirm('Аннулировать одноразовый код пользователя «'+display(x)+'»?'))run('manual_revoke');
+   });
+   button('Обновить',()=>run('manual_status'));
   }catch(e){
    if(!still(t)||!box.isConnected)return;
    body.replaceChildren();line(e.status===403?'Восстановление недоступно для этого профиля или сеанса Studio.':'Не удалось проверить статус. Повторите попытку.');
-   button('Обновить',()=>run('status'));
+   button('Обновить',()=>run('manual_status'));
   }finally{pending=false;}
  }
- box.ontoggle=()=>{if(box.open)run('status');else body.replaceChildren();};
+ box.ontoggle=()=>{if(box.open)run('manual_status');else body.replaceChildren();};
  return box;
 }
 function memberRow(x){

@@ -27,7 +27,7 @@
   ],
   "studio": [
     "./app/pages/studio.js?v=routes1",
-    "./foxie-club-members.js?v=vkreset1",
+    "./foxie-club-members.js?v=manual1",
     "./foxie-studio-news.js?v=sion1",
     "./foxie-mobile-preview.js?v=1",
     "./foxie-studio-media.js?v=1",
