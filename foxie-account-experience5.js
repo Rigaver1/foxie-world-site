@@ -646,9 +646,105 @@ async function visitorSummary(){
  if(ticket!==epoch||active!==current||!admin())throw Error('Сессия поменялась.');
  return data;
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({saveCharacter,publishZeroVideo,setArtLikeChoice,visitorSummary,galleryPackRequest,studioVideoRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({saveCharacter,publishZeroVideo,setArtLikeChoice,visitorSummary,galleryPackRequest,studioVideoRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,openRecoveryCode:()=>openRecovery(true),canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
+// Password recovery is independent of the session refresh and Studio flows.
+const forgot=document.createElement('button');
+forgot.type='button';forgot.textContent='Забыли пароль?';forgot.id='fox-forgot';
+if(signupsEnabled)login.append(forgot);
+const recovery=document.createElement('dialog');
+recovery.id='fox-recovery';
+recovery.setAttribute('aria-labelledby','fox-recovery-title');
+recovery.innerHTML=`
+ <div class="fr-head"><h2 id="fox-recovery-title"></h2><button type="button" aria-label="Закрыть" data-close>×</button></div>
+ <p data-intro></p>
+ <form method="dialog">
+  <label>Ник при регистрации<input name="nickname" autocomplete="username" maxlength="24" autocapitalize="none" spellcheck="false" required></label>
+  <label data-reset>Резервный код<input name="code" autocomplete="off" maxlength="80" autocapitalize="none" spellcheck="false"></label>
+  <label><span data-password></span><input type="password" name="password" required></label>
+  <label data-reset>Повторите пароль<input type="password" name="repeat" autocomplete="new-password"></label>
+  <button type="submit"></button>
+ </form>
+ <div data-result hidden><code tabindex="0"></code><button type="button" data-copy>Скопировать код</button></div>
+ <p role="status" aria-live="polite"></p>
+ <button type="button" data-back></button>`;
+if(signupsEnabled)document.body.append(recovery);
+const rec=s=>recovery.querySelector(s), formRecovery=rec('form');
+const rf=formRecovery.elements, reportRecovery=msg=>{rec('[role=status]').textContent=msg;};
+let recoverySerial=0;
+function wipeRecovery(){
+ ++recoverySerial;formRecovery.reset();rec('code').textContent='';
+ rec('[data-result]').hidden=true;reportRecovery('');
+}
+function closeRecovery(){
+ wipeRecovery();if(recovery.open)recovery.close();
+}
+function openRecovery(issue){
+ if(!signupsEnabled||restoring||issue!==isSignedIn()||admin()||recovery.open)return;
+ wipeRecovery();
+ recovery.dataset.action=issue?'issue':'reset';
+ rec('h2').textContent=issue?'Резервный код':'Восстановление пароля';
+ rec('[data-intro]').textContent=issue?
+  'Код позволит сменить забытый пароль по нику. Он действует 365 дней и только один раз. После выпуска прежний код перестанет работать.':
+  'Введите ник и код, который вы сохранили в настройках профиля. Без кода сбросить пароль по нику нельзя. Если на другом устройстве остался вход, не выходите из аккаунта.';
+ login.elements.password.value='';
+ if(!issue&&!login.elements.email.value.includes('@'))rf.nickname.value=login.elements.email.value;
+ for(const node of recovery.querySelectorAll('[data-reset]')){node.hidden=issue;node.querySelector('input').required=!issue;}
+ rec('[data-password]').textContent=issue?'Текущий пароль':'Новый пароль · от 10 символов';
+ rf.password.autocomplete=issue?'current-password':'new-password';
+ const submit=rec('button[type=submit]');
+ formRecovery.hidden=false;submit.disabled=false;submit.textContent=issue?'Получить новый код':'Сменить пароль';
+ rec('[data-back]').textContent=issue?'Отмена':'Назад ко входу';
+ recovery.showModal();rf.nickname.focus();
+}
+forgot.addEventListener('click',()=>openRecovery(false));
+for(const b of recovery.querySelectorAll('[data-close],[data-back]'))b.onclick=closeRecovery;
+recovery.addEventListener('cancel',e=>{e.preventDefault();closeRecovery();});
+window.addEventListener('pagehide',closeRecovery);
+window.addEventListener('hashchange',closeRecovery);
+rec('[data-copy]').onclick=async()=>{
+ const ticket=recoverySerial;
+ try{await navigator.clipboard.writeText(rec('code').textContent);
+  if(ticket===recoverySerial)reportRecovery('Код скопирован. Сохраните его в менеджере паролей.');
+ }catch{if(ticket===recoverySerial)reportRecovery('Выделите код и скопируйте вручную.');}
+};
+formRecovery.onsubmit=async e=>{
+ e.preventDefault();
+ const issue=recovery.dataset.action==='issue',submit=rec('button[type=submit]');
+ if(submit.disabled||!recovery.open||issue!==isSignedIn()||admin())return;
+ const nickname=rf.nickname.value.trim().normalize('NFC'),password=rf.password.value;
+ const code=rf.code.value.replace(/[\s-]/g,'').toLowerCase();
+ if(!nickValid(nickname))return reportRecovery('Укажите ник при регистрации, а не имя профиля.');
+ if(!issue&&!/^[a-f0-9]{40}$/.test(code))return reportRecovery('Проверьте код. В нём 8 групп по 5 символов.');
+ if(new TextEncoder().encode(password).length>72)return reportRecovery('Пароль длиннее 72 байт.');
+ if(!issue&&Array.from(password).length<10)return reportRecovery('Введите не менее 10 символов.');
+ if(!issue&&rf.repeat.value!==password)return reportRecovery('Пароли не совпадают.');
+ const ticket=++recoverySerial;
+ submit.disabled=true;reportRecovery('Проверяем данные…');
+ try{
+  const result=await request('/functions/v1/foxie-recovery',{method:'POST',token:issue?current.token:undefined,
+    body:issue?{action:'issue',nickname,password}:{action:'reset',nickname,code,password}});
+  if(ticket!==recoverySerial||!recovery.open||issue!==isSignedIn())return;
+  if(issue){
+   if(!/^[a-f0-9]{5}(-[a-f0-9]{5}){7}$/.test(result?.code))throw Error();
+   formRecovery.reset();formRecovery.hidden=true;
+   rec('[data-intro]').textContent='Сохраните код отдельно от пароля. Он показывается один раз. Никому его не отправляйте.';
+   rec('[data-result]').hidden=false;rec('code').textContent=result.code;
+   rec('[data-back]').textContent='Готово';reportRecovery('');rec('code').focus();
+  }else{
+   if(result?.changed!==true)throw Error();
+   closeRecovery();login.elements.email.value=nickname;login.elements.password.value='';
+   paint('Пароль изменён. Войдите и создайте новый резервный код в настройках.');login.elements.password.focus();
+  }
+ }catch(err){
+  if(ticket!==recoverySerial)return;
+  reportRecovery(err.status===429?'Слишком много попыток. Попробуйте позже.':
+   err.status===400||err.status===401?(issue?'Проверьте ник и текущий пароль.':'Проверьте ник и код. Возможно, код использован или истёк.'):
+   err.status===422?'Выберите другой пароль. Код по-прежнему действует.':
+   issue?'Не удалось подтвердить выпуск. Попробуйте создать новый код.':'Нет подтверждения смены пароля. Проверьте вход с новым паролем.');
+ }finally{if(ticket===recoverySerial)submit.disabled=false;}
+};
 function openRegistration(el){
  if(!signupsEnabled||isSignedIn()||restoring)return;
  if(el?.isConnected)opener=el;
@@ -705,6 +801,7 @@ function goHomeIfAdmin(){
  if(typeof render==='function')render();
 }
 function clear(publish=false){
+ closeRecovery();
  clearClubCheck(publish);
  ++epoch;current=null;restoring=false;recoveryPending=false;rolePending=false;
  if(publish)writeResume('');else{resumeToken='';writeTab('');}
@@ -715,7 +812,7 @@ function clear(publish=false){
 async function request(path,{method='GET',body,token}={}){
  const headers={apikey:KEY, 'Content-Type':'application/json'};
  if(token)headers.Authorization='Bearer '+token;
- const r=await fetch(API+path,{method,headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000),body:body===undefined?undefined:JSON.stringify(body)});
+ const r=await fetch(API+path,{method,headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(path==='/functions/v1/foxie-recovery'?35000:12000),body:body===undefined?undefined:JSON.stringify(body)});
  if(!r.ok){
   let authCode;
   // Only the Auth endpoint can establish permanent refresh-token failure. A blocked role
@@ -838,6 +935,7 @@ async function acceptLogin(result,ticket,destination){
  const keepView=trigger?.closest('.foxie-profile-gate,[data-fox-shop-cart],[data-fox-shop-account]')||
    trigger?.matches('[data-fox-native="account-login"]');
  const next=sessionOf(result);
+ closeRecovery();
  const accepted=await underRefreshLock(()=>{
   if(ticket!==epoch||followBrowser())return false;
   current=next;writeResume(current.refresh,true);rolePending=true;return true;
@@ -1416,6 +1514,12 @@ function open(host){
  const reset=button('Стандартный аватар',()=>{++lifetime;changed=null;setPic();save.disabled=false;setText(status,'Изменение применится после сохранения.');});
  form.append(label('Имя',name),pic,label('Новый аватар',avatar),reset,status,save);
  host.replaceChildren(title,form);edit={host,refresh:null};
+ if(account().canRegister()&&!account().isAdmin()){
+  const block=make('section');block.className='fox-recovery-settings';
+  block.append(make('h2','Восстановление пароля'),make('p','Для входа по нику сохраните одноразовый код заранее. Для его выпуска нужен текущий пароль.'),
+   button('Получить резервный код',()=>account().openRecoveryCode()));
+  host.append(block);
+ }
  const syncForm=()=>{
   if(!live()||hasCard)return;
   if(phase==='ready'){hasCard=true;version=card.version;name.value=card.name||'';setPic();name.disabled=avatar.disabled=reset.disabled=save.disabled=false;}
@@ -1458,6 +1562,22 @@ const direct=window.foxProfileEdit;
 window.foxProfileEdit=function(...args){if(here())return open();return direct?.apply(this,args);};
 const css=make('style',`
 #foxie-account-dlg[open]{overflow:auto}
+#foxie-account-dlg #fox-forgot{border:0;background:transparent;color:#ffc6e0;min-height:44px}
+#fox-recovery{box-sizing:border-box;width:min(440px,94vw);max-height:92dvh;overflow:auto;padding:21px;border:1px solid #ffffff25;border-radius:24px;color:#fff4fb;background:linear-gradient(145deg,#2c1e39,#15121f);font:500 15px/1.45 var(--f26-font,system-ui)}
+#fox-recovery::backdrop{background:#0b0615bc;backdrop-filter:blur(8px)}
+#fox-recovery .fr-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#fox-recovery h2{font-size:clamp(20px,5vw,25px);margin:0}
+#fox-recovery p,.fox-recovery-settings p{font-size:14px;line-height:1.55;color:#dfcfe3;margin:10px 0}
+#fox-recovery [hidden],#fox-recovery p:empty{display:none!important}
+#fox-recovery label,#fox-recovery code{display:block;margin:12px 0}
+#fox-recovery :is(button,input,code){box-sizing:border-box;width:100%;min-width:0;margin-top:5px;border-radius:13px;border:1px solid #ffffff30;color:inherit;background:#130f1db8;padding:11px;font-size:16px;min-height:44px}
+#fox-recovery code{overflow-wrap:anywhere;user-select:all;line-height:1.6;letter-spacing:1px}
+#fox-recovery button[data-close]{width:44px;flex-shrink:0;font-size:20px;border:0;background:none}
+#fox-recovery button:is([type=submit],[data-copy]){font-weight:700;background:#ffc2df;color:#271126}
+#fox-recovery [role=status]{color:#ffcae5}
+#fox-recovery :focus-visible{outline:2px solid #ffd1ed;outline-offset:2px}
+#fox-recovery button:disabled{opacity:.6}
+#app .fox-recovery-settings{margin-top:22px;border-top:1px solid #ffffff26;padding-top:20px;min-width:0}
 #foxie-account-dlg form input{box-sizing:border-box;min-width:0;width:100%}
 #foxie-account-dlg #foxie-account-signup small{color:#c6bbce}
 #app .pw-profile[data-commercial-session=guest] > :not(.foxie-profile-gate){display:none!important}
