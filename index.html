@@ -172,7 +172,7 @@ window.mountFoxRoster=panel=>{
 <link rel="preload" as="script" href="./foxie-studio-art-news.js?v=artstart1">
 <link rel="preload" as="script" href="./app/core/runtime.js?v=art-storage1">
 <link rel="preload" as="script" href="./app/core/desktop.js?v=routes1">
-<link rel="preload" as="script" href="./app/core/features.js?v=routes1">
+<link rel="preload" as="script" href="./app/core/features.js?v=steady1">
 <link rel="preload" as="script" href="./design/foxie.js?v=5">
 <link rel="preload" as="script" href="./zero/zero.js?v=routes1">
 <style id="foxie-image-gestures-css">
@@ -223,7 +223,7 @@ function foxHome711Heroes(){const images=["https://storage.yandexcloud.net/miafa
  apply();window.addEventListener('resize',apply);window.addEventListener('orientationchange',apply);window.addEventListener('DOMContentLoaded',apply);if(window.ResizeObserver)new ResizeObserver(()=>{if(root.clientWidth!==lastWidth)apply()}).observe(root);
 })();
 </script><link rel="stylesheet" href="./app/styles/base.css?v=routes1">
-<link rel="stylesheet" href="./app/styles/shell.css?v=routes1">
+<link rel="stylesheet" href="./app/styles/shell.css?v=steady1">
 
 
 
@@ -302,7 +302,7 @@ function foxHome711Heroes(){const images=["https://storage.yandexcloud.net/miafa
 })();
 </script><noscript><style>#foxie-startup{display:none}</style></noscript><header><nav><button class="iconbtn mobile-menu" aria-label="Меню" onclick="document.querySelector('.navlinks').classList.toggle('open')" data-icon="menu"></button><a class="brand foxie-brand-link" href="#home" aria-label="FOXIE — Главная"><span id="logo" class="foxie-brand-wide" aria-hidden="true"></span></a><span class="slash">/</span><div class="navlinks" id="navlinks"></div><div class="tools"><button id="foxLayoutSwitch" type="button" onclick="foxToggleLayout()" aria-label="Переключить мобильный режим">Удобное чтение</button><button class="iconbtn" aria-label="Поиск" onclick="go('search')" data-icon="search"></button><button class="iconbtn" aria-label="Уведомления" onclick="notifications()" data-icon="bell"></button><button class="iconbtn" aria-label="Корзина" onclick="go('cart')"><span data-icon="bag"></span><span id="cartCount" class="count hidden">0</span></button><button class="iconbtn" aria-label="Профиль" onclick="go('profile')" data-icon="user"></button></div></nav></header><div id="v4Storage" hidden role="alert">Не удалось записать данные в хранилище браузера. <button class="link" onclick="exportData()">Экспортировать резервную копию</button></div><main id="app"></main><div id="v4Mobile" aria-label="Мобильная навигация"></div><footer><a class="brand foxie-brand-link" href="#home" aria-label="FOXIE — Главная"><span class="foxie-brand-full" aria-hidden="true"></span></a><span>Авторская аниме-вселенная<br>FOXIE Studio × Midnight</span><div><button onclick="info('О проекте','FOXIE — авторская вселенная восьми лисичек.')">О проекте</button><button onclick="go('home')">Новости</button><button onclick="info('Поддержка','В тестовой версии служба поддержки не подключена.')">Поддержка</button><button onclick="info('Правила','Тестовая версия. Реальных продаж и лицензий пока нет.')">Правила</button><button onclick="info('Конфиденциальность','Данные теста хранятся только в этом браузере.')">Конфиденциальность</button><button onclick="go('admin')">Админ-панель</button></div><span class="demo-label">Локальная демо-версия · V4.9.13</span></footer><div id="modal" class="modal" hidden onclick="if(event.target===this)closeModal()"><div class="dialog" id="dialog" role="dialog" aria-modal="true"><button class="close" onclick="closeModal()" aria-label="Закрыть">✕</button><div id="modalContent"></div></div></div><div id="toast" class="toast" hidden role="status"></div><script src="./app/core/runtime.js?v=art-storage1"></script>
 <script id="foxieDesktop431Script">(()=>{const app=document.getElementById('app'),nav=document.getElementById('navlinks'),mq=matchMedia('(min-width:941px)');let previous=null;function desktop(){return mq.matches&&!document.documentElement.classList.contains('fox-phone')&&!document.documentElement.classList.contains('fox-compact')}function sync(){if(!desktop())return;for(const a of nav.querySelectorAll('a')){if(a.classList.contains('active'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}const r=location.hash||'#home';if(previous!==r){previous=r;app.classList.remove('fx-desktop-enter');if(!matchMedia('(prefers-reduced-motion:reduce)').matches){void app.offsetWidth;app.classList.add('fx-desktop-enter')}}}new MutationObserver(sync).observe(nav,{childList:true});mq.addEventListener('change',sync);window.addEventListener('DOMContentLoaded',sync);sync()})();</script><script src="./app/core/desktop.js?v=routes1"></script>
-<script src="./app/core/features.js?v=routes1"></script>
+<script src="./app/core/features.js?v=steady1"></script>
 <script id="foxie-mobile-2-shell">
 /* Viewport presentation only. Calls the current app actions; owns no persisted data. */
 (() => {
@@ -514,11 +514,11 @@ window.fmMobilePosters={active,chapter,post};
  const modes=['cinema','balanced','economy'];let mode='balanced';try{const v=localStorage.getItem(key);if(modes.includes(v))mode=v}catch{}
  const active=()=>mq.matches&&Boolean(root.dataset.foxMobile2);
  const live=new Set();let observer,raf=0,seen=new Set(),lastRoute='',lastDialog=null;
- const REVEAL_MS=1500,REVEAL_STAGGER=140;
+ const REVEAL_MS=210,REVEAL_STAGGER=25;
  function factor(){return !active()||reduce.matches||document.hidden||mode==='economy'?0:mode==='balanced'?.72:1}
  function cancel(){for(const a of live)a.cancel();live.clear()}
  function play(el,frames,duration,delay=0){const f=factor();if(!f||!el?.isConnected||!el.animate)return;const a=el.animate(frames,{duration:duration===1500?1500:duration*f,delay:Math.min(240,delay)*f,easing:'cubic-bezier(.22,.78,.2,1)',fill:'backwards'});live.add(a);a.onfinish=a.oncancel=()=>live.delete(a);}
- function reveal(el,i){play(el,[{opacity:0,transform:'translateY(14px) scale(.985)'},{opacity:1,transform:'none'}],REVEAL_MS,i*REVEAL_STAGGER)}
+ function reveal(el,i){play(el,[{opacity:.94,transform:'translateY(3px)'},{opacity:1,transform:'none'}],REVEAL_MS,i*REVEAL_STAGGER)}
  function apply(){if(!active()){delete root.dataset.mgMotion;cancel();return}root.dataset.mgMotion=mode;cancel()}
  window.foxieMidnightMotion={factor,play,cancel};
  let settingsDialog;
@@ -535,8 +535,8 @@ window.fmMobilePosters={active,chapter,post};
  };
  function decorate(){if(!active())return;for(const b of app.querySelectorAll('[data-g-action=hero]')){const c=colors[b.dataset.id];if(c)b.style.setProperty('--mg-hero',c)}for(const p of app.querySelectorAll('.fc2-plan')){const t=p.querySelector('h3')?.textContent.trim();if(t&&/VIP/i.test(t))p.dataset.mgTier='VIP'}
  const r=location.hash||'#home';if(lastRoute!==r){seen.clear();lastRoute=r}
- let i=0;for(const el of app.querySelectorAll('[data-g-card],.fm2-stream article,.fm2-home-post,.fm2-mosaic>button,.fm2-product,.fm2-heroines>a')){if(i>=6)break;const rect=el.getBoundingClientRect();if(rect.bottom<0||rect.top>innerHeight+100)continue;const id=el.dataset.gCard||el.dataset.postId||el.dataset.id||el.querySelector('[data-id]')?.dataset.id||el.textContent.slice(0,120);if(seen.has(id))continue;seen.add(id);reveal(el,i++)}
- const view=document.querySelector('.fm3-view-dialog[open]');if(view&&view!==lastDialog){play(view,[{opacity:0},{opacity:1}],REVEAL_MS)}lastDialog=view;
+ let i=0;for(const el of app.querySelectorAll('[data-g-card],.fm2-stream article,.fm2-home-post,.fm2-mosaic>button,.fm2-product,.fm2-heroines>a')){if(i>=6)break;const rect=el.getBoundingClientRect();if(rect.bottom<0||rect.top>innerHeight+100)continue;const id=el.dataset.gCard||el.dataset.lfPost||el.dataset.postId||el.dataset.id||el.querySelector('[data-id]')?.dataset.id||el;if(seen.has(id))continue;seen.add(id);reveal(el,i++)}
+ const view=document.querySelector('.fm3-view-dialog[open]');if(view&&view!==lastDialog){play(view,[{opacity:.96},{opacity:1}],REVEAL_MS)}lastDialog=view;
  }
  function schedule(){if(!active())return;cancelAnimationFrame(raf);raf=requestAnimationFrame(decorate)}
  function init(){apply();observer=new MutationObserver(schedule);observer.observe(app,{childList:true,subtree:true});observer.observe(document.body,{childList:true});document.addEventListener('scroll',schedule,{passive:true,capture:true});schedule()}
@@ -547,11 +547,11 @@ window.fmMobilePosters={active,chapter,post};
 
 </script><script id="foxie-m7-enhance">
 (()=>{'use strict';const root=document.documentElement,app=document.getElementById('app'),modalEl=document.getElementById('modal'),dialog=document.getElementById('dialog');
- const reduced=matchMedia('(prefers-reduced-motion: reduce)');let last='',modalOpen=false,frame=0;
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)');let last='',frame=0;
  function animate(el){if(!el||reduced.matches||root.dataset.mgMotion==='economy')return;el.classList.remove('m7-enter');void el.offsetWidth;el.classList.add('m7-enter');el.addEventListener('animationend',()=>el.classList.remove('m7-enter'),{once:true});}
- function sync(){let current=location.hash||'#home';if(current!==last){last=current;if(innerWidth>=941&&!app.classList.contains('fx-desktop-enter'))animate(app.querySelector('.hero-copy,.fxcopy,.fox-group-copy,.subpage>h1'));}const opened=modalEl&&!modalEl.hidden;if(opened&&!modalOpen)animate(dialog);modalOpen=opened;}
+ function sync(){let current=location.hash||'#home';if(current!==last){last=current;if(innerWidth>=941&&!app.classList.contains('fx-desktop-enter'))animate(app.querySelector('.hero-copy,.fxcopy,.fox-group-copy,.subpage>h1'));}}
  function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(sync)}
- new MutationObserver(schedule).observe(app,{childList:true});if(modalEl)new MutationObserver(schedule).observe(modalEl,{attributes:true,attributeFilter:['hidden']});addEventListener('hashchange',schedule);schedule();
+ new MutationObserver(schedule).observe(app,{childList:true});addEventListener('hashchange',schedule);schedule();
  function titleDialog(){if(!dialog)return;const title=dialog.querySelector('#modalContent :is(h1,h2,h3)');if(title){if(!title.id)title.id='m7-dialog-title';dialog.setAttribute('aria-labelledby',title.id);dialog.removeAttribute('aria-label');}else{dialog.removeAttribute('aria-labelledby');dialog.setAttribute('aria-label','Окно FOXIE');}}
  const content=document.getElementById('modalContent');if(content)new MutationObserver(titleDialog).observe(content,{childList:true,subtree:true});titleDialog();
  document.addEventListener('keydown',e=>{if(innerWidth>=941||e.defaultPrevented||e.key!=='Tab'||!modalEl||modalEl.hidden||document.querySelector('dialog[open]'))return;if(typeof foxTrapLayer==='function')foxTrapLayer(e,dialog);});
@@ -805,7 +805,7 @@ new MutationObserver(refresh).observe(app,{childList:true});window.addEventListe
 
 
 <script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script>
-<script src="./app/router.js?v=feedMedia1"></script>
+<script src="./app/router.js?v=steady1"></script>
 <meta data-page-css="./foxie-interface-editor.css?v=stage1"><script type="module" src="./foxie-interface-bootstrap.mjs?v=routes1"></script><script src="./foxie-account-experience5.js?v=manual2"></script><link rel="stylesheet" href="./foxie-visitors.css?v=1"><script defer src="./foxie-visitors.js?v=1"></script><script defer src="./vk-donut-pilot/panel-commercial.js?v=13"></script><script src="./foxie-studio-art-news.js?v=artstart1"></script><meta data-page-css="./foxie-club-members.css?v=vkreset1"><script src="./foxie-gallery-studio.js?v=sion1"></script><meta data-page-css="./foxie-studio-news.css?v=1"><meta data-page-css="./foxie-studio-shell.css?v=3"><script src="./foxie-shop-load.js?v=2026d"></script><script src="./foxie-hero-content.js?v=sion2"></script><script id="foxie-experience5-club-promo">(()=>{
  'use strict';
  if(location.origin!=='https://miafan.ru')return;
@@ -880,6 +880,8 @@ body:has(#app[data-foxie-bg="feed"]) :is(
 #app .fc26 .fcBanner .fcRow{justify-content:start;margin:23px 0 0}
 #app .fc26 :is(button:not(.roy-experience),a){display:inline-flex;justify-content:center;align-items:center;min-height:46px;background:#282135cc;color:white;font:700 15px var(--f26-font,sans-serif);border:1px solid #ffffff30;border-radius:99px;padding:10px 19px;text-decoration:none;cursor:pointer}
 #app .fc26 :is(button,a).fcGold{background:linear-gradient(110deg,#ffebbf,#f6ba6c);color:#281522}
+#app .fc26 .fcGrid [data-roy=pick]{font-size:16px!important;line-height:1.3!important;color:#fff!important;-webkit-text-fill-color:currentColor!important;opacity:1!important}
+#app .fc26 .fcGrid [data-roy=pick].fcGold{background:linear-gradient(110deg,#ffebbf,#f6ba6c)!important;color:#281522!important}
 #app .fc26 :is(button,a):hover{filter:brightness(1.17)}
 #app .fc26 :is(#fxPlans,#fcCatalog){scroll-margin-top:100px}
 #app .fc26 .fcGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}

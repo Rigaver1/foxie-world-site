@@ -1971,8 +1971,15 @@ async function foxHeroFavorite(index) {
   if(!id||foxHeroPendingFavorites.has(id))return;
   foxHeroPendingFavorites.add(id);
   try {
-    if(await foxUserRepository.toggle('heroFavorite',id)&&route()===from)
-      foxHeroRenderKeepingFocus(source,'[data-hero-favorite="'+index+'"]','[data-hero-favorites-filter]');
+    if(await foxUserRepository.toggle('heroFavorite',id)&&route()===from){
+      const on=foxUserRepository.has('heroFavorite',id);
+      if(foxHeroFavoritesOnly&&from==='characters'&&!on)
+        foxHeroRenderKeepingFocus(source,'[data-hero-favorite="'+index+'"]','[data-hero-favorites-filter]');
+      else for(const button of document.querySelectorAll('[data-hero-favorite="'+index+'"]')){
+        button.setAttribute('aria-pressed',String(on));
+        if(!button.querySelector('svg'))button.textContent=on?'♥ В фаворитах':'♡ Фаворит';
+      }
+    }
   } finally {foxHeroPendingFavorites.delete(id);}
 }
 function foxHeroRotate(source, kind, shift) {
@@ -4094,9 +4101,16 @@ function foxGalleryObservePosters(){
     try{
       if(!await foxUserRepository.toggle('artFavorite',id))return;
       if(!applies()||IV)return;
-      const restore=document.activeElement===source;
-      render(false);
-      if(restore)(document.querySelector('[data-fg-id="'+CSS.escape(id)+'"] .fxheart')||document.querySelector('#app input[aria-label="Поиск иллюстраций"]'))?.focus({preventScroll:true});
+      const on=foxUserRepository.has('artFavorite',id);
+      if(galleryAccess==='Избранное'||foxGalleryActive('access','Избранное')){
+        const restore=document.activeElement===source;
+        galleryResults();
+        if(restore)document.querySelector('#app input[aria-label="Поиск иллюстраций"]')?.focus({preventScroll:true});
+      }else for(const button of document.querySelectorAll('[data-fg-id="'+CSS.escape(id)+'"] .fxheart')){
+        button.classList.toggle('on',on);
+        button.setAttribute('aria-pressed',String(on));
+        button.setAttribute('aria-label',(on?'Убрать из избранного':'В избранное')+': '+byId(id).title);
+      }
       toast(before?'Удалено из избранного':'Добавлено в избранное');
     }finally{savingCards.delete(id);}
   }

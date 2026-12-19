@@ -45,7 +45,7 @@ const fcNames=['Basic','Premium','VIP'];
 const fcBenefits=[['Иллюстрации Basic','Манга и комиксы Basic'],['Всё из Basic','Иллюстрации и главы Premium'],['Всё из Basic и Premium','Иллюстрации, истории и видео VIP']];
 function fcCheck(i){return '<ul>'+fcBenefits[i].map(t=>'<li>✓　'+t+'</li>').join('')+'</ul>'}
 function royalePlans(){
- return `<div class="fcGrid">${foxClubPlans.map((p,i)=>`<article data-vk-tier="${p.id}"><img src="${fcImages[i+1]}" alt=""><div><h3>${fcNames[i]}</h3><strong>${money(p.price)} <small>за 30 дней</small></strong>${fcCheck(i)}<button class="${i===1?'fcGold':''}" data-roy="pick" data-key="${p.id}" aria-label="Подробнее · ${fcNames[i]}">${clubActive()&&S.clubTier===p.id?'Мой уровень':'Подробнее'}</button></div></article>`).join('')}</div>`;
+ return `<div class="fcGrid">${foxClubPlans.map((p,i)=>`<article data-vk-tier="${p.id}"><img src="${fcImages[i+1]}" alt=""><div><h3>${fcNames[i]}</h3><strong>${money(p.price)} <small>за 30 дней</small></strong>${fcCheck(i)}<button class="${i===1?'fcGold':''}" data-roy="pick" data-key="${p.id}" aria-label="Подробнее · ${fcNames[i]}">Подробнее</button></div></article>`).join('')}</div>`;
 }
 function royaleCompare(open=false){
  const rows=[['Материалы Basic',0],['Материалы Premium',1],['Материалы VIP',2]];

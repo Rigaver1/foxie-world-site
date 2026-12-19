@@ -649,7 +649,7 @@ html[data-fox-mobile2] .fm3-stage>img{animation:mg-fade calc(240ms * var(--mg-sp
 html[data-fox-mobile2] .fm4-reader-dialog:not([data-motion=none]) .fm4-stage:not(.fm4-scroll)>img{animation:mg-fade calc(220ms * var(--mg-speed)) var(--mg-ease) both}
 html[data-fox-mobile2] .fm5-success{animation:mg-reveal calc(420ms * var(--mg-speed)) var(--mg-ease) both}
 html[data-fox-mobile2] .fm2-post-copy [data-fm2-thread]:not([hidden]){animation:mg-fade calc(200ms * var(--mg-speed)) var(--mg-ease) both}
-@keyframes mg-sheet{from{opacity:.55;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes mg-sheet{from{transform:translateY(5px)}to{transform:none}}
 @keyframes mg-fade{from{opacity:.65}to{opacity:1}}
 @keyframes mg-reveal{from{opacity:.65;transform:translateY(6px)}to{opacity:1;transform:none}}
 html[data-fox-mobile2][data-mg-motion=economy] :is(.fm2-editorial,.fm3-gallery,.fm3-dialog,.fm4-reader,.fm4-manga,.fm5-commerce,.fm5-checkout,.fc2,.fc2-sheet,.fh,.fp,#fm2-menu,.fm2-dock) *,html[data-fox-mobile2][data-mg-motion=economy] :is(#fm2-menu,.fm3-dialog,.fm4-reader-dialog,.fm5-checkout,.fc2-sheet){animation:none!important;transition:none!important}
@@ -675,7 +675,7 @@ html[data-fox-mobile2][data-mg-motion=economy] :is(button,a):active{transform:no
 /* id="foxie-m7-commercial" */
 
 /* M7: scoped visual refinement; source art and commercial repositories unchanged. */
-:root{--m7-ink:#15131f;--m7-panel:#282232;--m7-edge:#a77b9c68;--m7-text:#fff5fc;--m7-muted:#d8c8d8;--m7-blue:#91c9f5;--m7-ruby:#f1849b;--m7-reveal:1500ms;--m7-ease:cubic-bezier(.22,.78,.2,1)}
+:root{--m7-ink:#15131f;--m7-panel:#282232;--m7-edge:#a77b9c68;--m7-text:#fff5fc;--m7-muted:#d8c8d8;--m7-blue:#91c9f5;--m7-ruby:#f1849b;--m7-reveal:220ms;--m7-ease:cubic-bezier(.22,.78,.2,1)}
 body{font-kerning:normal;text-rendering:optimizeLegibility}
 button,input,select,textarea{font-kerning:normal}button:disabled{cursor:not-allowed}
 :is(button,a,input,select,textarea):focus-visible{outline:2px solid #ffc5e4;outline-offset:2px}
@@ -689,7 +689,7 @@ button,input,select,textarea{font-kerning:normal}button:disabled{cursor:not-allo
 @keyframes m7-modal-appear{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
 @keyframes m7-media-appear{from{opacity:.15}to{opacity:1}}
 @media(prefers-reduced-motion:no-preference){
- #modal:not([hidden]) #dialog.m7-enter{animation:m7-modal-appear var(--m7-reveal) var(--m7-ease) backwards}
+ #modal:not([hidden]) #dialog{animation:none}
  .m7-enter:not(#dialog){animation:m7-appear var(--m7-reveal) var(--m7-ease) backwards}
  html:not([data-mg-motion=economy]) .fm3-view-dialog .fm3-stage>img{animation:m7-media-appear var(--m7-reveal) var(--m7-ease) backwards}
  html:not([data-mg-motion=economy]) .fm4-reader-dialog:not([data-motion=none]) .fm4-stage:not(.fm4-scroll)>img{animation:m7-media-appear var(--m7-reveal) var(--m7-ease) backwards}
@@ -767,7 +767,7 @@ html[data-fox-mobile2] .fm3-dialog .fm3-stage{min-width:0}
 :root{
  --lm-ink:#12101c;--lm-surface:#211b2c;--lm-panel:#282235;--lm-text:#fff5fc;--lm-muted:#d1c4d5;
  --lm-pink:#f578b2;--lm-blue:#8acaf1;--lm-ruby:#e25d76;--lm-gold:#e4bf8c;
- --lm-edge:#a783a34f;--lm-accent:#f578b2;--lm-radius:12px;--lm-reveal:1500ms;
+ --lm-edge:#a783a34f;--lm-accent:#f578b2;--lm-radius:12px;--lm-reveal:220ms;
  --lm-ease:cubic-bezier(.22,.78,.2,1);--lm-glass:rgba(22,18,32,.84);
  --lm-card:linear-gradient(145deg,#2c2337,#1d1b2b 82%);--lm-shadow:0 6px 24px #08061128;
 }

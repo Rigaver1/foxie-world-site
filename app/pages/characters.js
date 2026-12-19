@@ -222,7 +222,21 @@ document.addEventListener('click',async e=>{
     try{
       const ok=await foxUserRepository.toggle(action,k==='follow'?h[0]:id);
       if(route()!==from)return;
-      if(ok){foxBadge();if(step>=foxHeroQuiz.length&&from==='hero-compare')redrawQuiz();else redraw(b);}
+      if(ok){
+       foxBadge();
+       if(step>=foxHeroQuiz.length&&from==='hero-compare')redrawQuiz();
+       else if(onlyFav&&from==='characters'&&k==='favorite')redraw(b);
+       else {
+        const on=foxUserRepository.has(action,k==='follow'?h[0]:id);
+        for(const item of document.querySelectorAll('.fh [data-fh]')){
+         if(item.dataset.fh!==k||item.dataset.id!==id)continue;
+         item.setAttribute('aria-pressed',String(on));
+         if(k==='follow')item.textContent=on?'✓ Вы подписаны':'Подписаться';
+         else if(item.textContent.length===1)item.textContent=on?'♥':'♡';
+         else if(k==='favorite')item.textContent=on?'♥ В избранном':'♡ В избранное';
+        }
+       }
+      }
       notice(ok?'Сохранено.':'Не удалось сохранить. Попробуйте ещё раз.');
     }finally{working=false;if(b.isConnected)b.disabled=false;}
   }
@@ -269,7 +283,12 @@ window.fm5Heroines={active,roster,profile,comparison};
  function select(n,focus=false){if(!Number.isInteger(n)||n<0||n>=heroes.length)return;
  const step=n===(selected+1)%heroes.length?1:-1;
  for(let j=0;j<heroes.length&&!foxShown(heroes[n]);j++)n=(n+heroes.length+step)%heroes.length;const old=document.querySelector('[data-cu-stage]');if(!old)return;selected=n;if(foxStageHeroId()&&foxStageHeroId()!==heroes[n][1])history.replaceState(history.state,'','#characters-'+heroes[n][1]);const temp=document.createElement('template');temp.innerHTML=stage(n,true);const fresh=temp.content.firstElementChild;old.replaceWith(fresh);if(focus)document.querySelector(`[data-cu-select="${n}"]`)?.focus({preventScroll:true});const top=Math.max(0,window.scrollY+fresh.getBoundingClientRect().top-(foxDesktop()?52:62));window.scrollTo({top,behavior:'instant'});}
- document.addEventListener('click',async e=>{const pick=e.target.closest('[data-cu-select]');if(pick){select(Number(pick.dataset.cuSelect),e.detail===0);return;}const b=e.target.closest('[data-cu-action]');if(!b)return;const h=heroes[selected],act=b.dataset.cuAction;if(act==='gallery'){openHeroGallery(h[0]);return;}if(act==='compare'){foxClubJump('fox-hero-compare');return;}if(busy)return;busy=true;b.setAttribute('aria-busy','true');try{const ok=await foxUserRepository.toggle(act==='favorite'?'heroFavorite':'heroFollow',act==='favorite'?h[1]:h[0]);if(ok&&route()==='characters'){const f=document.activeElement===b;render(false);if(f)document.querySelector(`[data-cu-action="${act}"]`)?.focus({preventScroll:true});}else if(!ok&&b.isConnected){const status=b.closest('[data-cu-stage]').querySelector('.cu-status');status.textContent='Не удалось сохранить изменение.';}}catch{if(b.isConnected)b.closest('[data-cu-stage]').querySelector('.cu-status').textContent='Не удалось сохранить изменение.';}finally{busy=false;b.removeAttribute('aria-busy');}});
+ document.addEventListener('click',async e=>{const pick=e.target.closest('[data-cu-select]');if(pick){select(Number(pick.dataset.cuSelect),e.detail===0);return;}const b=e.target.closest('[data-cu-action]');if(!b)return;const h=heroes[selected],act=b.dataset.cuAction;if(act==='gallery'){openHeroGallery(h[0]);return;}if(act==='compare'){foxClubJump('fox-hero-compare');return;}if(busy)return;busy=true;b.setAttribute('aria-busy','true');try{const ok=await foxUserRepository.toggle(act==='favorite'?'heroFavorite':'heroFollow',act==='favorite'?h[1]:h[0]);if(ok&&route()==='characters'){if(b.isConnected&&heroes[selected]===h){
+ const favorite=act==='favorite',on=foxUserRepository.has(favorite?'heroFavorite':'heroFollow',favorite?h[1]:h[0]);
+ b.setAttribute('aria-pressed',String(on));
+ b.textContent=favorite?(on?'♥ В фаворитах':'♡ Фаворит'):(on?'✓ Вы подписаны':'+ Следить');
+ b.closest('[data-cu-stage]').querySelector('.cu-status').textContent='';
+}}else if(!ok&&b.isConnected){const status=b.closest('[data-cu-stage]').querySelector('.cu-status');status.textContent='Не удалось сохранить изменение.';}}catch{if(b.isConnected)b.closest('[data-cu-stage]').querySelector('.cu-status').textContent='Не удалось сохранить изменение.';}finally{busy=false;b.removeAttribute('aria-busy');}});
  document.addEventListener('keydown',e=>{const b=e.target.closest('[data-cu-select]');if(!b||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;e.preventDefault();const n=Number(b.dataset.cuSelect);select(e.key==='Home'?0:e.key==='End'?heroes.length-1:(n+(['ArrowRight','ArrowDown'].includes(e.key)?1:heroes.length-1))%heroes.length,true);});
  let swipe=null;document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&e.target.closest('.cu-art'))swipe={id:e.pointerId,x:e.clientX,y:e.clientY};},{passive:true});document.addEventListener('pointercancel',()=>swipe=null,{passive:true});document.addEventListener('pointerup',e=>{const st=swipe;swipe=null;if(!st||st.id!==e.pointerId||!e.target.closest('.cu-art'))return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5)select((selected+(dx<0?1:heroes.length-1))%heroes.length);},{passive:true});
  

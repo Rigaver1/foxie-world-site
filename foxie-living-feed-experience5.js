@@ -56,7 +56,7 @@ function paintOneActions(root){
  setText(view.querySelector('.lf-engage-count'),s?s.comments:'—');
 }
 function actionsInFeed(){return document.querySelectorAll('#lf2 [data-feed-engage-post]');}
-function paintEngagement(){for(const root of actionsInFeed())paintOneActions(root);}
+function paintEngagement(id){for(const root of actionsInFeed())if(!id||root.dataset.feedEngagePost===id)paintOneActions(root);}
 function postStatus(id,msg){
  for(const root of actionsInFeed()){
   if(root.dataset.feedEngagePost!==id)continue;
@@ -222,7 +222,7 @@ async function doLike(id,button){
  if(engageBusy.has(id))return;
  if(!account()?.isSignedIn?.()){loginFor(button);return;}
  const epoch=engageAccount,version=currentVersion(id)+1;
- engageBusy.add(id);engageVersion.set(id,version);paintEngagement();postStatus(id,'');
+ engageBusy.add(id);engageVersion.set(id,version);paintEngagement(id);postStatus(id,'');
  try{
   let before=engagement.get(id);
   if(!before){
@@ -234,7 +234,7 @@ async function doLike(id,button){
   const next=await engageRequest('like',{postId:id,liked:!before.liked});
   if(epoch!==engageAccount)return;
   if(!validSummary(next,id))throw Error('Unconfirmed Feed like');
-  if(currentVersion(id)===version){rememberSummary(next,id);paintEngagement();}
+  if(currentVersion(id)===version){rememberSummary(next,id);paintEngagement(id);}
   else{engagement.delete(id);summaryAsked.delete(id);scheduleEngagement();}
  }catch(e){
   if(epoch===engageAccount){
@@ -242,7 +242,7 @@ async function doLike(id,button){
    // Reconcile an unknown write result before allowing the next toggle.
    engagement.delete(id);summaryAsked.delete(id);scheduleEngagement();
   }
- }finally{if(epoch===engageAccount){engageBusy.delete(id);paintEngagement();}}
+ }finally{if(epoch===engageAccount){engageBusy.delete(id);paintEngagement(id);}}
 }
 document.addEventListener('click',e=>{
  const button=e.target.closest?.('[data-feed-engage]');
