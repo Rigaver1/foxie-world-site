@@ -120,6 +120,7 @@
   function gallery(){
     rows=result();const list=artList();const src=S.studioDesignSlots?.['gallery.hero'];const banner=foxStudioDesignValid('gallery.hero',src)?src:A.hero;
     return `<div class="fm3-gallery ob-gallery"><div class="ob-banner"><img data-fui-image="gallery.hero" src="${foxieAppearanceBlank}" alt="FOXIE WORLD" decoding="async"></div>
+      ${window.foxieGalleryPacks?.galleryBanner?.()||''}
       <div class="ob-intro"><h1>Мир в иллюстрациях</h1><p>Любимые героини. Новые образы.</p></div><div data-gallery-manage-mount></div>
       <form class="ob-search" data-g-search><button type="submit" aria-label="Найти">${I('search')}</button><input type="search" name="query" aria-label="Найти иллюстрацию" placeholder="Найти иллюстрацию" value="${esc(state.q)}" maxlength="120"><button type="button" data-g-action="filters" aria-label="Настройки галереи" aria-controls="ob-gallery-settings" aria-expanded="${state.settings}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h8m4 0h6M3 12h3m4 0h11M3 19h12m4 0h2M11 3v4M6 10v4M15 17v4"/></svg></button></form>
       ${settingsMarkup(list)}

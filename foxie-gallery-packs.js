@@ -429,7 +429,41 @@ window.addEventListener('foxie:feed-account-change',()=>feedLikes.clear());
 function packHeart(a){
  return `<div class="lf-actions"><button type="button" data-fx-pack-like="${a.packId}" aria-label="Нравится" aria-pressed="${feedLikes.get(a.packId)??a.liked??false}"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8"><path d="M12 21 3.5 12.4C-2 6.5 6 0 12 6.1 18 0 26 6.5 20.5 12.4Z"/></svg><span>${Number.isInteger(a.likes)?a.likes:''}</span></button></div>`;
 }
+// The public list also contains pinned collections. Publication time, not
+// pinning, edits or the reader's current filters, determines this feature.
+function galleryBanner(){
+ const now=Date.now();
+ let current,latest=-Infinity;
+ for(const p of cache||[]){
+  const time=Date.parse(p.publishedAt);
+  if(time>latest&&time<=now&&frameTitle(p.title,p.id)){
+   current=p;latest=time;
+  }
+ }
+ if(!current)return '';
+ const {id,covers,title,description,count,videoCount}=current;
+ const art=[covers?.gallery,covers?.default].find(c=>safePath(c?.path));
+ const soft=art&&(art.blurred||teaserPath(art.path));
+ const name=frameTitle(title,id);
+ const words=name.split(/\s+/);
+ const last=words.pop();
+ const copy=frameTitle(description,id)||mediaCount(count,videoCount);
+ const size=name.length>40?'long':name.length>16?'medium':'short';
+ const position=axis=>Number.isFinite(axis)&&axis>=0&&axis<=100?axis:50;
+ const crop=art&&art.y!==50&&Number.isFinite(art.y)?'--pack-y:'+position(art.y)+'%;':'';
+ return `<a class="pack-midnight" href="${esc(packLink(id))}" data-popen="${id}" data-length="${size}" aria-label="Смотреть коллекцию «${esc(name)}»">
+  ${art?`<img class="pack-midnight-art" data-pack-img alt="" decoding="async" fetchpriority="high" src="${safePath(art.path)}" style="--pack-x:${position(art.x)}%;${crop}" ${soft?'data-soft':''}>`:''}
+  <span class="pack-midnight-copy">
+   <span class="pack-midnight-kicker">Новая коллекция · Midnight</span>
+   <span class="pack-midnight-name">${words.length?esc(words.join(' '))+' ':''}<em>${esc(last)}</em></span>
+   <span class="pack-midnight-text">${esc(copy)}</span>
+   <span class="pack-midnight-action">Смотреть коллекцию <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg></span>
+  </span>
+  <span class="pack-midnight-meta">FOXIE STUDIO / MIDNIGHT</span>
+ </a>`;
+}
 window.foxieGalleryPacks=Object.freeze({
+ galleryBanner,
  galleryRecords(){return (cache??[]).map(p=>({id:'pack-'+p.id,packId:p.id,galleryPack:true,kind:'arts',title:p.title,desc:p.description,
   publishedAt:Date.parse(p.publishedAt)||0,heroes:(p.heroes??[]).map(h=>heroNames[h]).filter(Boolean),collection:p.title,
   access:p.hasClub&&!p.hasFree?'club':'free',hasClub:!!p.hasClub,hasFree:!!p.hasFree,poster:p.covers.gallery,count:p.count,videoCount:p.videoCount}));},
@@ -797,6 +831,14 @@ dialog.addEventListener('cancel',e=>{e.preventDefault();if(!dismissStudioPreview
  new MutationObserver(ping).observe(root,{childList:true,subtree:true});
  addEventListener('hashchange',()=>{if(dialog.open)close();ping();try{const p=JSON.parse(sessionStorage.getItem('fox-pack-return'));if(p?.id&&(route()==='gallery'||route()===p.origin)){sessionStorage.removeItem('fox-pack-return');openPack(p.id,null,p.focus??(p.art?{id:p.art}:null));}}catch{}});
  for(const type of ['foxie:club-session-cleared','foxie:feed-account-change','foxie:club-access-changed','foxie:club-status-confirmed'])addEventListener(type,()=>{if(studio&&!admin())close();else if(viewId&&viewer?.open)openPack(viewId,opener,currentFocus(),info);ping();});
+ // Refresh an open gallery without polling other routes or interrupting edits.
+ function checkGallery(){
+  if(route()==='gallery'&&!document.hidden&&!viewer?.open&&!dialog.open&&
+    !document.activeElement?.matches('input,textarea,select,[contenteditable=true]'))refresh();
+ }
+ addEventListener('hashchange',checkGallery);
+ setInterval(checkGallery,60000);
+ document.addEventListener('visibilitychange',checkGallery);
  addEventListener('focus',()=>refresh());
  addEventListener('online',()=>{if(['home','gallery','feed'].includes(route())){failures=0;refresh(true);}});
  addEventListener('foxie:studio-public-change',()=>refresh(true));
