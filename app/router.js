@@ -27,7 +27,7 @@
   ],
   "studio": [
     "./app/pages/studio.js?v=routes1",
-    "./foxie-club-members.js?v=manual2",
+    "./foxie-club-members.js?v=owners1",
     "./foxie-studio-news.js?v=sion1",
     "./foxie-mobile-preview.js?v=1",
     "./foxie-studio-media.js?v=1",
@@ -35,7 +35,7 @@
     "./foxie-studio-content.js?v=content3",
     "./foxie-mobile-preview.css?v=1",
     "./foxie-interface-editor.css?v=stage1",
-    "./foxie-club-members.css?v=vkreset1",
+    "./foxie-club-members.css?v=owners1",
     "./foxie-studio-news.css?v=1",
     "./foxie-studio-shell.css?v=3",
     "./foxie-gallery-packs.css?v=midnightGallery1",

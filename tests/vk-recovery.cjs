@@ -133,18 +133,26 @@ async function run(){
     return r.fulfill({contentType:'text/html',body:'<script>location.replace('+JSON.stringify(callback)+')</script>'});
    }
    if(u.origin!==origin)return r.abort();
-   if(p==='/')return r.fulfill({contentType:'text/html; charset=utf-8',body:`<div id="app"><div id="foxie-account-studio-note"></div></div><script>
-    window.foxieStudioPublic=true;window.foxieAccount={isAdmin:()=>true,recoveryAdmin:(op,id,inv)=>studio(op,inv),
-    studioRequest:async()=>Response.json({items:[{id:'${target}',name:'Reader',registeredAt:null,emailHint:null,editable:true,version:1,tier:0,activeTier:0,expiresAt:null}],nextCursor:null})};</script><script src="/foxie-club-members.js"></script>`});
+   if(p==='/')return r.fulfill({contentType:'text/html; charset=utf-8',body:`<link rel="stylesheet" href="/foxie-club-members.css"><div id="app"><div id="foxie-account-studio-note"></div></div><script>
+    window.foxieStudioPublic=true;window.foxieAccount={isAdmin:()=>true,recoveryAdmin:(op,id,inv)=>id==='${target}'?studio(op,inv):Promise.resolve({}),
+    studioRequest:async()=>Response.json({items:[{id:'${id(4)}',name:'Adjacent',registeredAt:null,emailHint:null,editable:true,version:1,tier:0,activeTier:0,expiresAt:null},{id:'${target}',name:'Reader',registeredAt:null,emailHint:null,editable:true,version:1,tier:0,activeTier:0,expiresAt:null}],nextCursor:null})};</script><script src="/foxie-club-members.js"></script>`});
    return r.fulfill({path:'.'+p+(p.endsWith('/')?'index.html':'')});
   });
   await page.goto(origin+'/#admin');
-  await page.click('[data-club-members]');await page.click('.fox-member-recovery summary');
+  await page.click('[data-club-members]');await page.getByText('Код для Adjacent',{exact:true}).click();
+  await page.getByText('Код для Reader',{exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('.fox-member-recovery[open]').length===1);
+  assert.equal(await page.locator('.fox-member-head + .fox-member-recovery[open]').count(),1);
   page.on('dialog',d=>d.accept());
   await page.getByText('Сгенерировать код на 24 часа').click();
   const input=page.getByRole('textbox',{name:'Одноразовый код восстановления'});
   await input.waitFor();
   const code=await input.inputValue();
+  const active=page.locator('li:has(.fox-member-recovery[open])');
+  assert.equal(await active.locator('strong').innerText(),'Reader');
+  assert.equal(await active.locator('.fox-code-owner').innerText(),'Reader · ID '+target.slice(0,8));
+  assert.equal(await active.getByText('Копировать код для Reader').count(),1);
+  assert(await active.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   await page.goto(origin+'/recover/');await page.waitForSelector('#code');
   await page.fill('#code','0'.repeat(40));
   await page.fill('#password','offline-test-only');await page.fill('#repeat','offline-test-only');

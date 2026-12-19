@@ -12,7 +12,7 @@
 #foxie-club-members{width:min(42rem,calc(100vw - 1.5rem))}
 #foxie-club-members [data-buttons]{display:flex;flex-wrap:wrap;gap:.45rem}
 #foxie-club-members [data-list]{list-style:none;padding:0;display:grid;gap:.6rem}
-#foxie-club-members [data-list]>li{min-width:0;background:#1f2936;border:1px solid #536274;border-radius:.65rem;padding:.7rem;overflow-wrap:anywhere}
+#foxie-club-members [data-list] .fox-member-group>ul>li{min-width:0;background:#1f2936;border:1px solid #536274;border-radius:.65rem;padding:.7rem;overflow-wrap:anywhere}
 #foxie-club-members [data-list] p{font-size:.875rem}
 #foxie-club-members [data-list] p:first-of-type{color:#c8d3e2}
 #foxie-club-members [data-list] button{padding-inline:.65rem}
@@ -24,3 +24,18 @@
 #foxie-club-members .fox-member-recovery{border-top:1px solid #ffffff20;margin-top:12px;padding-top:6px;color:#dfd3e6}
 #foxie-club-members .fox-member-recovery summary{cursor:pointer;color:#ffc1df;font-weight:650;padding:12px 0}
 #foxie-club-members .fox-member-recovery button{margin:5px 5px 0 0}
+
+#foxie-club-members .fox-member-group>ul{display:grid;gap:18px;list-style:none;padding:0;margin:0;min-width:0;grid-template-columns:minmax(0,1fr)}
+#foxie-club-members [data-list] .fox-member-group>ul>li{padding:16px;border:1px solid #ffffff36;border-radius:18px;background:#201b2b;box-shadow:0 6px 16px #0002}
+#foxie-club-members [data-list] .fox-member-group>ul>li:has(.fox-member-recovery[open]){border-color:#ffb6d6;box-shadow:0 0 0 2px #ffb6d622}
+#foxie-club-members .fox-member-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+#foxie-club-members .fox-member-head strong{font-size:1.2rem;color:#fff;overflow-wrap:anywhere;unicode-bidi:isolate}
+#foxie-club-members .fox-member-head span{font:13px monospace;color:#d4c6de}
+#foxie-club-members .fox-member-recovery{border:1px solid #ffbad536;border-radius:12px;background:#362636;padding:0 12px;margin:9px 0 14px;overflow-wrap:anywhere}
+#foxie-club-members .fox-member-recovery>summary{min-height:44px;box-sizing:border-box}
+#foxie-club-members .fox-code-body{padding-bottom:10px}
+#foxie-club-members .fox-code-body input{font-family:monospace;background:#160f1d;cursor:text}
+#foxie-club-members .fox-code-body input+button{display:block;width:100%;background:#ffc3dc;color:#281526;font-weight:700;overflow-wrap:anywhere;margin:8px 0}
+#foxie-club-members .fox-code-body .fox-code-owner{color:#fff;font-weight:700}
+#foxie-club-members .fox-code-body button{max-width:100%;overflow-wrap:anywhere}
+#foxie-club-members .fox-code-body details summary{font-size:.875rem;color:#d5c6db}

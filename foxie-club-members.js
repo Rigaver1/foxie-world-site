@@ -54,7 +54,10 @@ function newest(a,b){return registered(a)===registered(b)?(b.id>a.id?1:b.id<a.id
 function subscribed(x){return (x.subscriptionTier??x.activeTier)>0;}
 function recoveryPanel(x){
  const box=document.createElement('details'),heading=document.createElement('summary'),body=document.createElement('div');
- box.className='fox-member-recovery';heading.textContent='Восстановление пароля';
+ const owner=display(x)+' · ID '+x.id.slice(0,8);
+ box.className='fox-member-recovery';heading.textContent='Код для '+display(x);
+ heading.setAttribute('aria-label','Код для '+owner);
+ body.className='fox-code-body';
  box.append(heading,body);
  let pending=false;
  const line=text=>{const p=document.createElement('p');p.textContent=text;body.append(p);return p;};
@@ -69,18 +72,19 @@ function recoveryPanel(x){
    line(data.used?'Одноразовый код использован · '+dateText(data.used):!data.expires?'Нет активного кода':
      Date.parse(data.expires)<=Date.now()?'Код истёк':'Одноразовый код действует до '+dateText(data.expires));
    if(data.code&&/^[a-f0-9]{5}(-[a-f0-9]{5}){7}$/.test(data.code)){
-    line('Отправьте только владельцу аккаунта. Вход → Войти по коду Studio. Скопируйте код до закрытия карточки.');
+    line(owner).className='fox-code-owner';
     const input=document.createElement('input');input.readOnly=true;input.setAttribute('aria-label','Одноразовый код восстановления');
-    input.value=data.code;body.append(input);
-    button('Копировать код',async e=>{
+    input.value=data.code;input.autocomplete='off';input.onclick=()=>input.select();body.append(input);
+    button('Копировать код для '+display(x),async e=>{
      const b=e.currentTarget;
      if(Date.parse(data.expires)<=Date.now())return run('manual_status');
-     try{await navigator.clipboard.writeText(input.value);b.textContent='Скопировано';}
+     try{await navigator.clipboard.writeText(input.value);b.textContent='Скопирован код для '+display(x);}
      catch{input.focus();input.select();b.textContent='Скопируйте выделенный код';}
     });
+    line('Код виден до закрытия или обновления карточки. Отправьте его только владельцу.');
    }
    button('Сгенерировать код на 24 часа',()=>{
-    if(confirm('Вы подтвердили, что обращается владелец аккаунта «'+display(x)+'»? Новый код заменит предыдущий.'))run('manual_issue');
+    if(confirm('Выдать код для '+owner+'?\n\nСверьте ник и ID с получателем. Код открывает доступ к этому аккаунту. Предыдущий код перестанет действовать.'))run('manual_issue');
    });
    if(!data.used&&Date.parse(data.expires)>Date.now())button('Аннулировать код',()=>{
     if(confirm('Аннулировать одноразовый код пользователя «'+display(x)+'»?'))run('manual_revoke');
@@ -114,13 +118,19 @@ function recoveryPanel(x){
    button('Обновить',()=>run('manual_status'));
   }finally{pending=false;}
  }
- box.ontoggle=()=>{if(box.open)run('manual_status');else body.replaceChildren();};
+ box.ontoggle=()=>{
+  if(!box.open){body.replaceChildren();return;}
+  for(const other of list.querySelectorAll('.fox-member-recovery[open]')){
+   if(other!==box){other.open=false;other.lastElementChild.replaceChildren();}
+  }
+  run('manual_status');
+ };
  return box;
 }
 function memberRow(x){
  const row=document.createElement('li');
  const title=document.createElement('strong');title.textContent=display(x);
- const identity=document.createElement('p');identity.textContent=[x.name?x.emailHint:null,'ID '+x.id.slice(0,8),!x.editable?'Аккаунт не подтверждён':null].filter(Boolean).join(' · ');
+ const identity=document.createElement('p');
  const info=document.createElement('p'),parts=[];
  if(x.subscriptionTier)parts.push('VK Donut · '+tiers[x.subscriptionTier]);
  if(x.activeTier)parts.push((x.subscriptionTier===undefined?'':'Ручной доступ · ')+tiers[x.activeTier]+(x.expiresAt?' до '+dateText(x.expiresAt):''));
@@ -129,7 +139,13 @@ function memberRow(x){
  const joined=document.createElement('p');joined.className='fox-member-registered';joined.append('Регистрация: ');
  if(x.registeredAt){const time=document.createElement('time');time.dateTime=x.registeredAt;time.textContent=dateText(x.registeredAt);joined.append(time);}
  else joined.append('дата недоступна');
- row.append(title,identity,joined,info);
+ const head=document.createElement('div');head.className='fox-member-head';
+ const shortId=document.createElement('span');shortId.textContent='ID '+x.id.slice(0,8);
+ head.append(title,shortId);row.append(head);
+ if(x.editable)row.append(recoveryPanel(x));
+ identity.textContent=[x.name?x.emailHint:null,!x.editable?'Аккаунт не подтверждён':null].filter(Boolean).join(' · ');
+ if(identity.textContent)row.append(identity);
+ row.append(joined,info);
  if(x.editable){
   const actions=document.createElement('div');actions.dataset.buttons='';
   for(const v of x.tier?[1,2,3,0]:[1,2,3]){
@@ -138,7 +154,7 @@ function memberRow(x){
    b.setAttribute('aria-label',(v?'Выдать '+tiers[v]:'Снять доступ')+' · '+display(x));
    b.addEventListener('click',()=>selectMember(x,v,b));actions.append(b);
   }
-  row.append(actions,recoveryPanel(x));
+  row.append(actions);
  }
  return row;
 }
