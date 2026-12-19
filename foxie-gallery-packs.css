@@ -34,6 +34,11 @@ dialog.foxpack-view{width:min(1100px,100%);max-height:100dvh;background:#0b0a10}
 #lf2 .pack-feed-cover .pack-cover{aspect-ratio:auto}
 #lf2 .pack-feed-cover .pack-cover:not(:has(img:not([hidden]))){min-height:180px}
 #lf2 .pack-feed-cover .pack-cover img{display:block;width:100%;height:auto;max-height:none;aspect-ratio:auto 2/3;object-fit:contain}
+#lf2 .pack-feed-cover .pack-video-cover{max-width:none;aspect-ratio:auto}
+#lf2 .pack-feed-cover .pack-video-cover > :is(img,video:not([hidden])){
+ position:relative;display:block;width:100%;height:auto;aspect-ratio:auto var(--cover-ratio)
+}
+#lf2 .pack-feed-cover .pack-video-cover:has(> video:not([hidden])) > img{display:none}
 .fm3-collection-view .pack-native-teaser{filter:blur(clamp(12px,4.2vw,28px))!important;image-rendering:auto;opacity:.82}
 .fm3-collection-view .fm3-film .pack-cover{display:block;width:100%;height:100%}
 .fm3-collection-view .fm3-film img[data-pack-allowed]:not([src]){visibility:hidden}
@@ -147,8 +152,6 @@ html body .fm3-view-dialog .fm3-stage>video[data-fox-pack-video]{position:absolu
   & [data-fox-video-home] .pack-card:only-child > :first-child, & .pack-shelf .pack-card:only-child > :first-child {grid-row:1/5}
   & .fx44-home-wrap > .section:has(.feed-grid) {min-height:0;margin-block:12px}
   & #lf2 .lf-main {max-width:620px}
-  & #lf2 .pack-feed-cover .pack-cover img {max-height:68vh;object-fit:contain}
-  & #lf2 .lf-post .pack-video-cover {max-height:62vh}
   & .fox-club3-promo {display:grid!important;grid-template-columns:1fr 1fr;align-items:center;position:relative;min-height:0!important;height:clamp(320px,26vw,400px)!important;padding:0!important;overflow:hidden}
   & .fox-club3-promo > .bd-club-art {position:absolute!important;inset:0;width:100%!important;height:100%!important;object-fit:cover;object-position:center}
   & .fox-club3-promo > .bd-club-copy {position:relative;grid-column:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:12px;z-index:1;width:100%;padding:24px 5vw;background:linear-gradient(90deg,#09070bf5,transparent);height:100%;min-width:0}

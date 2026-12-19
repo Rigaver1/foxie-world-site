@@ -171,12 +171,16 @@ function stopCard(){
 function pickCard(){
  cardFrame=0;
  if(document.hidden||view||!fullCardRoute()||matchMedia('(prefers-reduced-motion: reduce)').matches){stopCard();return;}
+ const feed=location.hash==='#feed',height=innerHeight;
  let best=null,score=-Infinity;
- for(const [node,ratio] of visibleCards){
+ for(const [node,observedRatio] of visibleCards){
   if(!node.isConnected){visibleCards.delete(node);continue;}
-  if(ratio<.35)continue;
+  if(!feed&&observedRatio<.35)continue;
   const r=node.getBoundingClientRect();
-  const next=ratio-Math.abs(r.y+r.height/2-innerHeight/2)/Math.max(innerHeight,1)*.25;
+  // A full-width portrait can be taller than the viewport in the feed.
+  const ratio=feed?(Math.min(r.bottom,height)-Math.max(r.top,0))/Math.max(1,Math.min(r.height,height)):observedRatio;
+  if(ratio<.35)continue;
+  const next=ratio-Math.abs(r.y+r.height/2-height/2)/Math.max(height,1)*.25;
   if(next>score){best=node;score=next;}
  }
  const row=best&&select(best.dataset.foxMedia);
