@@ -69,10 +69,27 @@ function releaseStudio(){
  previews.clear();previewJobs.clear();fresh.clear();
 }
 const imageBytes=1280*1024;
+const imageMaxEdge=1600;
 const hashOK=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+function webpEncoder(bitmap){
+ return (cap,quality)=>{
+  const ratio=Math.min(1,cap/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+  const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='#101016';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.imageSmoothingQuality='high';ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  return new Promise((ok,no)=>canvas.toBlob(b=>b?.type==='image/webp'?ok(b):no(Error('Браузер не смог подготовить WebP.')),'image/webp',quality));
+ };
+}
+async function displayWebp(make){
+ for(const [cap,quality] of [[imageMaxEdge,.9],[imageMaxEdge,.8],[1400,.75],[1100,.7]]){
+  const image=await make(cap,quality);
+  if(image.size<=imageBytes)return image;
+ }
+ throw Error('Файл не поместился в лимит после обработки.');
+}
 async function publicCoverFiles(id,style){
  const art=arts.get(id);
- let source=coverSources.get(id);
+ const chosen=coverSources.get(id);
+ let source=chosen;
  if(!source&&art?.upload){const cached=previews.get(id);source=cached?await (await fetch(cached)).blob():await call('studio-image/'+id,undefined,true);}
  else if(!source&&art?.tier>0)source=await account().clubPreview(id);
  else if(!source){
@@ -82,16 +99,11 @@ async function publicCoverFiles(id,style){
  }
  const bitmap=await createImageBitmap(source);
  try{
-  const make=(cap,quality)=>{
-   const ratio=Math.min(1,cap/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');
-   canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
-   const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='#101016';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.imageSmoothingQuality='high';ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-   return new Promise((ok,no)=>canvas.toBlob(b=>b?.type==='image/webp'?ok(b):no(Error('Не удалось подготовить WebP для обложки.')),'image/webp',quality));
-  };
+  const make=webpEncoder(bitmap);
   const fd=new FormData();fd.set('soft',await make(22,.6),'soft.webp');
   if(style==='clear'){
-   const sharp=await make(640,.83);
-   fd.set('sharp',sharp.size<=256*1024?sharp:await make(480,.76),'cover.webp');
+   const canReuse=!chosen&&source.type==='image/webp'&&source.size<=imageBytes&&Math.max(bitmap.width,bitmap.height)<=imageMaxEdge;
+   fd.set('sharp',canReuse?source:await displayWebp(make),'cover.webp');
   }
   return fd;
  }finally{bitmap.close();}
@@ -122,15 +134,8 @@ async function decode(file){
    local=URL.createObjectURL(file);bitmap=new Image();bitmap.src=local;await bitmap.decode();
   }
   if(Math.min(bitmap.width,bitmap.height)<8)throw Error('Изображение слишком маленькое.');
-  const make=(cap,quality)=>{
-   const ratio=Math.min(1,cap/Math.max(bitmap.width,bitmap.height)),canvas=document.createElement('canvas');
-   canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
-   const ctx=canvas.getContext('2d',{alpha:false});ctx.fillStyle='#101016';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.imageSmoothingQuality='high';ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-   return new Promise((ok,no)=>canvas.toBlob(b=>b?.type==='image/webp'?ok(b):no(Error('Браузер не смог подготовить WebP.')),'image/webp',quality));
-  };
-  let display;
-  for(const [cap,q] of [[1600,.9],[1600,.8],[1400,.75],[1100,.7]]){display=await make(cap,q);if(display.size<=imageBytes)break;}
-  if(!display||display.size>imageBytes)throw Error('Файл не поместился в лимит после обработки.');
+  const make=webpEncoder(bitmap);
+  const display=await displayWebp(make);
   const teaser=await make(22,.6);
   return {display,teaser};
  }finally{if(local)URL.revokeObjectURL(local);bitmap?.close?.();}
@@ -173,7 +178,7 @@ function syncOrder(){
   if(order)thumb.setAttribute('aria-pressed',String(!!n));else thumb.removeAttribute('aria-pressed');
   thumb.setAttribute('aria-label',(order?(n?'Снять номер '+n+': ':'Выбрать: '):'Посмотреть: ')+title);
  }
- if(order)for(const el of dialog.querySelectorAll('[data-pcover-source],[data-pfiles],[data-padd],[data-pretry],[data-pmove],[data-premove],button[value=draft],button[value=published],button[value=archived], [data-ptransition],[data-pvideo-files],[data-pshift],[data-pvideo-remove], [data-parchive]'))el.disabled=true;
+ if(order)for(const el of dialog.querySelectorAll('[data-pcover-source],[data-pcover-refresh],[data-pfiles],[data-padd],[data-pretry],[data-pmove],[data-premove],button[value=draft],button[value=published],button[value=archived], [data-ptransition],[data-pvideo-files],[data-pshift],[data-pvideo-remove], [data-parchive]'))el.disabled=true;
 }
 function beginOrder(id){
  if(!orderAvailable())return;
@@ -659,6 +664,7 @@ function studioPaint(){
    const item=g&&arts.get(g.id),img=item&&!item.upload&&(item.tier>0?artEndpoint+'artworks/'+g.id+'/teaser':artEndpoint+'artworks/'+g.id+'/preview');
    return `<fieldset><legend>${name}</legend>${item?.upload?`<img class="pack-crop" data-private-preview="${g.id}" data-surface="${k}" style="object-position:${g.x}% ${g.y}%" alt="">`:img?`<img class="pack-crop" data-surface="${k}" src="${img}" style="object-position:${g.x}% ${g.y}%" alt="" data-pack-img>`:''}
    <select data-pcover="${k}" aria-label="Кадр: ${name}"><option value="">${k==='default'?'Первый арт':'Общая обложка'}</option>${d.items.map((a,i)=>`<option value="${a.id}" ${f?.id===a.id?'selected':''}>${esc(editorTitle(a)||'Кадр '+(i+1))}</option>`).join('')}</select>
+   ${d.coverStyle==='clear'&&g&&hashOK(d.coverMedia?.[g.id]?.sharp)?`<button type="button" data-pcover-refresh="${g.id}">Обновить обложку из этого арта</button>`:''}
    ${d.coverStyle&&g?`<details class="pack-cover-source"><summary>${coverSources.has(g.id)?'Файл обложки выбран':'Выбрать файл кадра при необходимости'}</summary><label class="pack-field">Файл того же кадра<input type="file" data-pcover-source="${g.id}" accept="image/jpeg,image/png,image/webp"></label></details>`:''}
    ${f&&(d.coverStyle!=='clear'||k==='home'||k==='default')?`<label class="pack-field">По горизонтали<input type="range" min="0" max="100" value="${f.x}" data-ppos="${k}:x"></label><label class="pack-field">По вертикали<input type="range" min="0" max="100" value="${f.y}" data-ppos="${k}:y"></label>`:''}</fieldset>`;
  }).join('');
@@ -680,7 +686,7 @@ function studioPaint(){
  return `<li class="pack-studio-item">${studioThumbnail(a,i)}<div class="pack-studio-item-fields"><strong>${pos+1}. ${esc(editorTitle(a)||'Без названия')}</strong>${`<label class="pack-field">Название кадра (необязательно)<input data-ptitle="${i}" value="${esc(editorTitle(a))}" maxlength="90" placeholder="Можно оставить пустым"></label>`}<div class="pack-row"><button type="button" data-pstudio-frame="${i}">Посмотреть</button>${movement}<button type="button" data-premove="${i}">Убрать</button></div>${d.mode==='mixed'?'<select data-part-tier="'+i+'" aria-label="Уровень арта">'+opts(a.tier,arts.get(a.id)?.tier??0)+'</select>':''}</div></li>`;}).join('')}</ol>
  <div data-pack-catalogue>${catalogueMarkup(d)}</div>${warning}</fieldset>
  <fieldset><legend>Героини коллекции</legend><div class="pack-row">${Object.entries(heroNames).map(([id,name])=>`<label ${window.FoxRoster?.shown(id)===false?'style="display:none"':''}><input type="checkbox" data-phero="${id}" ${(d.heroes??[]).includes(id)?'checked':''}> ${name}</label>`).join('')}</div><small>Коллекция попадёт в фильтры выбранных героинь, а также героинь уже опубликованных артов внутри.</small></fieldset>
- <h3>Обложки витрин</h3><label class="pack-field">Вид обложек для всех<select name="coverStyle"><option value="" ${d.coverStyle?'':'selected'}>Как сейчас</option><option value="blur" ${d.coverStyle==='blur'?'selected':''}>Размытые</option><option value="clear" ${d.coverStyle==='clear'?'selected':''}>Чёткие, целиком</option></select></label><p class="pack-desc">Для Главной, Ленты и Галереи. Чёткая обложка видна всем, но платный кадр в просмотрщике останется закрытым.</p><div class="pack-fields ${d.coverStyle==='clear'?'pack-studio-covers-clear':d.coverStyle==='blur'?'pack-studio-covers-blur':''}">${covers}</div><div class="pack-row"><label><input type="checkbox" name="pin" ${d.pin?'checked':''}> Закрепить на Главной</label><label><input type="checkbox" name="popular" ${d.popular?'checked':''}> Участвует в «Популярных»</label></div>
+ <h3>Обложки витрин</h3><label class="pack-field">Вид обложек для всех<select name="coverStyle"><option value="" ${d.coverStyle?'':'selected'}>Как сейчас</option><option value="blur" ${d.coverStyle==='blur'?'selected':''}>Размытые</option><option value="clear" ${d.coverStyle==='clear'?'selected':''}>Чёткие, целиком</option></select></label><p class="pack-desc">Для Главной, Ленты и Галереи. Чёткая обложка (до ${imageMaxEdge} пикселей по длинной стороне) видна всем. Доступ к платному кадру в просмотрщике по подписке.</p><div class="pack-fields ${d.coverStyle==='clear'?'pack-studio-covers-clear':d.coverStyle==='blur'?'pack-studio-covers-blur':''}">${covers}</div><div class="pack-row"><label><input type="checkbox" name="pin" ${d.pin?'checked':''}> Закрепить на Главной</label><label><input type="checkbox" name="popular" ${d.popular?'checked':''}> Участвует в «Популярных»</label></div>
  <div class="pack-row">${!saved?'<button name="result" value="draft">Сохранить черновик</button>':''}<button name="result" value="${draft?'draft':saveValue}" class="pack-primary">${saveLabel}</button>${draft?'<button name="result" value="published" type="submit">Опубликовать</button>':''}</div></form>`,true);
  if(uploading||studioBusy){for(const x of dialog.querySelectorAll('input,textarea,select,button:not([data-pclose])'))x.disabled=true;}
  paintPreviews();paintStudioThumbnails();syncOrder();
@@ -730,6 +736,13 @@ document.addEventListener('click',async e=>{
  if('parchiveCancel' in d){archiveAsk=false;return studioPaint();}
  if(!model)return;
  const data=model.data;
+ if(d.pcoverRefresh){
+  const id=d.pcoverRefresh;
+  if(order||data.coverStyle!=='clear'||!hashOK(data.coverMedia?.[id]?.sharp))return;
+  const surface=b.closest('fieldset').querySelector('[data-pcover]').dataset.pcover;
+  delete data.coverMedia[id];studioPaint();$(`[data-pcover="${surface}"]`,dialog)?.focus({preventScroll:true});
+  return alert('Обложка обновится из выбранного арта при сохранении коллекции. Можно также выбрать файл кадра.',true);
+ }
  if(d.pvideoPreview)return studioVideo(data.videoSlots?.find(v=>v.id===d.pvideoPreview),b);
  if(d.pvideoRemove){if(order)return;data.videoSlots=data.videoSlots?.filter(v=>v.id!==d.pvideoRemove);saveMixedRefs(data,mixedRefs(data));return studioPaint();}
  if(d.pshift){
