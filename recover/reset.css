@@ -12,3 +12,13 @@ button:disabled{opacity:.55}
 a{display:block;text-align:center;margin-top:24px;color:#ffc7e6}
 
 [hidden]{display:none!important}
+
+#receipt{width:min(440px,94vw);padding:clamp(18px,5vw,30px);border:1px solid #ffffff30;border-radius:24px;color:inherit;background:#21192c;max-height:92dvh;overflow:auto}
+#receipt::backdrop{background:#090610db;backdrop-filter:blur(6px)}
+#receipt h2{margin:0;line-height:1.15}
+.pair{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap}
+.pair input{min-width:0;flex:1 1 130px}
+.pair button,#reveal{font-size:14px;background:#42304b;color:#ffd2e7;padding:10px;margin-top:6px;border-radius:12px}
+.pair button{width:auto;flex:1 0 auto}
+#feedback{font-size:14px;margin:8px 0 0;color:#ffcae5}
+#receipt button:focus-visible{outline:2px solid white;outline-offset:2px}

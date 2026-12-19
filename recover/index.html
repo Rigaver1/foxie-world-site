@@ -4,13 +4,12 @@
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://msrbkztfdemgntujpygh.supabase.co; base-uri 'none'; form-action 'none'">
 <title>Восстановление пароля · FOXIE</title>
-<link rel="stylesheet" href="./reset.css?v=manual1"><script defer src="./reset.js?v=manual2"></script>
+<link rel="stylesheet" href="./reset.css?v=receipt1"><script defer src="./reset.js?v=receipt1"></script>
 </head><body><main>
 <img alt="FOXIE" width="126" src="/design/brand.svg">
 <h1>Восстановление пароля</h1>
 <p role="status">Проверяем ссылку…</p>
 <button hidden id="vk">Подтвердить VK ID</button>
-<a id="direct" hidden href="/?studio-code=1#profile">Войти по коду без смены пароля</a>
 <form hidden method="post">
 <label id="code-label" hidden>Код от Foxie Studio<input id="code" autocomplete="one-time-code" spellcheck="false" autocapitalize="none" maxlength="80"></label>
 <label>Новый пароль<input type="password" autocomplete="new-password" required id="password"></label>
@@ -18,5 +17,17 @@
 <label>Повторите пароль<input type="password" autocomplete="new-password" required id="repeat"></label>
 <button>Сохранить пароль</button>
 </form>
+<a id="direct" hidden href="/?studio-code=1#profile">Войти по коду без смены пароля</a>
+<dialog id="receipt" aria-labelledby="done-title">
+<h2 id="done-title">Пароль изменён</h2>
+<p>Сохраните данные для входа. После закрытия окна пароль исчезнет.</p>
+<label for="nick">Ваш ник</label>
+<div class="pair"><input id="nick" readonly autocomplete="off"><button type="button" id="copy-nick">Копировать ник</button></div>
+<label for="saved">Новый пароль</label>
+<div class="pair"><input id="saved" readonly type="password" autocomplete="off"><button type="button" id="copy-password">Копировать пароль</button></div>
+<button type="button" id="reveal">Показать пароль</button>
+<p id="feedback" role="status" aria-live="polite"></p>
+<button type="button" id="finish">Готово, перейти ко входу</button>
+</dialog>
 <a href="/#profile">Перейти ко входу</a>
 </main></body></html>

@@ -41,7 +41,7 @@ async function fake(url,opts){
  if(p==='/oauth2/user_info')return Response.json({user:{user_id:identity}});
  if(p==='/auth/v1/admin/users/'+target&&opts.method==='PUT'){
   if(JSON.parse(opts.body).password==='test-rejected')return Response.json({error_code:'weak_password'},{status:422});
-  updates++;return Response.json({});}
+  updates++;return Response.json({id:target,user_metadata:{name:'Reader'}});}
  throw Error('Unexpected request');
 }
 async function run(){
@@ -159,7 +159,17 @@ async function run(){
   await page.click('form button');await page.getByText('Код неверный, использован или истёк.',{exact:false}).waitFor();
   await page.fill('#code',code);
   await page.fill('#password','offline-test-only');await page.fill('#repeat','offline-test-only');
-  await page.click('form button');await page.getByText('Пароль изменён.',{exact:false}).waitFor();
+  await page.click('form button');await page.waitForSelector('#receipt[open]');
+  assert.equal(await page.inputValue('#nick'),'Reader');
+  assert.equal(await page.getAttribute('#saved','type'),'password');
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async v=>{window.copied=v;}}}));
+  for(const [id,value] of [['copy-nick','Reader'],['copy-password','offline-test-only']]){
+   await page.click('#'+id);assert.equal(await page.evaluate(()=>window.copied),value);
+  }
+  await page.click('#reveal');assert.equal(await page.getAttribute('#saved','type'),'text');
+  await page.keyboard.press('Escape');await page.waitForSelector('#receipt',{state:'hidden'});
+  assert.equal(await page.inputValue('#saved'),'');assert.equal(await page.inputValue('#nick'),'');
+  assert(!await page.evaluate(()=>[location.href,JSON.stringify(localStorage),JSON.stringify(sessionStorage)].some(x=>x.includes('offline-test-only'))));
   assert.equal((await send(last)).status,403);assert.deepEqual(errors,[]);
   console.log('PASS Studio, code-only form and single use',width);await page.close();
  }

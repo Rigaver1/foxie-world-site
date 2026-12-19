@@ -178,7 +178,12 @@ export async function recoverVK(req: Request) {
         { password: b.password }, service, 'PUT');
       if (updated.ok) {
         await manual({ op: 'changed', proof });
-        return response(200, { changed: true });
+        const account = await updated.json();
+        const nickname = account?.id === record.reader ? account.user_metadata?.name : undefined;
+        return response(200, { changed: true,
+          nickname: typeof nickname === 'string' && /^[a-zа-яё0-9_.-]{3,24}$/i.test(nickname)
+            ? nickname : undefined,
+        });
       }
       if ([400, 422].includes(updated.status)) {
         const reason = await updated.json();

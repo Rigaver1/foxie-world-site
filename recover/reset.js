@@ -20,7 +20,39 @@ const invoke=async(op,fields={})=>{
  if(!r.ok)throw Error();
  return r.json();
 };
-addEventListener('pagehide',()=>{ticket=null;form.reset();});
+const el=id=>document.getElementById(id);
+const receipt=el('receipt'),nick=el('nick'),saved=el('saved'),feedback=el('feedback');
+let left=false,expiry;
+function mask(){
+ saved.type='password';el('reveal').textContent='Показать пароль';
+}
+function wipe(){
+ clearTimeout(expiry);mask();saved.value=nick.value=feedback.textContent='';
+}
+function dismiss(){wipe();if(receipt.open)receipt.close();}
+receipt.onclose=wipe;
+receipt.oncancel=wipe;
+el('finish').onclick=()=>{dismiss();location.replace('/#profile');};
+el('reveal').onclick=()=>{
+ if(saved.type==='text')return mask();
+ saved.type='text';el('reveal').textContent='Скрыть пароль';
+};
+for(const [id,field,message] of [['copy-nick',nick,'Ник скопирован.'],['copy-password',saved,'Пароль скопирован. Очистите буфер обмена после вставки.']]){
+ el(id).onclick=async()=>{
+  if(!receipt.open||!field.value)return;
+  try{
+   await navigator.clipboard.writeText(field.value);
+   if(receipt.open)feedback.textContent=message;
+  }catch{
+   if(!receipt.open)return;
+   if(field===saved&&saved.type==='password'){feedback.textContent='Нажмите «Показать пароль», затем выделите его и скопируйте вручную.';return;}
+   field.focus();field.select();feedback.textContent='Скопируйте выделенный текст вручную.';
+  }
+ };
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)mask();});
+addEventListener('pagehide',()=>{left=true;ticket=null;form.reset();dismiss();});
+addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
 try{
  if(manual){
   document.querySelector('#direct').hidden=false;
@@ -64,13 +96,19 @@ form.onsubmit=async e=>{
  button.disabled=true;
  try{
   const result=manual?await invoke('manual_consume',{code:typed,password}):await invoke('consume',{ticket,password});
+  if(left)return;
   if(result.invalid){status.textContent='Код неверный, использован или истёк. Запросите новый код у Foxie Studio.';button.disabled=false;return;}
   if(result.rejected){
    status.textContent='Выберите другой пароль. Введите новый пароль и повторите его.';
    document.querySelector('#password').value='';document.querySelector('#repeat').value='';button.disabled=false;return;
   }
   if(!result.changed)throw Error();
-  status.textContent='Пароль изменён. Войдите в FOXIE с новым паролем и создайте новый резервный код в настройках.';
+  el('direct').hidden=true;
+  status.textContent='Пароль изменён. Войдите в FOXIE с новым паролем.';
+  if(manual&&result.nickname){
+   nick.value=result.nickname;saved.value=password;
+   receipt.showModal();expiry=setTimeout(dismiss,180000);
+  }
  }catch{status.textContent='Смена пароля не подтверждена. Проверьте вход с новым паролем. Если вход не удался, запросите новую ссылку.';}
  finally{if(button.disabled){ticket=null;form.reset();form.hidden=true;}}
 };
