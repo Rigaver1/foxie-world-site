@@ -10,6 +10,16 @@ const jwt='test.'+Buffer.from(JSON.stringify({session_id:sid})).toString('base64
 let expected,identity='123',updates=0;
 async function fake(url,opts){
  const u=new URL(url),p=u.pathname;
+ const email='nick-'+'1'.repeat(32)+'@accounts.miafan.invalid';
+ if(p==='/auth/v1/admin/users/'+target&&opts.method==='GET')return Response.json({id:target,email,app_metadata:{foxie_nickname:true},email_confirmed_at:'2026-01-01'});
+ if(p==='/auth/v1/admin/generate_link'){
+  assert.deepEqual(JSON.parse(opts.body),{type:'magiclink',email});
+  return Response.json({id:target,verification_type:'magiclink',hashed_token:'fixture-hash'});
+ }
+ if(p==='/auth/v1/verify'){
+  assert.deepEqual(JSON.parse(opts.body),{type:'magiclink',token_hash:'fixture-hash'});
+  return Response.json({user:{id:target},access_token:'fixture-access',refresh_token:'fixture-refresh',expires_in:3600});
+ }
  if(p==='/auth/v1/user')return Response.json({id:actor});
  if(p.endsWith('/rpc/foxie_manual_reset_v1')){
   const b=JSON.parse(opts.body);
@@ -144,6 +154,45 @@ async function run(){
   await page.click('form button');await page.getByText('Пароль изменён.',{exact:false}).waitFor();
   assert.equal((await send(last)).status,403);assert.deepEqual(errors,[]);
   console.log('PASS Studio, code-only form and single use',width);await page.close();
+ }
+ assert.equal(updates,2);
+ for(const width of [390,1366]){
+  const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'});
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(10000);
+  const code=(await admin('manual_issue')).code;
+  await page.route('**/*',async r=>{
+   const req=r.request(),url=new URL(req.url()),p=url.pathname;
+   if(url.origin===origin){
+    const f='.'+(p==='/'?'/index.html':p);
+    if(fs.existsSync(f)&&fs.statSync(f).isFile())return r.fulfill({path:f});
+   }
+   const headers={'access-control-allow-origin':origin,'access-control-allow-headers':'authorization,content-type,apikey','access-control-allow-methods':'GET,POST,OPTIONS'};
+   if(req.method()==='OPTIONS')return r.fulfill({status:204,headers});
+   if(p.endsWith('foxie-vk-recovery')){
+    const b=req.postDataJSON();assert.equal(b.op,'manual_login');
+    const {status,...json}=await send(b);return r.fulfill({status,headers,json});
+   }
+   if(p.endsWith('/foxie_studio_admins'))return r.fulfill({json:[],headers});
+   if(p.endsWith('/foxie_profile_card'))return r.fulfill({json:{name:'Reader',avatar:null,version:1},headers});
+   if(p.endsWith('/studio-art-health'))return r.fulfill({json:{enabled:true,version:1},headers});
+   return r.abort();
+  });
+  await page.goto(origin+(width===390?'/?studio-code=1#profile':'/#profile'),{waitUntil:'domcontentloaded'});
+  await page.waitForSelector('#foxie-startup',{state:'hidden',timeout:16000});
+  if(width!==390){
+   await page.locator('.foxie-profile-gate button:visible').first().click();
+   await page.click('#fox-studio-login');
+  }
+  await page.waitForSelector('#fox-recovery [name=code]');
+  assert.equal(await page.locator('#fox-recovery input:visible').count(),1);
+  await page.fill('#fox-recovery [name=code]',code);
+  await page.click('#fox-recovery [type=submit]');
+  await page.waitForFunction(()=>window.foxieAccount.isSignedIn());
+  await page.waitForSelector('.pw-profile[data-commercial-session=member]');
+  assert.equal((await send({op:'manual_login',code})).status,403);
+  assert.equal((await manual(code)).status,403);
+  assert(!await page.evaluate(code=>[location.href,JSON.stringify(localStorage),JSON.stringify(sessionStorage)].some(x=>x.includes(code)),code));
+  assert.deepEqual(errors,[]);await page.close();console.log('PASS direct login and profile',width);
  }
  assert.equal(updates,2);
  }finally{global.fetch=original;await browser.close();}

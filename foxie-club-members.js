@@ -64,12 +64,12 @@ function recoveryPanel(x){
   const t=generation;pending=true;body.replaceChildren();line('Проверяем…');
   try{
    const data=await window.foxieAccount.recoveryAdmin(op,x.id,invitation);
-   if(!still(t)||!box.isConnected)return;
+   if(!still(t)||!box.isConnected||!box.open)return;
    body.replaceChildren();
    line(data.used?'Одноразовый код использован · '+dateText(data.used):!data.expires?'Нет активного кода':
      Date.parse(data.expires)<=Date.now()?'Код истёк':'Одноразовый код действует до '+dateText(data.expires));
    if(data.code&&/^[a-f0-9]{5}(-[a-f0-9]{5}){7}$/.test(data.code)){
-    line('Отправьте только владельцу аккаунта. Страница ввода: miafan.ru/recover/');
+    line('Отправьте только владельцу аккаунта. Вход → Войти по коду Studio. Скопируйте код до закрытия карточки.');
     const input=document.createElement('input');input.readOnly=true;input.setAttribute('aria-label','Одноразовый код восстановления');
     input.value=data.code;body.append(input);
     button('Копировать код',async e=>{
@@ -86,8 +86,30 @@ function recoveryPanel(x){
     if(confirm('Аннулировать одноразовый код пользователя «'+display(x)+'»?'))run('manual_revoke');
    });
    button('Обновить',()=>run('manual_status'));
+   const reserve=document.createElement('details'),label=document.createElement('summary');
+   label.textContent='Личный резервный код и ссылки VK';reserve.append(label);body.append(reserve);
+   reserve.ontoggle=async()=>{
+    if(!reserve.open)return;
+    const note=document.createElement('p');note.textContent='Проверяем…';reserve.replaceChildren(label,note);
+    try{
+     const info=await window.foxieAccount.recoveryAdmin('status',x.id);
+     if(!still(t)||!reserve.isConnected||!reserve.open)return;
+     const active=!info.used&&Date.parse(info.expires)>Date.now();
+     note.textContent=active?'Личный резервный код до '+dateText(info.expires):'Нет действующего личного резервного кода.';
+     for(const [op,title] of [['revoke','Аннулировать личный резервный код'],['cancel','Отменить ссылку VK']]){
+      if(op==='revoke'?!active:!info.request)continue;
+      const b=document.createElement('button');b.type='button';b.className='btn outline';b.textContent=title;
+      b.onclick=async()=>{
+       if(!confirm(title+' для «'+display(x)+'»?'))return;
+       b.disabled=true;
+       try{await window.foxieAccount.recoveryAdmin(op,x.id,op==='cancel'?info.request.id:undefined);b.remove();note.textContent='Готово';}
+       catch{b.disabled=false;note.textContent='Не удалось отменить. Обновите статус.';}
+      };reserve.append(b);
+     }
+    }catch{note.textContent='Статус недоступен.';}
+   };
   }catch(e){
-   if(!still(t)||!box.isConnected)return;
+   if(!still(t)||!box.isConnected||!box.open)return;
    body.replaceChildren();line(e.status===403?'Восстановление недоступно для этого профиля или сеанса Studio.':'Не удалось проверить статус. Повторите попытку.');
    button('Обновить',()=>run('manual_status'));
   }finally{pending=false;}

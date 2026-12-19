@@ -139,14 +139,41 @@ export async function recoverVK(req: Request) {
       });
       return data ? response(200, { ...data, enabled }) : response(403);
     }
-    if (op === 'manual_consume') {
+    if (op === 'manual_consume' || op === 'manual_login') {
       const code = typeof b.code === 'string' ? b.code.replace(/[\s-]/g, '').toLowerCase() : '';
       if (!/^[a-f0-9]{40}$/.test(code)) return response(400);
-      if (typeof b.password !== 'string' || Array.from(b.password).length < 10 ||
-          enc.encode(b.password).length > 72) return response(422);
+      if (op === 'manual_consume' && (typeof b.password !== 'string' ||
+          Array.from(b.password).length < 10 || enc.encode(b.password).length > 72)) return response(422);
       const proof = await digest('FOXIE:studio-reset:v1:' + code);
       const record = await manual({ op: 'consume', proof });
       if (!uuid(record?.reader)) return response(403);
+      if (op === 'manual_login') {
+        // Only the atomic redemption above selects the account. Never trust a client email or ID.
+        const user = await call('/auth/v1/admin/users/' + record.reader, service, undefined, service, 'GET');
+        if (!user.ok) return response(503);
+        const account = await user.json();
+        if (account?.id !== record.reader || account.app_metadata?.foxie_nickname !== true ||
+            !/^nick-[a-f0-9]{32}@accounts\.miafan\.invalid$/.test(account.email) ||
+            !account.email_confirmed_at) return response(403);
+        const issued = await call('/auth/v1/admin/generate_link', service, {
+          type: 'magiclink', email: account.email,
+        });
+        if (!issued.ok) return response(503);
+        const link = await issued.json();
+        if (link?.id !== record.reader || link.verification_type !== 'magiclink' ||
+            typeof link.hashed_token !== 'string' || !link.hashed_token) return response(503);
+        const verified = await call('/auth/v1/verify', anon, {
+          type: 'magiclink', token_hash: link.hashed_token,
+        });
+        if (!verified.ok) return response(503);
+        const session = await verified.json();
+        if (session?.user?.id !== record.reader || !session.access_token ||
+            !session.refresh_token || !(session.expires_in > 0)) return response(503);
+        return response(200, {
+          access_token: session.access_token, refresh_token: session.refresh_token,
+          expires_in: session.expires_in,
+        });
+      }
       const updated = await call('/auth/v1/admin/users/' + record.reader, service,
         { password: b.password }, service, 'PUT');
       if (updated.ok) {

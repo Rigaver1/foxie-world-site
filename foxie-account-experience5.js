@@ -659,7 +659,9 @@ function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='acc
 // Password recovery is independent of the session refresh and Studio flows.
 const forgot=document.createElement('button');
 forgot.type='button';forgot.textContent='Забыли пароль?';forgot.id='fox-forgot';
-if(signupsEnabled)login.append(forgot);
+const studioLogin=document.createElement('button');
+studioLogin.type='button';studioLogin.id='fox-studio-login';studioLogin.textContent='Войти по коду Studio';
+if(signupsEnabled)login.append(studioLogin,forgot);
 const recovery=document.createElement('dialog');
 recovery.id='fox-recovery';
 recovery.setAttribute('aria-labelledby','fox-recovery-title');
@@ -692,6 +694,10 @@ function openRecovery(issue){
  wipeRecovery();
  recovery.dataset.action=issue?'issue':'reset';
  rec('[data-studio-code]').hidden=issue;
+ rec('[data-studio-code]').textContent='Ввести код от Foxie Studio';
+ rf.code.parentElement.firstChild.nodeValue='Резервный код';
+ rf.nickname.parentElement.hidden=rf.password.parentElement.hidden=false;
+ rf.nickname.required=rf.password.required=true;
  rec('h2').textContent=issue?'Резервный код':'Восстановление пароля';
  rec('[data-intro]').textContent=issue?
   'Код позволит сменить забытый пароль по нику. Он действует 365 дней и только один раз. После выпуска прежний код перестанет работать.':
@@ -706,6 +712,22 @@ function openRecovery(issue){
  rec('[data-back]').textContent=issue?'Отмена':'Назад ко входу';
  recovery.showModal();rf.nickname.focus();
 }
+function openStudioLogin(){
+ if(!signupsEnabled||isSignedIn()||restoring||recovery.open||resumeToken)return;
+ openRecovery(false);
+ if(!recovery.open)return;
+ recovery.dataset.action='studio-login';
+ rec('h2').textContent='Вход по коду';
+ rec('[data-intro]').textContent='Вставьте одноразовый код, который вам лично отправила команда FOXIE. Пароль останется прежним.';
+ rec('[data-studio-code]').textContent='Сменить пароль с помощью кода';
+ for(const field of [rf.nickname,rf.password,rf.repeat]){
+  field.required=false;field.parentElement.hidden=true;field.value='';
+ }
+ rf.code.parentElement.firstChild.nodeValue='Код от Foxie Studio';
+ rec('button[type=submit]').textContent='Войти';
+ rf.code.focus();
+}
+studioLogin.addEventListener('click',openStudioLogin);
 forgot.addEventListener('click',()=>openRecovery(false));
 for(const b of recovery.querySelectorAll('[data-close],[data-back]'))b.onclick=closeRecovery;
 recovery.addEventListener('cancel',e=>{e.preventDefault();closeRecovery();});
@@ -723,6 +745,22 @@ formRecovery.onsubmit=async e=>{
  if(submit.disabled||!recovery.open||issue!==isSignedIn()||admin())return;
  const nickname=rf.nickname.value.trim().normalize('NFC'),password=rf.password.value;
  const code=rf.code.value.replace(/[\s-]/g,'').toLowerCase();
+ if(recovery.dataset.action==='studio-login'){
+  if(!/^[a-f0-9]{40}$/.test(code))return reportRecovery('Вставьте весь код из сообщения.');
+  if(resumeToken||restoring||isSignedIn())return;
+  const serial=++recoverySerial,attempt=++epoch;
+  submit.disabled=true;reportRecovery('Входим в FOXIE…');
+  try{
+   const result=await request('/functions/v1/foxie-vk-recovery',{method:'POST',body:{op:'manual_login',code}});
+   if(serial!==recoverySerial||!recovery.open||attempt!==epoch)return;
+   await acceptLogin(result,attempt,'profile');
+  }catch(err){
+   if(serial===recoverySerial)reportRecovery([400,403].includes(err.status)?
+    'Код неверный, использован или истёк. Проверьте код или запросите новый.':
+    'Вход не подтверждён. Если код уже использован, запросите новый у команды FOXIE.');
+  }finally{if(serial===recoverySerial)submit.disabled=false;}
+  return;
+ }
  if(!nickValid(nickname))return reportRecovery('Укажите ник при регистрации, а не имя профиля.');
  if(!issue&&!/^[a-f0-9]{40}$/.test(code))return reportRecovery('Проверьте код. В нём 8 групп по 5 символов.');
  if(new TextEncoder().encode(password).length>72)return reportRecovery('Пароль длиннее 72 байт.');
@@ -820,7 +858,7 @@ function clear(publish=false){
 async function request(path,{method='GET',body,token}={}){
  const headers={apikey:KEY, 'Content-Type':'application/json'};
  if(token)headers.Authorization='Bearer '+token;
- const r=await fetch(API+path,{method,headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(path==='/functions/v1/foxie-recovery'?35000:12000),body:body===undefined?undefined:JSON.stringify(body)});
+ const r=await fetch(API+path,{method,headers,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(['/functions/v1/foxie-recovery','/functions/v1/foxie-vk-recovery'].includes(path)?35000:12000),body:body===undefined?undefined:JSON.stringify(body)});
  if(!r.ok){
   let authCode;
   // Only the Auth endpoint can establish permanent refresh-token failure. A blocked role
@@ -1344,6 +1382,10 @@ observeMobile();
 profileMembership.sync();
 if(publicStudio&&location.hash==='#admin'&&typeof render==='function')render(false);
 if(resumeToken)renew(true);else if(!admin())goHomeIfAdmin();
+if(signupsEnabled&&!resumeToken&&new URLSearchParams(location.search).get('studio-code')==='1'){
+ history.replaceState(history.state,'',location.pathname+location.hash);
+ openStudioLogin();
+}
 })();
 
 /* Optional Manga loader; keep the existing HTML and legacy script order unchanged. */

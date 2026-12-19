@@ -23,6 +23,7 @@ const invoke=async(op,fields={})=>{
 addEventListener('pagehide',()=>{ticket=null;form.reset();});
 try{
  if(manual){
+  document.querySelector('#direct').hidden=false;
   status.textContent='Введите одноразовый код от Foxie Studio и придумайте новый пароль. Ник и VK ID не требуются.';
   document.querySelector('#code-label').hidden=false;code.required=true;form.hidden=false;
  }else if(fragment==='return'){
