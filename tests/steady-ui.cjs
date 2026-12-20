@@ -15,12 +15,39 @@ const origin='https://miafan.ru';
    await p.waitForSelector('#foxie-startup',{state:'hidden',timeout:16000});
    const btn=p.locator('[data-roy=pick][data-key="'+plan+'"]');
    assert.equal(await btn.innerText().then(x=>x.toLowerCase()),'подробнее');
-   await btn.evaluate(el=>{window.original=el;window.fades=[];document.addEventListener('animationstart',e=>{
-    if(['dialog','foxieRoyalSheet','app'].includes(e.target.id))window.fades.push(e.animationName);
-   });el.click()});
-   await p.waitForSelector('[data-fox-club-detail="'+plan+'"]');
+   await btn.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+   await p.waitForTimeout(100);
+   await btn.evaluate(el=>{
+    window.original=el;window.beforeOpen=scrollY;window.fades=[];
+    document.addEventListener('animationstart',e=>{
+     if(['dialog','foxieRoyalSheet','modal','app'].includes(e.target.id))window.fades.push(e.animationName);
+    });
+   });
+   if(width<941)await btn.tap();else await btn.click();
+   const sheet=p.locator(width<941?'#foxieRoyalSheet[open]':'#modal:not([hidden]) #dialog');
+   await sheet.locator('[data-fox-club-detail="'+plan+'"]').waitFor();
    await p.waitForTimeout(380);
-   assert(await p.evaluate(()=>original.isConnected&&!fades.includes('m7-modal-appear')&&fades.filter(x=>x==='mg-sheet').length<=1));
+   assert.deepEqual(await p.evaluate(()=>fades),[]);
+   assert(await sheet.evaluate(el=>{
+    const css=getComputedStyle(el),back=el.id==='dialog'?getComputedStyle(el.parentElement):getComputedStyle(el,'::backdrop');
+    return css.opacity==='1'&&css.backdropFilter==='none'&&back.backdropFilter==='none'&&original.isConnected&&scrollY===beforeOpen;
+   }));
+   // Simulate the asynchronous access check resolving into both subscription controls.
+   const delta=await sheet.evaluate(el=>{
+    const host=el.querySelector('[data-fox-club-detail]'),feedback=host.nextElementSibling;
+    const verify=host.querySelector('button:not([data-vk-detail=purchase])');
+    verify.hidden=true;verify.dataset.vkDetail='loading';
+    feedback.textContent='Уточняем доступ…';feedback.dataset.vkAccessState='loading';
+    const y=el.querySelector('.fcOffer').getBoundingClientRect().top;
+    feedback.textContent='';delete feedback.dataset.vkAccessState;
+    for(const n of host.children)n.hidden=false;
+    verify.dataset.vkDetail='verify';verify.textContent='Проверить доступ';
+    return el.querySelector('.fcOffer').getBoundingClientRect().top-y;
+   });
+   assert(Math.abs(delta)<1,'Offer shifted by '+delta+'px');
+   if(width<941)await sheet.locator('.roy-sheet-close').tap();else await p.keyboard.press('Escape');
+   await sheet.waitFor({state:'hidden'});
+   assert(await p.evaluate(()=>original.isConnected&&scrollY===beforeOpen));
   }
   if(width>=941){assert.deepEqual(errors,[]);await p.close();console.log('PASS desktop Club');continue;}
   await p.evaluate(()=>location.hash='characters');

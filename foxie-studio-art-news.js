@@ -253,15 +253,26 @@ function selectQueueRow(row,focus=false){
 const setup=part('attribution');
 function option(select,id,label){const node=el('option',label);node.value=id;select.append(node);}
 option(form.elements.author,'studio','FOXIE Studio');
-for(const [id,name] of Object.entries(heroNames)){
- option(form.elements.author,id,name);
- const absent=window.FoxRoster?.shown(id)===false;
- if(absent)form.elements.author.lastElementChild.hidden=true;
- const label=el('label'); const input=el('input'); input.type='checkbox';input.name='heroIds';input.value=id;
- label.style.cssText='display:flex;align-items:center;gap:.45rem;min-height:44px';if(absent)label.style.display='none';
- input.style.cssText='width:auto;min-width:1rem';label.append(input,document.createTextNode(name));part('heroes').append(label);
+function syncHeroFields(){
+ const author=form.elements.author;
+ for(const [id,name] of Object.entries(heroNames)){
+  const absent=window.FoxRoster?.shown(id)===false;
+  let entry=[...author.options].find(x=>x.value===id);
+  if(!entry){option(author,id,name);entry=author.lastElementChild;}
+  entry.textContent=name;entry.hidden=absent;
+  let input=heroInputs().find(x=>x.value===id);
+  if(!input){
+   const label=el('label');input=el('input');input.type='checkbox';input.name='heroIds';input.value=id;
+   label.style.cssText='align-items:center;gap:.45rem;min-height:44px';
+   input.style.cssText='width:auto;min-width:1rem';label.append(input,document.createTextNode(name));part('heroes').append(label);
+  }
+  input.parentElement.style.display=absent?'none':'flex';
+  input.nextSibling.textContent=name;
+ }
 }
 const heroInputs=()=>[...part('heroes').querySelectorAll('input')];
+syncHeroFields();
+addEventListener('foxie:roster-updated',syncHeroFields);
 const collectionSelect=form.elements.collectionId, accessSelect=form.elements.access,clubTierSelect=form.elements.clubTier;
 let collections=new Map(),collectionsReady=false;
 function showCollections(id){

@@ -358,7 +358,11 @@
   if(notice.isConnected)return;
   message.textContent=module==='manga'?'Не удалось подключить каталог манги.':module==='shop'?'Магазин временно недоступен.':'Часть материалов не загрузилась.';
   retry.textContent='Повторить';retry.disabled=false;
-  app.prepend(notice);
+  // The missing items are the Club samples or the rest of the feed. Keep
+  // retry next to them so late failures don't push open plans or posts down.
+  const slot=app.querySelector('.fc26 [data-exclusive-list], #lf2 .lf-end');
+  if(slot)slot.before(notice);
+  else app.prepend(notice);
  }
  function queue(){if(!frame)frame=requestAnimationFrame(draw);}
  function reset(){

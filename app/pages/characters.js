@@ -262,7 +262,19 @@ window.fm5Heroines={active,roster,profile,comparison};
  };
  const portraitsOriginal=foxHeroPortraitChoices;
  foxHeroPortraitChoices=function(hero,index,...args){const choices=portraitsOriginal(hero,index,...args);if(!showcase[index])return choices;return [{id:'foxie-showcase',title:'Фирменный образ · полный рост',src:showcase[index]},...choices];};
- FoxRoster.rows.forEach((row,i)=>{if(row.portrait||row.avatar)showcase[i]=FoxRoster.image(row.portrait||row.avatar);if(row.color)accents[i]=row.color;});
+ const baseArt=showcase.slice(),baseAccents=accents.slice();
+ function syncStage(){
+  FoxRoster.rows.forEach((row,i)=>{
+   showcase[i]=row.portrait||row.avatar?FoxRoster.image(row.portrait||row.avatar):baseArt[i];
+   accents[i]=row.color||baseAccents[i]||'#ed91bb';
+  });
+ }
+ syncStage();
+ addEventListener('foxie:roster-updated',()=>{
+  syncStage();
+  if(!heroes[selected]||!foxShown(heroes[selected]))selected=heroes.findIndex(foxShown);
+  if(/^(characters|hero-)/.test(route())&&!document.querySelector('dialog[open],#modal:not([hidden])'))render(false);
+ });
  let selected=heroes.findIndex(foxShown), busy=false;
  const safePortrait=i=>{const h=heroes[i],choices=foxHeroPortraitChoices(h,i);return choices[0]?.src||V3['char'+i]};
  const current=(h)=>heroes.indexOf(h);

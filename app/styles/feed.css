@@ -78,10 +78,10 @@ html body #app #lf2.mn .lf-feed-tabs{background:none!important;border:0!importan
 html body #app #lf2.mn .lf-feed-tabs button[aria-pressed=true]{color:var(--mn)!important;background:color-mix(in srgb,var(--mn) 12%,transparent)!important}
 html body #app #lf2.mn .lf-post{background:#191822!important;border:1px solid #ffffff12!important;border-radius:19px!important;box-shadow:none!important}
 html body #app #lf2.mn .lf-author>img{display:block!important;width:40px!important;height:40px!important;border-radius:50%;object-fit:cover}
-html body #app #lf2.mn article.lf-post:not(.lf-type-manga) .lf-copy:has(>.lf-engage-actions):has(>button[data-fox-save-kind]){display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+html body #app #lf2.mn article.lf-post:not(.lf-type-manga) .lf-copy:has(>.lf-engage-actions){display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center}
 #app #lf2.mn .lf-copy>*{grid-column:1/-1}
 #app #lf2.mn .lf-copy>.lf-engage-actions{grid-column:1;grid-row:1}
-html body #app #lf2.mn .lf-copy>.lf-engage-actions~button[data-fox-save-kind]{grid-column:2;grid-row:1;min-height:44px;width:auto!important;font-size:13px!important;background:transparent!important;border:0!important;padding:4px!important;color:var(--mn)!important}
+html body #app #lf2.mn .lf-copy>.lf-engage-actions~button[data-fox-save-kind]{margin:0!important;grid-column:2;grid-row:1;min-height:44px;width:auto!important;font-size:13px!important;background:transparent!important;border:0!important;padding:4px!important;color:var(--mn)!important}
 @media(min-width:941px){
 html body #app #lf2.mn:has(.f26-rail .mn-week) .lf-main>.mn-week{display:none!important}
 html body #app #lf2.mn .f26-rail .mn-week{height:clamp(230px,36vh,370px);justify-content:flex-end;margin:0!important}

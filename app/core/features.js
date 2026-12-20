@@ -58,10 +58,10 @@ function foxClubOfferDetail(plan){
   const i=foxClubPlans.findIndex(p=>p.id===plan.id);
   return `<div class="fcOffer"><img alt="" src="${fcImages[i+1]}"><strong>${money(plan.price)} <small>за 30 дней</small></strong></div>
   <div class="fcIncluded"><h3>Что входит</h3>${fcCheck(i)}<p>${clubActive()&&foxClubPlans.findIndex(p=>p.id===S.clubTier)>=i?'Этот уровень уже входит в твою подписку.':'Подписка оформляется в сообществе FOXIE через VK Donut.'}</p></div>
-  <div class="fox-club-detail-actions" data-fox-club-detail="${esc(plan.id)}">
+  <div class="fcOfferControls"><div class="fox-club-detail-actions" data-fox-club-detail="${esc(plan.id)}">
     <button type="button" class="btn" data-vk-detail="purchase" hidden>Оформить подписку</button>
     <button type="button" class="btn" data-vk-detail="loading" disabled hidden>Проверяем VK ID…</button>
-  </div><p class="roy-club3-account-note" data-vk-access role="status" aria-live="polite"></p><button class="fcOwnedLink" type="button" data-fc-member>Мой клуб</button>`;
+  </div><p class="roy-club3-account-note" data-vk-access role="status" aria-live="polite"></p><button class="fcOwnedLink" type="button" data-fc-member>Мой клуб</button></div>`;
 }
 function foxClubOpenCheckout(id, renew = false) {
   const plan=foxClubPlans.find(p=>p.id===id);
@@ -1925,10 +1925,16 @@ const foxHeroTraits=[
   ['Элис умеет разговорить даже того, кто пришёл просто посидеть в углу.','Она вплетает в косы ленты на память о хороших днях. Не всегда замечает, когда берёт на себя слишком много, зато помнит, кому нужен второй кусок пирога, а кому просто компания.',['Тепло','Общительность','Чуткость'],[5,3,5,2,4,5]],
   ['Сион замечает детали, мимо которых остальные проходят дважды.','За серебряной чёлкой и очками прячется сухое чувство юмора: она может минуту молчать, а потом одной фразой рассмешить всю комнату. Любит чинить вещи и терпеть не может, когда загадку бросают на полпути.',['Точность','Любопытство','Ирония'],[3,4,3,5,3,3]]
 ];
-FoxRoster.rows.forEach((row,i)=>{
- if(i>=8)foxHeroTraits[i]=[row.bio||row.name,'',row.subtitle?[row.subtitle]:[],[3,3,3,3,3,3]];
- else if(row.bio){foxHeroTraits[i][0]=row.bio;foxHeroTraits[i][1]='';}
-});
+const foxDefaultTraits=foxHeroTraits.map(t=>t.slice());
+function foxSyncTraits(){
+ foxHeroTraits.splice(0,foxHeroTraits.length,...foxDefaultTraits.map(t=>t.slice()));
+ FoxRoster.rows.forEach((row,i)=>{
+  if(i>=8)foxHeroTraits[i]=[row.bio||row.name,'',row.subtitle?[row.subtitle]:[],[3,3,3,3,3,3]];
+  else if(row.bio){foxHeroTraits[i][0]=row.bio;foxHeroTraits[i][1]='';}
+ });
+}
+foxSyncTraits();
+addEventListener('foxie:roster-updated',foxSyncTraits);
 const foxCharacterAxes = ['Доброта','Решительность','Забота','Независимость','Харизма','Энергия'];
 const foxHeroTabs=['Арты','Манга','Публикации','Эксклюзивы'];
 const foxLiveHeroSlot=(key,h)=>window.foxieHeroContent?.slot(key,h)||'<p role="status">Загружаем публикации…</p>';

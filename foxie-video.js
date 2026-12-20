@@ -294,7 +294,14 @@ function refresh(force=false){
  loaded=Date.now();job=get('list').then(({items})=>{
   const next=Array.isArray(items)?items.filter(visible):[],changed=JSON.stringify(next)!==JSON.stringify(rows);
   rows=next;byPack=new Map(rows.filter(r=>r.packId).map(r=>[r.packId,r]));
-  if(changed){window.fm2Gallery?.refreshStudio?.();window.foxieLivingFeed?.serverRefresh?.();window.foxieGalleryPacks?.invalidate?.();root.querySelector('[data-fox-video-home]')?.remove();}
+  if(changed){
+   window.fm2Gallery?.refreshStudio?.();
+   window.foxieLivingFeed?.serverRefresh?.();
+   // Feed tiles read byPack directly. Invalidating here discards an in-flight
+   // collections response and needlessly downloads the entire list again.
+   if(location.hash!=='#feed')window.foxieGalleryPacks?.invalidate?.();
+   root.querySelector('[data-fox-video-home]')?.remove();
+  }
  }).catch(()=>{}).finally(()=>{job=null;schedule();});return job;
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;sync();});}
@@ -663,7 +670,7 @@ async function previewCollectionDraft(id){
  if(!src)throw Error('Ролик недоступен.');
  return src;
 }
-window.foxieVideo=Object.freeze({coverForPack:id=>teaser(byPack.get(id)??{}),records,standaloneTile,openCover:(id,trigger,resume)=>open(byPack.get(id),trigger,resume),hasPack:id=>byPack.has(id),collectionSlides,slideMarkup,mountSlide,stageForCollection:file=>stage(file,true),previewCollectionDraft});
+window.foxieVideo=Object.freeze({prepareFeed:()=>refresh(),coverForPack:id=>teaser(byPack.get(id)??{}),records,standaloneTile,openCover:(id,trigger,resume)=>open(byPack.get(id),trigger,resume),hasPack:id=>byPack.has(id),collectionSlides,slideMarkup,mountSlide,stageForCollection:file=>stage(file,true),previewCollectionDraft});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fox-video-open]');if(!b||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;e.preventDefault();e.stopPropagation();open(select(b.dataset.foxVideoOpen),b);},true);
 new MutationObserver(changes=>{
  for(const change of changes)for(const node of change.removedNodes)if(node.nodeType===1&&!node.isConnected){

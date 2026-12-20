@@ -388,6 +388,18 @@ document.addEventListener('load',event=>{
  const image=event.target;
  if(image?.matches?.('#lf2 .lf-studio-art .lf-locked-preview')&&image.naturalWidth>0)image.dataset.ready='true';
 },true);
+// The first public page can arrive before an updated roster. Resolve
+// attribution from the original IDs again without fetching the page twice.
+const sourceRows=new WeakMap();
+addEventListener('foxie:roster-updated',()=>{
+ if(!here()||!entries.size)return;
+ for(const [id,post] of entries){
+  const raw=sourceRows.get(post);
+  const updated=raw&&dto(raw);
+  if(updated){entries.set(id,updated);sourceRows.set(updated,raw);}
+ }
+ refresh();
+});
 function heroKeys(row){
  return [...new Set([row.heroIds,row.heroineIds].flatMap(list=>Array.isArray(list)?list:[])
   .filter(key=>typeof key==='string'&&Object.hasOwn(heroNames,key)))];
@@ -430,6 +442,7 @@ async function load(reset=false){
   const chapters=new Map([...next.values()].filter(item=>item.chapterId).map(item=>[item.chapterId,item]));
   for(const raw of result.items){
    const item=dto(raw);
+   if(item)sourceRows.set(item,raw);
    if(item?.chapterId){
     const previous=chapters.get(item.chapterId);
     if(previous&&previous.release>=item.release || next.has(item.id)&&next.get(item.id)!==previous)continue;
@@ -518,7 +531,7 @@ function renderCard(post){
 }
 window.foxieLivingFeedServer=Object.freeze({
  posts:()=>[...entries.values()],post:id=>entries.get(id),card:renderCard,originArtId:()=>originArt,hasMore:()=>!!cursor&&!error,
- pending:()=>!!pending||(!api()?.active()&&location.origin==='https://miafan.ru'),failed:()=>!!error,more:()=>load(false),retry:()=>load(error!=='more')
+ pending:()=>!!pending||(here()&&!inFeed)||(!api()?.active()&&location.origin==='https://miafan.ru'),failed:()=>!!error,more:()=>load(false),retry:()=>load(error!=='more')
 });
 let feedClubIntent=0;
 function launchFeedClubArt(post,link,mark){

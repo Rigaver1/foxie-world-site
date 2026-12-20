@@ -530,8 +530,8 @@ async function profileCard(op,input={}){
  return row;
 }
 const profileAvatarOK=v=>typeof v==='string'&&v.length<=131072&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(v);
-const HERO_IDS=window.FoxRoster?Object.keys(FoxRoster.names):['MIA','EMI','AKANE','RIN','YUNA','AYAME','ALICE','SI'];
 async function heroPreference(op,input={}){
+ const HERO_IDS=window.FoxRoster?Object.keys(FoxRoster.names):['MIA','EMI','AKANE','RIN','YUNA','AYAME','ALICE','SI'];
  if(location.origin!=='https://miafan.ru'||(API!==STUDIO_ORIGIN&&API!==STUDIO_ORIGIN+'/')||!isSignedIn())
   throw Error('Account required');
  const user=current,ticket=epoch;let path,body;
@@ -1665,6 +1665,11 @@ queue();
 if(location.origin!=='https://miafan.ru')return;
 const names=window.FoxRoster?Object.fromEntries(FoxRoster.rows.map(r=>[r.name,r.id])):{Мия:'MIA',Эми:'EMI',Акане:'AKANE',Рин:'RIN',Юна:'YUNA',Аяме:'AYAME',Элис:'ALICE',Сион:'SI'};
 const ids=new Set(Object.values(names)), account=()=>window.foxieAccount;
+addEventListener('foxie:roster-updated',()=>{
+ ids.clear();
+ for(const name of Object.keys(names))delete names[name];
+ for(const row of FoxRoster.rows){names[row.name]=row.id;ids.add(row.id);}
+});
 const relevant=()=>route()==='characters'||/^#(?:hero-(?:MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI|H[0-9A-F]{12}|compare)$|profile(?:$|-)|feed$|gallery$)/.test(location.hash);
 const redrawable=()=>route()==='characters'||/^#(?:hero-(?:MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI|H[0-9A-F]{12})$|profile(?:$|-))/.test(location.hash);
 const focusKeys=['data-cu-action','data-hero-profile-follow','data-hero-favorite','data-fh'];

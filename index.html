@@ -63,7 +63,7 @@ const names=Object.fromEntries(rows.map(x=>[x.id,x.name])),shown=id=>rows.find(x
 const image=file=>file?base+'/storage/v1/object/public/foxie-character-images/'+file:'';
 const url=base+'/functions/v1/foxie-characters';
 const stamp=list=>list.map(x=>x.id+':'+x.revision).join(',');
-let saving=false,latest=rows;
+let saving=false,latest=rows,hasPortraits=rows.some(r=>r.avatar||r.portrait);
 async function sync(force=false){
  const r=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)});
  if(!r.ok)throw Error('Не удалось загрузить список героинь.');
@@ -72,7 +72,18 @@ async function sync(force=false){
  latest=data;
  try{localStorage.setItem(key,JSON.stringify(data));}catch{if(force)throw Error('Разреши хранение данных сайта для обновления каталога.');return;}
  if(force){sessionStorage.setItem('foxie.afterRoster','1');location.reload();return;}
- if(stamp(data)!==stamp(rows)&&!document.querySelector('dialog[open]')&&!document.querySelector('input:focus,textarea:focus')&&(!location.hash.startsWith('#admin')||!document.querySelector('.foxie-studio-shell')))location.reload();
+ applyRoster(data);
+}
+// A background catalogue update must never reload a reader's open document.
+// Keep existing references to the names dictionary valid for the lazy modules.
+function applyRoster(data){
+ if(!valid(data)||stamp(data)===stamp(rows))return;
+ latest=rows=data;
+ hasPortraits=rows.some(r=>r.avatar||r.portrait);
+ for(const id of Object.keys(names))delete names[id];
+ for(const row of rows)names[row.id]=row.name;
+ if(hasPortraits)installPortraits(document.documentElement);
+ window.dispatchEvent(new Event('foxie:roster-updated'));
 }
 function installPortraits(container){
  const apply=node=>{
@@ -87,13 +98,17 @@ function installPortraits(container){
  if(container.matches('img[data-fui-image]'))apply(container);
  for(const node of container.querySelectorAll('img[data-fui-image]'))apply(node);
 }
-if(rows.some(r=>r.avatar||r.portrait))new MutationObserver(records=>{
+new MutationObserver(records=>{
+ if(!hasPortraits)return;
  for(const change of records)for(const node of change.addedNodes)if(node.nodeType===1)installPortraits(node);
 }).observe(document.documentElement,{childList:true,subtree:true});
-window.FoxRoster={rows,names,shown,image,sync,current:()=>latest,busy:v=>saving=v};
+window.FoxRoster={get rows(){return rows;},names,shown,image,sync,current:()=>latest,busy:v=>saving=v};
 sync().catch(()=>{});
 window.addEventListener('online',()=>sync().catch(()=>{}));
-window.addEventListener('storage',e=>{if(e.key===key&&!location.hash.startsWith('#admin')&&!document.querySelector('dialog[open]')){try{if(stamp(JSON.parse(e.newValue))!==stamp(rows))location.reload();}catch{}}});
+window.addEventListener('storage',e=>{
+ if(e.key!==key||saving||location.hash.startsWith('#admin'))return;
+ try{applyRoster(JSON.parse(e.newValue));}catch{}
+});
 })();
 (()=>{
 'use strict';
@@ -167,13 +182,13 @@ window.mountFoxRoster=panel=>{
 <link rel="preload" as="style" href="./foxie-account.css?v=session3">
 <link rel="preload" as="style" href="./foxie-studio-art.css?v=5">
 <link rel="preload" as="style" href="./zero/zero.css?v=1">
-<link rel="preload" as="style" href="./design/foxie.css?v=gallery7">
-<link rel="preload" as="script" href="./foxie-account-experience5.js?v=packHeart1">
-<link rel="preload" as="script" href="./foxie-studio-art-news.js?v=artstart1">
-<link rel="preload" as="script" href="./app/core/runtime.js?v=art-storage1">
+<link rel="preload" as="style" href="./design/foxie.css?v=stableFeed2">
+<link rel="preload" as="script" href="./foxie-account-experience5.js?v=stableFeed2">
+<link rel="preload" as="script" href="./foxie-studio-art-news.js?v=stableFeed2">
+<link rel="preload" as="script" href="./app/core/runtime.js?v=stableFeed2">
 <link rel="preload" as="script" href="./app/core/desktop.js?v=routes1">
-<link rel="preload" as="script" href="./app/core/features.js?v=steady1">
-<link rel="preload" as="script" href="./design/foxie.js?v=5">
+<link rel="preload" as="script" href="./app/core/features.js?v=stableFeed2">
+<link rel="preload" as="script" href="./design/foxie.js?v=stableFeed2">
 <link rel="preload" as="script" href="./zero/zero.js?v=routes1">
 <style id="foxie-image-gestures-css">
 img,svg image,canvas{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none}
@@ -218,9 +233,13 @@ function foxHome711Heroes(){const images=["https://storage.yandexcloud.net/miafa
 (function(){
  let mode='desktop';try{mode=localStorage.getItem('foxie-mobile-layout')||'desktop'}catch(e){}
  const root=document.documentElement;let lastWidth=0;
- function apply(){const w=root.clientWidth||window.innerWidth;const small=w<=760;const compact=small&&mode==='desktop';root.classList.toggle('fox-compact',compact);root.classList.toggle('fox-phone',small);root.style.setProperty('--fox-scale',String(Math.min(1,w/740*1.3)));root.style.setProperty('--fox-layout-width',Math.max(w,740/1.3)+'px');const b=document.getElementById('foxLayoutSwitch');if(b){b.textContent=compact?'Удобное чтение':'Компактная ПК-версия';b.setAttribute('aria-pressed',String(compact));b.title=compact?'Сейчас: компактная ПК-версия':'Сейчас: удобное чтение'}lastWidth=w;}
+ function apply(){const w=root.clientWidth||window.innerWidth;const small=w<=760;const compact=small&&mode==='desktop'&&!root.hasAttribute('data-fox-mobile2');root.classList.toggle('fox-compact',compact);root.classList.toggle('fox-phone',small);root.style.setProperty('--fox-scale',String(Math.min(1,w/740*1.3)));root.style.setProperty('--fox-layout-width',Math.max(w,740/1.3)+'px');const b=document.getElementById('foxLayoutSwitch');if(b){b.textContent=compact?'Удобное чтение':'Компактная ПК-версия';b.setAttribute('aria-pressed',String(compact));b.title=compact?'Сейчас: компактная ПК-версия':'Сейчас: удобное чтение'}lastWidth=w;}
  window.foxToggleLayout=function(){mode=mode==='desktop'?'readable':'desktop';try{localStorage.setItem('foxie-mobile-layout',mode)}catch(e){}apply();document.querySelector('.navlinks')?.classList.remove('open')};
- apply();window.addEventListener('resize',apply);window.addEventListener('orientationchange',apply);window.addEventListener('DOMContentLoaded',apply);if(window.ResizeObserver)new ResizeObserver(()=>{if(root.clientWidth!==lastWidth)apply()}).observe(root);
+ // Android's URL bar changes viewport height while scrolling. Don't
+ // reapply the legacy scaled layout or rewrite the header on height changes.
+ function widthChanged(){if(root.clientWidth!==lastWidth)apply();}
+ apply();window.addEventListener('resize',widthChanged);window.addEventListener('DOMContentLoaded',apply);
+ if(window.ResizeObserver)new ResizeObserver(widthChanged).observe(root);
 })();
 </script><link rel="stylesheet" href="./app/styles/base.css?v=routes1">
 <link rel="stylesheet" href="./app/styles/shell.css?v=steady1">
@@ -300,9 +319,9 @@ function foxHome711Heroes(){const images=["https://storage.yandexcloud.net/miafa
  document.addEventListener('DOMContentLoaded',check,{once:true});
  document.addEventListener('load',check,true);
 })();
-</script><noscript><style>#foxie-startup{display:none}</style></noscript><header><nav><button class="iconbtn mobile-menu" aria-label="Меню" onclick="document.querySelector('.navlinks').classList.toggle('open')" data-icon="menu"></button><a class="brand foxie-brand-link" href="#home" aria-label="FOXIE — Главная"><span id="logo" class="foxie-brand-wide" aria-hidden="true"></span></a><span class="slash">/</span><div class="navlinks" id="navlinks"></div><div class="tools"><button id="foxLayoutSwitch" type="button" onclick="foxToggleLayout()" aria-label="Переключить мобильный режим">Удобное чтение</button><button class="iconbtn" aria-label="Поиск" onclick="go('search')" data-icon="search"></button><button class="iconbtn" aria-label="Уведомления" onclick="notifications()" data-icon="bell"></button><button class="iconbtn" aria-label="Корзина" onclick="go('cart')"><span data-icon="bag"></span><span id="cartCount" class="count hidden">0</span></button><button class="iconbtn" aria-label="Профиль" onclick="go('profile')" data-icon="user"></button></div></nav></header><div id="v4Storage" hidden role="alert">Не удалось записать данные в хранилище браузера. <button class="link" onclick="exportData()">Экспортировать резервную копию</button></div><main id="app"></main><div id="v4Mobile" aria-label="Мобильная навигация"></div><footer><a class="brand foxie-brand-link" href="#home" aria-label="FOXIE — Главная"><span class="foxie-brand-full" aria-hidden="true"></span></a><span>Авторская аниме-вселенная<br>FOXIE Studio × Midnight</span><div><button onclick="info('О проекте','FOXIE — авторская вселенная восьми лисичек.')">О проекте</button><button onclick="go('home')">Новости</button><button onclick="info('Поддержка','В тестовой версии служба поддержки не подключена.')">Поддержка</button><button onclick="info('Правила','Тестовая версия. Реальных продаж и лицензий пока нет.')">Правила</button><button onclick="info('Конфиденциальность','Данные теста хранятся только в этом браузере.')">Конфиденциальность</button><button onclick="go('admin')">Админ-панель</button></div><span class="demo-label">Локальная демо-версия · V4.9.13</span></footer><div id="modal" class="modal" hidden onclick="if(event.target===this)closeModal()"><div class="dialog" id="dialog" role="dialog" aria-modal="true"><button class="close" onclick="closeModal()" aria-label="Закрыть">✕</button><div id="modalContent"></div></div></div><div id="toast" class="toast" hidden role="status"></div><script src="./app/core/runtime.js?v=art-storage1"></script>
+</script><noscript><style>#foxie-startup{display:none}</style></noscript><header><nav><button class="iconbtn mobile-menu" aria-label="Меню" onclick="document.querySelector('.navlinks').classList.toggle('open')" data-icon="menu"></button><a class="brand foxie-brand-link" href="#home" aria-label="FOXIE — Главная"><span id="logo" class="foxie-brand-wide" aria-hidden="true"></span></a><span class="slash">/</span><div class="navlinks" id="navlinks"></div><div class="tools"><button id="foxLayoutSwitch" type="button" onclick="foxToggleLayout()" aria-label="Переключить мобильный режим">Удобное чтение</button><button class="iconbtn" aria-label="Поиск" onclick="go('search')" data-icon="search"></button><button class="iconbtn" aria-label="Уведомления" onclick="notifications()" data-icon="bell"></button><button class="iconbtn" aria-label="Корзина" onclick="go('cart')"><span data-icon="bag"></span><span id="cartCount" class="count hidden">0</span></button><button class="iconbtn" aria-label="Профиль" onclick="go('profile')" data-icon="user"></button></div></nav></header><div id="v4Storage" hidden role="alert">Не удалось записать данные в хранилище браузера. <button class="link" onclick="exportData()">Экспортировать резервную копию</button></div><main id="app"></main><div id="v4Mobile" aria-label="Мобильная навигация"></div><footer><a class="brand foxie-brand-link" href="#home" aria-label="FOXIE — Главная"><span class="foxie-brand-full" aria-hidden="true"></span></a><span>Авторская аниме-вселенная<br>FOXIE Studio × Midnight</span><div><button onclick="info('О проекте','FOXIE — авторская вселенная восьми лисичек.')">О проекте</button><button onclick="go('home')">Новости</button><button onclick="info('Поддержка','В тестовой версии служба поддержки не подключена.')">Поддержка</button><button onclick="info('Правила','Тестовая версия. Реальных продаж и лицензий пока нет.')">Правила</button><button onclick="info('Конфиденциальность','Данные теста хранятся только в этом браузере.')">Конфиденциальность</button><button onclick="go('admin')">Админ-панель</button></div><span class="demo-label">Локальная демо-версия · V4.9.13</span></footer><div id="modal" class="modal" hidden onclick="if(event.target===this)closeModal()"><div class="dialog" id="dialog" role="dialog" aria-modal="true"><button class="close" onclick="closeModal()" aria-label="Закрыть">✕</button><div id="modalContent"></div></div></div><div id="toast" class="toast" hidden role="status"></div><script src="./app/core/runtime.js?v=stableFeed2"></script>
 <script id="foxieDesktop431Script">(()=>{const app=document.getElementById('app'),nav=document.getElementById('navlinks'),mq=matchMedia('(min-width:941px)');let previous=null;function desktop(){return mq.matches&&!document.documentElement.classList.contains('fox-phone')&&!document.documentElement.classList.contains('fox-compact')}function sync(){if(!desktop())return;for(const a of nav.querySelectorAll('a')){if(a.classList.contains('active'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}const r=location.hash||'#home';if(previous!==r){previous=r;app.classList.remove('fx-desktop-enter');if(!matchMedia('(prefers-reduced-motion:reduce)').matches){void app.offsetWidth;app.classList.add('fx-desktop-enter')}}}new MutationObserver(sync).observe(nav,{childList:true});mq.addEventListener('change',sync);window.addEventListener('DOMContentLoaded',sync);sync()})();</script><script src="./app/core/desktop.js?v=routes1"></script>
-<script src="./app/core/features.js?v=steady1"></script>
+<script src="./app/core/features.js?v=stableFeed2"></script>
 <script id="foxie-mobile-2-shell">
 /* Viewport presentation only. Calls the current app actions; owns no persisted data. */
 (() => {
@@ -459,7 +478,6 @@ function foxHome711Heroes(){const images=["https://storage.yandexcloud.net/miafa
   updateViewport();
   compact.addEventListener('change',updateViewport);
   tablet.addEventListener('change',updateViewport);
-  addEventListener('resize',()=>{if(compact.matches)root.classList.remove('fox-compact');});
   addEventListener('orientationchange',updateViewport);
   addEventListener('DOMContentLoaded',updateViewport,{once:true});
   addEventListener('hashchange',()=> {
@@ -690,11 +708,11 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fg-menu]')
 (()=>{const app=document.getElementById('app');if(!app)return;let observer,raf,seen=new Set(),lastRoute='';function sync(){let r=route();if(r!==lastRoute){seen.clear();lastRoute=r;observer?.disconnect();}if(r!=='home')return;observer?.disconnect();if(!('IntersectionObserver'in window)||matchMedia('(prefers-reduced-motion:reduce)').matches||document.documentElement.dataset.mgMotion==='economy')return;observer=new IntersectionObserver(entries=>{for(const e of entries){if(!e.isIntersecting)continue;const el=e.target,k=el.getAttribute('href')||el.textContent.trim().slice(0,160);if(!seen.has(k)){seen.add(k);el.classList.add('home711-in');}observer.unobserve(el);}}, {threshold:.12});app.querySelectorAll('.home711-quick a,.home711-hero-card,.home711-club').forEach(el=>observer.observe(el));}new MutationObserver(()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(sync)}).observe(app,{childList:true});sync();})();
 </script><link rel="stylesheet" href="./app/styles/shared.css?v=routes1">
 <script id="foxie-m712-blue-glass-js">(()=>{'use strict';const sel='button,a.btn';const danger=/^(удалить(?: (?:арт|главу|публикацию|товар|коллекцию|черновик|комментарий|профиль|аккаунт|данные))?|очистить (?:историю|данные|корзину)|сбросить все данные|отменить подписку|отменить членство)$/iu;let queued=false;function mark(){queued=false;document.querySelectorAll(sel).forEach(e=>{const t=e.textContent.trim().replace(/\s+/g,' ');const v=danger.test(t);if(v)e.dataset.bgDanger='true';else if(e.hasAttribute('data-bg-danger'))delete e.dataset.bgDanger;});}function schedule(){if(!queued){queued=true;requestAnimationFrame(mark)}}new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true});schedule();})();</script>
-<meta data-page-css="./app/styles/feed.css?v=routes1">
+<meta data-page-css="./app/styles/feed.css?v=stableFeed2">
 <meta data-page-css="./app/styles/club.css?v=routes1">
 <meta data-page-css="./app/styles/shop.css?v=routes1">
 <meta data-page-css="./app/styles/manga.css?v=routes1">
-<meta data-page-css="./app/styles/timeline.css?v=routes1">
+<meta data-page-css="./app/styles/timeline.css?v=stableFeed2">
 <meta data-page-css="./app/styles/profile.css?v=routes1">
 <link rel="stylesheet" href="./app/styles/theme.css?v=routes1">
 
@@ -805,8 +823,8 @@ new MutationObserver(refresh).observe(app,{childList:true});window.addEventListe
 
 
 <script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script>
-<script src="./app/router.js?v=packHeart1"></script>
-<meta data-page-css="./foxie-interface-editor.css?v=stage1"><script type="module" src="./foxie-interface-bootstrap.mjs?v=routes1"></script><script src="./foxie-account-experience5.js?v=packHeart1"></script><link rel="stylesheet" href="./foxie-visitors.css?v=1"><script defer src="./foxie-visitors.js?v=1"></script><script defer src="./vk-donut-pilot/panel-commercial.js?v=13"></script><script src="./foxie-studio-art-news.js?v=artstart1"></script><meta data-page-css="./foxie-club-members.css?v=vkreset1"><script src="./foxie-gallery-studio.js?v=sion1"></script><meta data-page-css="./foxie-studio-news.css?v=1"><meta data-page-css="./foxie-studio-shell.css?v=3"><script src="./foxie-shop-load.js?v=2026d"></script><script src="./foxie-hero-content.js?v=sion2"></script><script id="foxie-experience5-club-promo">(()=>{
+<script src="./app/router.js?v=stableFeed2"></script>
+<meta data-page-css="./foxie-interface-editor.css?v=stage1"><script type="module" src="./foxie-interface-bootstrap.mjs?v=routes1"></script><script src="./foxie-account-experience5.js?v=stableFeed2"></script><link rel="stylesheet" href="./foxie-visitors.css?v=1"><script defer src="./foxie-visitors.js?v=1"></script><script defer src="./vk-donut-pilot/panel-commercial.js?v=13"></script><script src="./foxie-studio-art-news.js?v=stableFeed2"></script><meta data-page-css="./foxie-club-members.css?v=vkreset1"><script src="./foxie-gallery-studio.js?v=sion1"></script><meta data-page-css="./foxie-studio-news.css?v=1"><meta data-page-css="./foxie-studio-shell.css?v=3"><script src="./foxie-shop-load.js?v=2026d"></script><script src="./foxie-hero-content.js?v=stableFeed2"></script><script id="foxie-experience5-club-promo">(()=>{
  'use strict';
  if(location.origin!=='https://miafan.ru')return;
  const app=document.getElementById('app');
@@ -857,8 +875,8 @@ body:has(#app[data-foxie-bg="feed"]) :is(
 ){display:none!important}
 </style>
 <link rel="stylesheet" href="./zero/zero.css?v=1">
-<link rel="stylesheet" href="./design/foxie.css?v=gallery7">
-<script src="./design/foxie.js?v=5"></script>
+<link rel="stylesheet" href="./design/foxie.css?v=stableFeed2">
+<script src="./design/foxie.js?v=stableFeed2"></script>
 <script src="./zero/zero.js?v=routes1"></script>
 <style>
 @keyframes fcDrift{to{transform:scale(1.075)}}
@@ -922,6 +940,21 @@ body:has(#app[data-foxie-bg="feed"]) :is(
 #app .fc26 .fcSamples img{filter:brightness(.7);transform:none}
 #app .fc26 .fcSamples button:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent,#12091aed);z-index:-1}
 #app .fc26 .fcSamples b{overflow-wrap:anywhere}
+/* Plan details open directly into their final position. A static scrim avoids
+   nested live backdrop blurs over the animated Club banner. */
+html body #foxieRoyalSheet#foxieRoyalSheet#foxieRoyalSheet:has(.fcOffer),
+html body #dialog#dialog#dialog:has(.fcOffer){
+ animation:none!important;transition:none!important;
+ background:#100e15!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important
+}
+html body #foxieRoyalSheet:has(.fcOffer)::backdrop,html body #modal:has(.fcOffer){
+ background:rgba(6,4,12,.69)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important
+}
+@media(min-width:941px){html:has(#app .fc26){scrollbar-gutter:stable}}
+html:has(#foxieRoyalSheet[open] .fcOffer){overflow:hidden}
+body:has(#foxieRoyalSheet[open] .fcOffer,#modal:not([hidden]) .fcOffer) #app .fc26 .fcBanner :is(img,i){animation-play-state:paused}
+.fcOfferControls{display:flow-root;min-height:72px}
+.fcOfferControls:not(:has([data-vk-detail=login])){min-height:166px}
 #foxieRoyalSheet:has(.fcOffer) .roy-sheet-head{height:auto!important;min-height:62px!important;background:#191321!important}
 #foxieRoyalSheet:has(.fcOffer) .roy-sheet-head :is(img,.roy-sheet-brand,.roy-sheet-shade),#dialog:has(.fcOffer) :is(.roy-window-visual,.roy-window-topline){display:none!important}
 #foxieRoyalSheet:has(.fcOffer) .roy-sheet-title{position:static!important;padding:16px 54px 12px 20px}

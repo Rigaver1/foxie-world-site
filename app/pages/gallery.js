@@ -27,7 +27,17 @@
   const text=a=>[a.title,a.desc,a.hero,...sources(a.heroes),...collection(a),...sources(a.tags)].map(norm).join(' ');
   const release=a=>fx43Date({...a,createdAt:a.releaseAt||a.createdAt})||0;
   const tabs=[['new','Новинки'],['personal','Для вас'],['exclusive','Эксклюзив'],['fav','Избранное']];
-  const galleryHeroes=[heroes[0],heroes[1],heroes[3],heroes[2],...heroes.slice(4)].filter(foxShown);
+  const heroButtons=()=>galleryHeroes.map(h=>`<button type="button" data-g-action="hero" data-id="${esc(h[0])}" aria-pressed="${state.hero.includes(h[0])}" aria-keyshortcuts="Shift+Enter Shift+Space" title="${esc(h[0])}: удерживай для множественного выбора" style="--ob-hero:${heroColors[heroes.indexOf(h)]}"><span class="ob-portrait"><img data-fui-image="gallery.filter.${h[1].toLowerCase()}" alt="" src="${foxieAppearanceBlank}"><i class="ob-check" aria-hidden="true">✓</i></span><span>${esc(h[0])}</span></button>`).join('');
+  const currentHeroes=()=>[heroes[0],heroes[1],heroes[3],heroes[2],...heroes.slice(4)].filter(foxShown);
+  let galleryHeroes=currentHeroes();
+  addEventListener('foxie:roster-updated',()=>{
+    galleryHeroes=currentHeroes();
+    const bar=app.querySelector('.ob-heroes');
+    if(!bar||route()!=='gallery')return;
+    const left=bar.scrollLeft;
+    bar.innerHTML=heroButtons();
+    bar.scrollLeft=left;
+  });
   const bundle=a=>recordKind(a)==='products';
   const bundleParts=a=>bundle(a)?(foxBundleComposition(a)?.parts||[]):[];
   const linked=(a,h)=>!!h&&(isPack(a)?a.heroes.includes(h[0]):foxHeroLinked(a,h)||bundleParts(a).some(x=>foxHeroLinked(x,h)));
@@ -125,7 +135,7 @@
       <form class="ob-search" data-g-search><button type="submit" aria-label="Найти">${I('search')}</button><input type="search" name="query" aria-label="Найти иллюстрацию" placeholder="Найти иллюстрацию" value="${esc(state.q)}" maxlength="120"><button type="button" data-g-action="filters" aria-label="Настройки галереи" aria-controls="ob-gallery-settings" aria-expanded="${state.settings}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h8m4 0h6M3 12h3m4 0h11M3 19h12m4 0h2M11 3v4M6 10v4M15 17v4"/></svg></button></form>
       ${settingsMarkup(list)}
       <div class="ob-tabs" role="group" aria-label="Раздел галереи">${tabs.map(([id,label])=>`<button type="button" data-g-action="tab" data-id="${id}" aria-pressed="${state.tab===id}">${label}</button>`).join('')}</div>
-      <div class="ob-heroes" role="group" aria-label="Героини. Удерживай портрет, чтобы выбрать несколько героинь" data-multi="${state.heroMulti}">${galleryHeroes.map(h=>`<button type="button" data-g-action="hero" data-id="${esc(h[0])}" aria-pressed="${state.hero.includes(h[0])}" aria-keyshortcuts="Shift+Enter Shift+Space" title="${esc(h[0])}: удерживай для множественного выбора" style="--ob-hero:${heroColors[heroes.indexOf(h)]}"><span class="ob-portrait"><img data-fui-image="gallery.filter.${h[1].toLowerCase()}" alt="" src="${foxieAppearanceBlank}"><i class="ob-check" aria-hidden="true">✓</i></span><span>${esc(h[0])}</span></button>`).join('')}</div>
+      <div class="ob-heroes" role="group" aria-label="Героини. Удерживай портрет, чтобы выбрать несколько героинь" data-multi="${state.heroMulti}">${heroButtons()}</div>
       <p class="ob-personal-note"${state.tab==='personal'?'':' hidden'}>${personalWeights().some(([,w])=>w>0)?'Подборка по твоим интересам.':'Подборка FOXIE: сначала открытые работы.'}</p>
       <div class="ob-heading"><h2>Иллюстрации</h2><div class="ob-layout" role="group" aria-label="Вид галереи">${modes.map(([id,label])=>`<button type="button" data-g-action="mode" data-id="${id}" aria-label="${label}" aria-pressed="${state.view===id}">${layoutIcon(id==='two'?2:3)}</button>`).join('')}</div></div>
       <div data-g-stream class="fm3-stream ob-stream ob-${state.view}" aria-label="Работы галереи">${rows.slice(0,shown).map(tile).join('')||galleryEmpty()}</div>

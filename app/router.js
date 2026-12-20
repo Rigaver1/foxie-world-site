@@ -12,7 +12,7 @@
     "./app/styles/manga.css?v=routes1"
   ],
   "characters": [
-    "./app/pages/characters.js?v=steady1",
+    "./app/pages/characters.js?v=stableFeed2",
     "./app/styles/characters.css?v=routes1"
   ],
   "search": [
@@ -39,36 +39,36 @@
     "./foxie-studio-news.css?v=1",
     "./foxie-studio-shell.css?v=3",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=packHeart1",
-    "./foxie-video.js?v=feedMedia1"
+    "./foxie-gallery-packs.js?v=stableFeed2",
+    "./foxie-video.js?v=stableFeed2"
   ],
   "home": [
     "./app/pages/home.js?v=routes1",
-    "./foxie-living-feed-experience5.js?v=steady1",
+    "./foxie-living-feed-experience5.js?v=stableFeed2",
     "./app/styles/home.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=packHeart1",
-    "./foxie-video.js?v=feedMedia1"
+    "./foxie-gallery-packs.js?v=stableFeed2",
+    "./foxie-video.js?v=stableFeed2"
   ],
   "gallery": [
-    "./app/pages/gallery.js?v=midnightGallery1",
+    "./app/pages/gallery.js?v=stableFeed2",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=packHeart1",
-    "./foxie-video.js?v=feedMedia1"
+    "./foxie-gallery-packs.js?v=stableFeed2",
+    "./foxie-video.js?v=stableFeed2"
   ],
   "club": [
     "./app/pages/club.js?v=steady1",
     "./app/styles/club.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=packHeart1",
-    "./foxie-video.js?v=feedMedia1"
+    "./foxie-gallery-packs.js?v=stableFeed2",
+    "./foxie-video.js?v=stableFeed2"
   ],
   "feed": [
-    "./app/pages/feed.js?v=desk2",
-    "./app/pages/feed-midnight.js?v=1",
-    "./foxie-living-feed-experience5.js?v=steady1",
-    "./app/styles/feed.css?v=midnight1",
-    "./app/styles/timeline.css?v=routes1"
+    "./app/pages/feed.js?v=stableFeed2",
+    "./app/pages/feed-midnight.js?v=stableFeed2",
+    "./foxie-living-feed-experience5.js?v=stableFeed2",
+    "./app/styles/feed.css?v=stableFeed2",
+    "./app/styles/timeline.css?v=stableFeed2"
   ],
   "manage": [
     "./foxie-gallery-manage.js?v=sion1"

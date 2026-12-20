@@ -70,6 +70,10 @@ function redraw(){
  }
 }
 const named=new Map(window.FoxRoster?Object.entries(FoxRoster.names):[['MIA','Мия'],['EMI','Эми'],['AKANE','Акане'],['RIN','Рин'],['YUNA','Юна'],['AYAME','Аяме'],['ALICE','Элис'],['SI','Сион']]);
+addEventListener('foxie:roster-updated',()=>{
+ named.clear();
+ for(const row of FoxRoster.rows)named.set(row.id,row.name);
+});
 const op=(verb,payload)=>window.foxieAccount.heroLinks(verb,payload);
 const ref=row=>({kind:row.kind,id:row.targetId});
 const linkKey=row=>row.kind+':'+(row.targetId||row.id);

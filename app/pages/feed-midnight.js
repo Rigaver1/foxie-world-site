@@ -44,6 +44,15 @@ function mount(){
 }
 const app=document.getElementById('app');
 if(app){
+ addEventListener('foxie:roster-updated',()=>{
+  const feed=document.getElementById('lf2');
+  if(!feed)return;
+  const left=feed.querySelector('.mn-strip')?.scrollLeft;
+  feed.querySelectorAll('.mn-week,.mn-strip').forEach(node=>node.remove());
+  mount();
+  const bar=feed.querySelector('.mn-strip');
+  if(bar&&left)bar.scrollLeft=left;
+ });
  new MutationObserver(records=>{
   if(records.some(r=>Array.from(r.addedNodes).some(el=>el.nodeType===1&&(el.matches('#lf2,.f26-rail,.lf-feed-toolbar')||el.querySelector('#lf2,.lf-feed-toolbar')))))mount();
  }).observe(app,{childList:true,subtree:true});

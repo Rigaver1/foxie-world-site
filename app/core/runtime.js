@@ -5,16 +5,26 @@ const heroes=[['Мия','MIA','mia','charMia','Розовый опал'],['Эм�
 const foxNewHeroArt=Object.freeze({ayame:'./assets/heroines/ayame.webp',alice:'./assets/heroines/alice.webp',si:'./assets/heroines/si.webp'});
 for(const h of heroes.slice(5)){A[h[2]]=foxNewHeroArt[h[2]];A[h[3]]=foxNewHeroArt[h[2]];}
 // Each artwork stays linked to its permanent ID, even when the profile is hidden.
-for(const row of FoxRoster.rows.slice(8))heroes.push([row.name,row.id,row.id.toLowerCase(),'char'+row.id,row.subtitle||'FOXIE']);
+const foxBuiltInHeroes=heroes.map(h=>({subtitle:h[4],avatar:A[h[2]],portrait:A[h[3]]}));
 const foxShown=h=>FoxRoster.shown(h[1]);
-const foxShownHeroes=heroes.filter(foxShown);
-if(!FoxRoster.shown(location.hash.replace(/^#(?:hero|characters)-/,'')))location.replace('#characters');
+const foxShownHeroes=[];
 const foxListMap=fn=>foxShownHeroes.map(h=>fn(h,heroes.indexOf(h),heroes));
-for(const [i,row] of FoxRoster.rows.entries()){
- const h=heroes[i];
- if(row.subtitle)h[4]=row.subtitle;
- if(row.avatar){A[h[2]]=A[h[3]]=FoxRoster.image(row.avatar);}
+function foxSyncRoster(){
+ const byId=new Map(heroes.map(h=>[h[1],h]));
+ const next=FoxRoster.rows.map((row,i)=>{
+  const h=byId.get(row.id)||[row.name,row.id,row.id.toLowerCase(),'char'+row.id];
+  h[0]=row.name;
+  h[4]=row.subtitle||foxBuiltInHeroes[i]?.subtitle||'FOXIE';
+  if(row.avatar)A[h[2]]=A[h[3]]=FoxRoster.image(row.avatar);
+  else if(foxBuiltInHeroes[i]){A[h[2]]=foxBuiltInHeroes[i].avatar;A[h[3]]=foxBuiltInHeroes[i].portrait;}
+  return h;
+ });
+ heroes.splice(0,heroes.length,...next);
+ foxShownHeroes.splice(0,foxShownHeroes.length,...heroes.filter(foxShown));
+ if(!FoxRoster.shown(location.hash.replace(/^#(?:hero|characters)-/,'')))location.replace('#characters');
 }
+foxSyncRoster();
+addEventListener('foxie:roster-updated',foxSyncRoster);
 
 const initial={arts:heroes.slice(0,5).map((h,i)=>({id:'art'+i,title:['Розовый вечер','Вечер с Эми','Ночной эфир','Городские огни','Тихий вечер'][i],hero:h[0],image:A[h[2]],access:i===1?'paid':'free',price:i===1?149:0,desc:'Иллюстрация из визуальной концепции FOXIE.',date:'Демо'})),posts:[{id:'p1',title:'Манга: новая история уже на сайте!',type:'Новая глава',image:A.feed1,desc:'Маленькие приключения Мии и остальных лисичек.',target:'manga'},{id:'p2',title:'Новая иллюстрация: Акане — «Ночной эфир»',type:'Новый арт',image:A.feed2,desc:'Атмосферный арт из серии FOXIE × Midnight.',target:'art2'},{id:'p3',title:'Обновление галереи',type:'Обновление',image:A.feed3,desc:'Новые иллюстрации и премиум-работы.',target:'gallery'},{id:'p4',title:'Специальная коллекция: «Вечер с Эми»',type:'Анонс',image:A.feed4,desc:'Цифровые иллюстрации любимой героини.',target:'shop'}],products:[{id:'s1',title:'Пак иллюстраций «Мия: избранные арты»',image:A.shop1,price:549,desc:'Цифровая коллекция · демонстрационный товар',type:'Арт-пак'},{id:'s2',title:'Цифровой артбук FOXIE Vol.2',image:A.shop2,price:1290,desc:'Иллюстрации и материалы студии · демо',type:'Артбук'},{id:'s3',title:'Набор обоев «FOXIE × Midnight»',image:A.shop3,price:349,desc:'Обои для компьютера и смартфона · демо',type:'Обои'},{id:'s4',title:'Комплект манги',image:A.shop4,price:790,desc:'Цифровая коллекция историй · демо',type:'Манга'},{id:'s5',title:'Эксклюзивная мини-коллекция',image:A.shop5,price:0,desc:'Дополнительные материалы клуба',type:'Подписка',club:true}],chapters:[],cart:[],owned:[],likes:[],favorites:[],comments:{},club:false,progress:{},name:'Гость'};
 let S=structuredClone(initial),db;const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));const money=n=>Number(n).toLocaleString('ru-RU')+' ₽';
@@ -391,6 +401,7 @@ function adminPage(){return page('FOXIE Studio · Администрирован
 async function resetData(){if(confirm('Удалить все изменения и покупки тестовой версии?')){if(await commitV4(()=>{S=structuredClone(initial);v3Seed();fxUpgradeGalleryPreviews();migrateV4()})){render(false);toast('Тест сброшен')}}}/* V2: section experience layer; existing data model, storage and home preserved. */
 let feedTab='Все', galleryAccess='Все',gallerySort='Новые',galleryQuery='',shopTab='Все',shopSort='Рекомендуемые',shopQuery='',mangaTab='Все',readerMode='page';
 const heroColors=['#ed91bb','#e25d76','#8acaf1','#d979ba','#e3b2d8','#e4a4b7','#ebc284','#99c6eb'];
+const foxDefaultColors=heroColors.slice();
 FoxRoster.rows.forEach((row,i)=>{if(row.color)heroColors[i]=row.color;});
 const v2HeroByName=n=>heroes.find(h=>h[0]===n);
 function v2State(){S.followed??=[];S.finished??=[];S.orders??=[];S.seenPosts??=[];}
@@ -435,7 +446,15 @@ function profileV2Extra(){v2State();let read=S.chapters.filter(c=>S.progress[c.i
 
 const V3={"sakura1":"./foxie-media-placeholder.svg?v=1","sakura2":"./foxie-media-placeholder.svg?v=1","sakura3":"./foxie-media-placeholder.svg?v=1","sakura4":"./foxie-media-placeholder.svg?v=1","sakura5":"./foxie-media-placeholder.svg?v=1","sakura6":"./foxie-media-placeholder.svg?v=1","banner1":"./foxie-media-placeholder.svg?v=1","banner2":"./foxie-media-placeholder.svg?v=1","banner3":"./foxie-media-placeholder.svg?v=1","banner4":"./foxie-media-placeholder.svg?v=1","banner5":"https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/default/08f23ec58c0633849fe1dad3209d3717c8f6558178b36b368b9623104bddca8e.webp","banner6":"./foxie-media-placeholder.svg?v=1","char0":"https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/default/1d201599d7d2ddc2486b9b2f8459e1b8430802a11eacd9ca89c131fe01d482f3.webp","char1":"https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/default/384f612edf58d8b34769a995ebaf901f4f6a9c90266ff81dc4ef2b418e74b44a.webp","char2":"https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/default/22866a84aa6a9820d9079618ed6af8a580ed3581676c71a90884b98b1ffbb06c.webp","char3":"https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/default/f7e9fa4a1cecb9012d53e8105b4be80a909b19a257dc40a82128f7d856246d49.webp","char4":"https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/default/13be1364a785727381c3bfd5519e832e34d9c9767bac32320245e15a9cc6c84e.webp","tier0":"./foxie-media-placeholder.svg?v=1","tier1":"./foxie-media-placeholder.svg?v=1","tier2":"./foxie-media-placeholder.svg?v=1","exclusive0":"./foxie-media-placeholder.svg?v=1","exclusive1":"./foxie-media-placeholder.svg?v=1","exclusive2":"./foxie-media-placeholder.svg?v=1","exclusive3":"./foxie-media-placeholder.svg?v=1","exclusive4":"./foxie-media-placeholder.svg?v=1","featured":"./foxie-media-placeholder.svg?v=1","feedakane":"./foxie-media-placeholder.svg?v=1","feedemi":"./foxie-media-placeholder.svg?v=1","collection":"./foxie-media-placeholder.svg?v=1","chapter":"https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/default/089818729508677f6f11100826e3c69e39ee86bd26f3a3bd1e96477749abd208.webp","clubback":"./foxie-media-placeholder.svg?v=1","gallery0":"./foxie-media-placeholder.svg?v=1","gallery1":"./foxie-media-placeholder.svg?v=1","gallery2":"./foxie-media-placeholder.svg?v=1","gallery3":"./foxie-media-placeholder.svg?v=1","gallery4":"./foxie-media-placeholder.svg?v=1","gallery5":"./foxie-media-placeholder.svg?v=1","gallery6":"./foxie-media-placeholder.svg?v=1","gallery7":"./foxie-media-placeholder.svg?v=1","gallery8":"https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/default/f91faed269e864edaea5376169a3ac1179d1ac9f126e53ae5422bf5d8f35969f.webp","gallery9":"./foxie-media-placeholder.svg?v=1","gallery10":"./foxie-media-placeholder.svg?v=1","gallery11":"./foxie-media-placeholder.svg?v=1","gallery12":"./foxie-media-placeholder.svg?v=1","gallery13":"./foxie-media-placeholder.svg?v=1","manga0":"./foxie-media-placeholder.svg?v=1","manga1":"./foxie-media-placeholder.svg?v=1","manga2":"./foxie-media-placeholder.svg?v=1","manga3":"./foxie-media-placeholder.svg?v=1","manga4":"./foxie-media-placeholder.svg?v=1","shop0":"./foxie-media-placeholder.svg?v=1","shop1":"./foxie-media-placeholder.svg?v=1","shop2":"./foxie-media-placeholder.svg?v=1","shop3":"./foxie-media-placeholder.svg?v=1","shop4":"./foxie-media-placeholder.svg?v=1"};
 heroes.slice(5,8).forEach((h,n)=>{V3['char'+(5+n)]=foxNewHeroArt[h[2]];});
-FoxRoster.rows.forEach((row,i)=>{if(row.avatar)V3['char'+i]=FoxRoster.image(row.avatar);});
+const foxDefaultPortraits=foxBuiltInHeroes.map((_,i)=>V3['char'+i]);
+function foxSyncPortraits(){
+ FoxRoster.rows.forEach((row,i)=>{
+  heroColors[i]=row.color||foxDefaultColors[i]||'#ed91bb';
+  V3['char'+i]=row.avatar?FoxRoster.image(row.avatar):foxDefaultPortraits[i];
+ });
+}
+foxSyncPortraits();
+addEventListener('foxie:roster-updated',foxSyncPortraits);
 // Inner pages are real HTML/CSS and use the same local API/state as the approved home.
 function v3Seed(){if(S.designV3Seeded)return;let names=['Весенний вечер','Огненный образ','Ночной эфир','Неоновый ритм','Лунный свет','Уютный вечер','Сакура над городом','Вечерняя Эми','Пять лисичек','Розовое сияние','Улыбка Акане','Цветение','Музыка ночи','Ночная студия'],hs=['Мия','Эми','Акане','Рин','Юна','Мия','','Эми','','Мия','Акане','','Рин',''];let existing=S.arts.map(x=>x.id);for(let i=0;i<names.length;i++){if(existing.includes('design3-'+i))continue;S.arts.push({id:'design3-'+i,title:names[i],hero:hs[i],image:V3['gallery'+i],access:[2,5,12].includes(i)?'club':[0,4,7,9].includes(i)?'paid':'free',price:[0,4,7,9].includes(i)?149:0,desc:'Демонстрационное превью из утверждённого дизайн-макета. Не оригинал в высоком разрешении.',date:'Демо',designDemo:true})}if(!S.posts.some(p=>p.id==='design3-post'))S.posts.push({id:'design3-post',title:'Новая иллюстрация: Мия — «Весенний вечер»',image:V3.featured,type:'Новый арт',desc:'Атмосферная иллюстрация в эстетике FOXIE × Midnight. Демонстрационная публикация.',target:'design3-0',date:'Демо',designDemo:true});S.designV3Seeded=true}
 function fxHero(n,title,desc,actions='',eyebrow='FOXIE STUDIO × MIDNIGHT'){return `<section class="fxhero">${img(typeof foxStudioDesignAsset==='function'&&({1:'feed.hero',5:'shop.hero'})[n]?foxStudioDesignAsset(({1:'feed.hero',5:'shop.hero'})[n],V3['banner'+n]):V3['banner'+n],title.replace(/<[^>]+>/g,''))}<img class="fxsakura" alt="" src="${V3['sakura'+n]}"><div class="fxcopy"><span class="kicker">${eyebrow}</span><h1>${title}</h1><p>${desc}</p>${actions?`<div class="actions">${actions}</div>`:''}</div></section>`}
