@@ -383,7 +383,7 @@ function sync(){
   const h=shell.querySelector('h1');if(h)h.after(bar);else shell.prepend(bar);
  }
  if(r==='club'||r==='club-compare'){refresh();return;}
- if(r==='gallery'||r==='feed'){root.querySelector('[data-pack-route]')?.remove();if(!cache)refresh();return;}
+ if(r==='gallery'||r==='feed'){root.querySelector('[data-pack-route]')?.remove();if(!cache||!stamp)refresh();return;}
  if(r!=='home'){root.querySelector('[data-pack-route]')?.remove();return;}
  if(!cache){refresh();return;}
  const old=root.querySelector('[data-pack-route]'),mark=r+':'+stamp;
@@ -415,33 +415,47 @@ function collectionBadge(a){
  const total=Number(a.count)+(Number(a.videoCount)||0);
  return `<span class="fx-media-badge" aria-label="${esc(mediaCount(a.count,a.videoCount))}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 2l10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>${total}</span>`;
 }
-const feedLikes=new Map();
-function syncHeart(id,r){
- const row=cache?.find(item=>item.id===id);
- if(row)Object.assign(row,{likes:r.likes,liked:r.liked});
- feedLikes.set(id,r.liked);
- for(const button of document.querySelectorAll('button[data-fx-pack-like]')){
-  if(button.dataset.fxPackLike!==id)continue;
-  button.setAttribute('aria-pressed',String(r.liked));
+let heartAccount=0,heartRevision=0;
+function paintFeedHeart(id,{likes,liked}){
+ for(const button of root.querySelectorAll('button[data-fx-pack-like="'+id+'"]')){
+  button.setAttribute('aria-pressed',String(liked===true));
   const count=button.querySelector('span');
-  if(count&&count.textContent!==String(r.likes))count.textContent=r.likes;
+  if(count&&Number.isInteger(likes)&&count.textContent!==String(likes))count.textContent=likes;
+ }
+}
+function syncHeart(id,{likes,liked}){
+ heartRevision++;
+ const row=cache?.find(item=>item.id===id);
+ if(row)Object.assign(row,{likes,liked});
+ paintFeedHeart(id,{likes,liked});
+ if(pack?.id===id){
+  Object.assign(pack,{likes,liked});
+  const b=viewer?.querySelector('[data-plike]');
+  if(b){b.textContent=(liked?'♥ ':'♡ ')+likes;b.setAttribute('aria-pressed',String(liked));}
  }
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button[data-fx-pack-like]');if(!b||b.disabled)return;
  const id=b.dataset.fxPackLike;if(!idOK(id))return;
  if(!account()?.isSignedIn())return account()?.openLogin?.(b);
+ const active=heartAccount;
  b.disabled=true;
  try{
   const detail=await call('detail/'+id);
-  if(!b.isConnected)return;
+  if(!b.isConnected||active!==heartAccount)return;
   const r=await call('detail/'+id+'/like',{liked:!detail.liked});
-  syncHeart(id,r);
+  if(active===heartAccount)syncHeart(id,r);
  }catch(err){alert(err.message);}finally{b.disabled=false;}
 });
-window.addEventListener('foxie:feed-account-change',()=>feedLikes.clear());
+for(const event of ['foxie:feed-account-change','foxie:club-session-cleared'])window.addEventListener(event,()=>{
+ heartAccount++;
+ for(const item of cache??[]){item.liked=false;paintFeedHeart(item.id,item);}
+ if(['feed','gallery','home','club','club-compare'].includes(route()))refresh(true);
+ else stamp=0;
+});
 function packHeart(a){
- return `<div class="lf-actions"><button type="button" data-fx-pack-like="${a.packId}" aria-label="Нравится" aria-pressed="${feedLikes.get(a.packId)??a.liked??false}"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8"><path d="M12 21 3.5 12.4C-2 6.5 6 0 12 6.1 18 0 26 6.5 20.5 12.4Z"/></svg><span>${Number.isInteger(a.likes)?a.likes:''}</span></button></div>`;
+ const {likes,liked}=cache?.find(item=>item.id===a.packId)??a;
+ return `<div class="lf-actions"><button type="button" data-fx-pack-like="${a.packId}" aria-label="Нравится" aria-pressed="${liked===true}"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8"><path d="M12 21 3.5 12.4C-2 6.5 6 0 12 6.1 18 0 26 6.5 20.5 12.4Z"/></svg><span>${Number.isInteger(likes)?likes:''}</span></button></div>`;
 }
 // The public list also contains pinned collections. Publication time, not
 // pinning, edits or the reader's current filters, determines this feature.
@@ -496,18 +510,17 @@ let retryTimer,failures=0;
 function refresh(force=false){
  if(job){if(force)reloadQueued=true;return;}
  if(!force&&Date.now()-stamp<30000)return;stamp=Date.now();
+ const active=heartAccount,revision=heartRevision;
  job=call('list').then(r=>{
-  if(reloadQueued)return;
+  if(reloadQueued||active!==heartAccount)return;
+  if(revision!==heartRevision){reloadQueued=true;return;}
   if(!Array.isArray(r.items))throw Error('catalog');
   failures=0;clearTimeout(retryTimer);
   const next=r.items.filter(p=>idOK(p.id));
   const content=rows=>JSON.stringify(rows?.map(({likes,liked,...item})=>item));
   const changed=content(cache)!==content(next);
   cache=next;stamp=Date.now();
-  if(!changed)for(const item of next){
-   const count=document.querySelector('[data-fx-pack-like="'+item.id+'"] span');
-   if(count&&Number.isInteger(item.likes)&&count.textContent!==String(item.likes))count.textContent=item.likes;
-  }
+  if(!changed)for(const item of next)paintFeedHeart(item.id,item);
   if(changed&&['gallery','club','club-compare'].includes(route()))window.fm2Gallery?.refreshStudio?.();
   if(changed&&route()==='feed')window.foxieLivingFeed?.serverRefresh?.();
  }).catch(()=>{
@@ -724,8 +737,8 @@ document.addEventListener('click',async e=>{
  if(d.pframe!==undefined)return showFrame(Number(d.pframe));
  if(d.pstep)return showFrame(index+Number(d.pstep));
  if('plike' in d){
-  if(!account()?.isSignedIn())return signIn();const p=pack;b.disabled=true;
-  try{const r=await call('detail/'+p.id+'/like',{liked:!p.liked});if(pack!==p||!viewer?.open)return;Object.assign(p,r);syncHeart(p.id,p);b.textContent=(p.liked?'♥ ':'♡ ')+p.likes;b.setAttribute('aria-pressed',String(p.liked));}catch(e){alert(e.message);}finally{b.disabled=false;}return;
+  if(!account()?.isSignedIn())return signIn();const p=pack,active=heartAccount;b.disabled=true;
+  try{const r=await call('detail/'+p.id+'/like',{liked:!p.liked});if(active===heartAccount)syncHeart(p.id,r);}catch(e){alert(e.message);}finally{b.disabled=false;}return;
  }
  if(!studio||!admin()||uploading||studioBusy)return;
  function startEdit(p,ask=false){if(!p)return;model=structuredClone(p);order=null;coverSources.clear();savedEditorData=JSON.stringify(model.data);uploadErrors=[];archiveAsk=ask;dialog.scrollTop=0;studioPaint();if(ask)$('[data-ptransition=archive]')?.focus();}

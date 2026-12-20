@@ -187,11 +187,13 @@ async function galleryPackRequest(path,body){
  const rx=upload?'^(?:upload|studio-cover)/'+uuid+'$':write?'^(?:create|studio/'+uuid+'/(?:save|archive|restore)|detail/'+uuid+'/(?:like|comment))$':'^(?:list|studio|studio-image/'+uuid+'|detail/'+uuid+'|asset/'+uuid+'/'+uuid+'/(?:image|teaser))$';
  if(typeof path!=='string'||!new RegExp(rx).test(path))throw Error('Недопустимый запрос коллекций.');
  if(studio&&!admin()||write&&!isSignedIn())throw Error('Войди с подходящими правами.');
- const guestPath=path==='list',active=!(guestPath)&&isSignedIn()?current:null,ticket=epoch,h=new Headers();
+ const active=isSignedIn()?current:null,ticket=epoch,h=new Headers();
  if(active)h.set('Authorization','Bearer '+active.token);
  if(write&&!upload)h.set('Content-Type','application/json');
- const r=await fetch(STUDIO_ORIGIN+'/functions/v1/foxie-gallery-packs/'+path,{method:write?'POST':'GET',headers:h,
+ const send=()=>fetch(STUDIO_ORIGIN+'/functions/v1/foxie-gallery-packs/'+path,{method:write?'POST':'GET',headers:h,
   body:upload?body:write?JSON.stringify(body):undefined,credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(upload?40000:18000)});
+ let r=await send();
+ if(path==='list'&&active&&[401,403].includes(r.status)&&ticket===epoch&&active===current){h.delete('Authorization');r=await send();}
  if(ticket!==epoch||active&&active!==current||studio&&!admin())throw Error('Сессия поменялась. Повтори действие.');
  return r;
 }
