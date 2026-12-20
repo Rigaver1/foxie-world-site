@@ -139,6 +139,10 @@
 #lf2 .lf-feed-tab[aria-pressed=true]{background:linear-gradient(135deg,#e1c48b,#d3b276);border-color:#e9d29f;color:#21180e;font-weight:700;box-shadow:0 5px 16px rgba(190,148,80,.11)}
 #lf2 .lf-feed-tab:active{transform:scale(.97)}
 #lf2 .lf-feed-sort{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:17px;padding:0 0 18px;border-bottom:1px solid rgba(216,184,120,.17);color:#c9c1c8;font-size:15px}
+#lf2 .lf-feed-sort .lf-show-new{appearance:none;min-height:34px;padding:0;border:0;background:transparent;box-shadow:none;color:var(--mn,#ffa4cc);font:inherit;font-weight:600;cursor:pointer}
+#lf2 .lf-feed-sort .lf-show-new:hover{text-decoration:underline}
+/* Keep the Club promotion below the fold while the first posts load. */
+#lf2 .lf-stream:empty + .lf-end:has([role=status]){min-height:65svh;align-items:flex-start}
 #lf2 .lf-feed-sort label{position:relative;display:inline-flex;align-items:center;flex:none}
 #lf2 .lf-feed-sort select{appearance:none;-webkit-appearance:none;min-height:34px;padding:3px 25px 3px 5px;border:0!important;border-radius:0!important;background:transparent!important;color:#d8b878!important;font-size:14px;text-align:right;cursor:pointer;box-shadow:none!important}
 #lf2 .lf-feed-sort option{background:#171519;color:#f5f0e9}

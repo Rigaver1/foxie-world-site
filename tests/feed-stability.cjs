@@ -8,7 +8,7 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function run(browser,width){
  const p=await browser.newPage({viewport:{width,height:820},isMobile:width<941,hasTouch:width<941,serviceWorkers:'block'});
  const errors=[];
- let documents=0,lists=0,pages=0,releaseRoster,releasePage,releaseList;
+ let documents=0,lists=0,pages=0,likes=7,releaseRoster,releasePage,releaseList,failOnce=false;
  const catalogue=new Promise(resolve=>releaseRoster=resolve);
  const pagination=new Promise(resolve=>releasePage=resolve);
  const slowList=new Promise(resolve=>releaseList=resolve);
@@ -23,13 +23,14 @@ async function run(browser,width){
   if(s.endsWith('studio-art-health'))return send({enabled:true,version:1,news:true});
   if(s.endsWith('studio-art/living-feed')){
    const more=!!u.search;
-   if(more){pages++;await pagination;}else await delay(110);
+   if(more){pages++;await pagination;}else await delay(documents===2?2200:110);
    return send({items:Array.from({length:6},(_,i)=>art((more?6:0)+i)),nextCursor:more?null:'more'});
   }
   if(s==='foxie-gallery-packs/list'){
    lists++;
-   if(documents===3)await slowList;else await delay(370);
-   return send({items:[{id:id(61),title:'Группа',description:'Пример',hasFree:true,likes:7,heroes:['MIA'],count:3,publishedAt:'2026-04-25T01:00:00Z',covers:{feed:{path:'asset/'+id(61)+'/'+id(71)+'/cover',clear:true}}}]});
+   if(failOnce){failOnce=false;return send({});}
+   if(documents===3)await slowList;else await delay(lists===2?2650:370);
+   return send({items:[{id:id(61),title:'Группа',description:'Пример',hasFree:true,likes,heroes:['MIA'],count:3,publishedAt:'2026-04-25T01:00:00Z',covers:{feed:{path:'asset/'+id(61)+'/'+id(71)+'/cover',clear:true}}}]});
   }
   if(s==='foxie-video-public/list')return send({items:[{id:id(76),title:'Ролик',packId:null,status:'published',access:'free',width:200,height:200,publishedAt:'2026-04-01T01:02:03Z',poster:'https://storage.yandexcloud.net/miafan-public-interface/studio-video/preview/'+id(76)+'/poster.webp'}]});
   if(/\/preview$|\/cover$|\.webp$/.test(s))return r.fulfill({path:'pwa/fox-white-192.png'});
@@ -61,6 +62,11 @@ async function run(browser,width){
   window.foxieLivingFeed.serverRefresh();
  });
  assert.equal(await p.evaluate(()=>startingCards.length),5);
+ // The list updates reaction counts in place. A subsequent page of results
+ // must not replace the collection or restart decoding the same image.
+ likes=8;
+ await p.evaluate(()=>foxieGalleryPacks.invalidate());
+ await p.waitForFunction(()=>document.querySelector('[data-fx-pack-like] span')?.textContent==='8');
  const next=()=>p.locator('[data-lf=more]').evaluate(el=>el.scrollIntoView({block:'end',behavior:'instant'}));
  await next();
  await p.waitForFunction(sel=>document.querySelectorAll(sel).length>=8,cards);
@@ -92,16 +98,42 @@ async function run(browser,width){
  await p.waitForSelector('[data-lf-post="'+first+'"]');
  await p.waitForSelector('[data-studio-art-id]');
  assert.deepEqual(await p.evaluate(()=>heads),[first]);
- // If one source stalls, make others available, then insert the late data in place.
+ // A source that misses the deadline does not block the rest of the feed,
+ // or move the first post while someone is reading it.
  await p.reload();
  await p.waitForSelector('.lf-stream [data-studio-art-id]');
- await p.evaluate(()=>{window.reading=document.querySelector('.lf-stream [data-lf-post]');});
+ const before=await p.evaluate(()=>{
+  window.reading=document.querySelector('.lf-stream [data-lf-post]');
+  return [reading.dataset.lfPost,reading.getBoundingClientRect().top];
+ });
  releaseList();
+ const newer=p.locator('.lf-show-new');
+ await newer.waitFor();
+ await p.evaluate(()=>foxieLivingFeed.serverRefresh());
+ assert.deepEqual(await p.evaluate(()=>heads),[before[0]]);
+ assert.equal(await p.evaluate(()=>reading.getBoundingClientRect().top),before[1]);
+ await newer.click();
  await p.waitForSelector('[data-lf-post="'+first+'"]');
+ assert.deepEqual(await p.evaluate(()=>heads),[before[0],first]);
+ assert.equal(await newer.count(),0);
  assert(await p.evaluate(()=>reading.isConnected&&feedRoots.size===1));
  assert.equal(documents,3);
+ // A failed collection request can also recover after the batch completed.
+ // Once the reader is further down the feed, insert above the viewport.
+ failOnce=true;
+ await p.reload();
+ await p.waitForSelector('.lf-stream [data-studio-art-id]');
+ await p.evaluate(()=>{
+  window.reading=document.querySelectorAll('.lf-stream [data-lf-post]')[2];
+  reading.scrollIntoView({block:'center',behavior:'instant'});
+ });
+ const readingY=await p.evaluate(()=>reading.getBoundingClientRect().top);
+ await p.waitForSelector('[data-lf-post="'+first+'"]',{state:'attached'});
+ await p.waitForTimeout(250);
+ assert(await p.evaluate(y=>reading.isConnected&&Math.abs(reading.getBoundingClientRect().top-y)<2,readingY));
+ assert.equal(documents,4);
  assert.deepEqual(errors,[]);
- console.log('PASS feed startup, reload, roster, pagination, resize, reentry and slow source',width);
+ console.log('PASS feed startup, reload, roster, pagination, reactions, resize, reentry and delayed sources',width);
  await p.close();
 }
 (async()=>{

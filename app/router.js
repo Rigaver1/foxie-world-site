@@ -64,11 +64,11 @@
     "./foxie-video.js?v=stableFeed2"
   ],
   "feed": [
-    "./app/pages/feed.js?v=stableFeed2",
+    "./app/pages/feed.js?v=stableFeed3",
     "./app/pages/feed-midnight.js?v=stableFeed2",
     "./foxie-living-feed-experience5.js?v=stableFeed2",
     "./app/styles/feed.css?v=stableFeed2",
-    "./app/styles/timeline.css?v=stableFeed2"
+    "./app/styles/timeline.css?v=stableFeed3"
   ],
   "manage": [
     "./foxie-gallery-manage.js?v=sion1"
