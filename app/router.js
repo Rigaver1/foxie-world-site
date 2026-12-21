@@ -32,7 +32,7 @@
     "./foxie-mobile-preview.js?v=1",
     "./foxie-studio-media.js?v=1",
     "./foxie-studio-shop.js?v=preview-back1",
-    "./foxie-studio-content.js?v=content3",
+    "./foxie-studio-content.js?v=desk22",
     "./foxie-mobile-preview.css?v=1",
     "./foxie-interface-editor.css?v=stage1",
     "./foxie-club-members.css?v=owners1",

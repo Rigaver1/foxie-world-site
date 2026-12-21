@@ -6,14 +6,14 @@
  const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
  const labels={art:'Арты',manga:'Манга',shop:'Магазин',news:'Новости'};
  const stateNames={published:'Опубликовано',draft:'Черновик',archived:'В архиве',changed:'Есть неопубликованные правки'};
- const states={draft:'draft',published:'published',archived:'archived'};
+ const states=Object.assign(Object.create(null),{draft:'draft',published:'published',archived:'archived'});
  const account=()=>window.foxieAccount;
  const admin=()=>location.hash==='#admin'&&account()?.isAdmin()===true;
  const ru=new Intl.Collator('ru',{numeric:true});
  const node=(name,text)=>{const a=document.createElement(name);if(text)a.textContent=text;return a;};
  const button=(label,fn)=>{const b=node('button',label);b.type='button';b.className='btn outline';b.addEventListener('click',fn);return b;};
  const option=(value,title)=>{const x=node('option',title);x.value=value;return x;};
- let section, view, serial=0;
+ let section, view, serial=0, depth=0, selection=null;
  let category='art',type='art',series='',volume='',rows=new Map(),cursor=null,more=false,busy=false;
  let parents={series:[],volumes:[]};
  const validRow=r=>uuid.test(r?.id||'')&&typeof r.title==='string'&&r.title.length>0&&r.title.length<=250;
@@ -41,6 +41,7 @@
   window.foxieShopStudioFeatures?.studio===true||window.foxieStudioPublic?.shopSetsActive?.()===true;
  function editor(trigger,row,preview=false){
   if(!admin()||!section?.contains(trigger))return;
+  selection=row?{id:row.id,category,type,top:trigger.closest('li')?.getBoundingClientRect().top}:null;
   let handled=false;
   if(category==='art')handled=window.foxieStudioPublic?.openContentArt?.(trigger,row?.id||null)===true;
   if(category==='manga')handled=window.foxieStudioMangaContent?.(trigger,row?{id:row.id,series,volume,preview}:null)===true;
@@ -75,36 +76,73 @@
   }catch(error){if(isCurrent(t))view.status.textContent=error.status===409?'Статус изменился. Обнови список.':'Не удалось подтвердить результат. Обнови список перед повтором.';}
   finally{if(button.isConnected)button.disabled=false;}
  }
+ const savedFilters=new Map();
+ const normalize=value=>value.trim().toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/\s+/g,' ');
+ const rowState=r=>r.onShelf===false?'archived':r.state;
+ function icon(path){
+  const n=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  for(const [k,v] of Object.entries({viewBox:'0 0 24 24',width:19,height:19,fill:'none',stroke:'currentColor','stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))n.setAttribute(k,v);
+  const line=document.createElementNS(n.namespaceURI,'path');line.setAttribute('d',path);n.append(line);return n;
+ }
+ function iconButton(label,path,action){
+  const b=button('',action);b.title=label;b.className='';b.setAttribute('aria-label',label);b.append(icon(path));return b;
+ }
+ function setFilters({q='',state='',sort='server'}={}){
+  view.search.value=q;view.filter.value=state;view.sort.value=sort;
+ }
  function display(){
   if(!view||!admin())return;
-  const q=view.search.value.trim().toLocaleLowerCase('ru'),state=view.filter.value;
-  const entries=[...rows.values()].filter(r=>(!state||(r.onShelf===false?'archived':r.state)===state)&&(!q||r.title.toLocaleLowerCase('ru').includes(q)));
-  if(view.sort.value==='name')entries.sort((a,b)=>ru.compare(a.title,b.title));
-  if(view.sort.value==='status')entries.sort((a,b)=>ru.compare(stateNames[a.state],stateNames[b.state])||ru.compare(a.title,b.title));
+  const {search,filter,sort,counts}=view;
+  const q=normalize(search.value),state=filter.value;
+  const found=[...rows.values()].filter(r=>!q||normalize(r.title).includes(q));
+  const entries=found.filter(r=>!state||rowState(r)===state);
+  const total={'':found.length,draft:0,published:0,changed:0,archived:0};
+  for(const r of found)total[rowState(r)]++;
+  for(const [key,b] of Object.entries(counts)){
+   b.lastChild.textContent=String(total[key]);b.setAttribute('aria-pressed',String(key===state));
+   b.hidden=key==='changed'&&!total.changed&&state!=='changed';
+  }
+  view.clear.hidden=!q&&!state&&sort.value==='server';
+  view.summary.textContent=busy?'':(rows.size?'Показано '+entries.length+' из '+rows.size+(more?' загруженных · есть ещё':''):'');
+  if(sort.value==='name')entries.sort((a,b)=>ru.compare(a.title,b.title));
+  if(sort.value==='status')entries.sort((a,b)=>ru.compare(stateNames[rowState(a)],stateNames[rowState(b)])||ru.compare(a.title,b.title));
   view.list.replaceChildren(...entries.map(r=>{
-   const item=node('li'),info=node('div'),actions=node('div');actions.className='fox-content-actions';
-   info.append(node('strong',(r.number?'№ '+r.number+' · ':'')+r.title),node('small',r.onShelf===false?'В архиве витрин':stateNames[r.state]));
-   actions.append(button(r.state==='archived'?'Открыть':'Редактировать',e=>editor(e.currentTarget,r)));
-   if(r.state!=='archived'&&category!=='news')actions.append(button('Предпросмотр',e=>editor(e.currentTarget,r,true)));
-   if(typeof r.onShelf==='boolean')actions.append(button(r.onShelf?'В архив':'Вернуть на сайт',e=>void changeVisibility(e.currentTarget,r)));
+   const item=node('li'),info=node('div'),actions=node('div');actions.className='fw-row-actions';info.className='fw-record';
+   item.dataset.record=r.id;
+   const label=(r.number?'№ '+r.number+' · ':'')+(r.title.replace(/[\s\u3164]/gu,'')?r.title:'Без названия');
+   const name=button(label,e=>editor(e.currentTarget,r));name.className='fw-name';name.setAttribute('aria-label','Открыть «'+label+'»');
+   const badge=node('small',r.onShelf===false?'Скрыто с витрин':stateNames[r.state]);badge.dataset.state=rowState(r);
+   info.append(name,badge);
+   const edit=button(r.state==='archived'?'Открыть':'Изменить',e=>editor(e.currentTarget,r));
+   edit.setAttribute('aria-label',edit.textContent+' «'+label+'»');edit.prepend(icon('M4 20l5-1L21 7l-4-4L5 15z M14 6l4 4'));edit.className='fw-edit';actions.append(edit);
+   if(r.state!=='archived'&&['shop','manga'].includes(category))actions.append(iconButton('Предпросмотр «'+label+'»','M2 12Q12 -3 22 12 12 27 2 12z M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',e=>editor(e.currentTarget,r,true)));
+   if(typeof r.onShelf==='boolean'){
+    const act=iconButton((r.onShelf?'Скрыть с витрин':'Вернуть на витрины')+' «'+label+'»',r.onShelf?'M3 4h18v5H3z M5 9v11h14V9 M10 13h4':'M3 11a9 9 0 1 1 3 8 M3 4v7h7',e=>void changeVisibility(e.currentTarget,r));
+    act.className='fw-visibility';actions.append(act);
+   }
    item.append(info,actions);return item;
   }));
+  view.list.hidden=!entries.length;
+  view.empty.hidden=busy||!rows.size||!!entries.length;
+  view.empty.textContent=more?'Совпадений среди загруженных записей нет. Загрузите ещё или сбросьте фильтры.':'Ничего не найдено. Измените запрос или сбросьте фильтры.';
   view.more.hidden=!more;view.more.disabled=busy;
-  if(!busy&&entries.length===0&&rows.size)view.status.textContent=more?'На загруженной странице совпадений нет. Можно загрузить ещё.':'По фильтру ничего не найдено.';
+  view.refresh.disabled=busy;
+  view.list.setAttribute('aria-busy',String(busy));
  }
  function options(el,items,value,placeholder){
   el.replaceChildren(option('',placeholder),...items.map(r=>option(r.id,r.number?'Том '+r.number+' · '+r.title:r.title)));el.value=value;
  }
  function reset(){
-  serial++;busy=false;cursor=null;more=false;rows=new Map();view?.list.replaceChildren();
+  serial++;busy=false;cursor=null;more=false;depth=0;rows=new Map();if(view)display();
  }
- async function load(append=false){
+ async function load(append=false,remaining=1){
   if(!admin()||!view||busy&&append)return;
   if(!append)reset();
-  if(!ready()){view.status.textContent='Серверный редактор ещё подключается. Обновите список.';return;}
+  view.add.disabled=!ready();
+  if(!ready()){view.status.textContent='Редактор пока недоступен. Проверьте подключение и обновите список.';return;}
   if(category==='manga'&&!volume){view.status.textContent='Выберите серию и том.';return;}
   const t=serial,before=cursor;
-  busy=true;view.status.textContent='Загружаю записи с сервера…';view.more.disabled=true;
+  busy=true;view.status.textContent='Загружаю записи с сервера…';view.more.disabled=true;display();
   try{
    if(category==='art'){
     if(!append){
@@ -139,7 +177,10 @@
     cursor=safeCursor(x.nextCursor,uuid);
    }
    if(cursor!==null&&cursor===before){cursor=null;throw Error('Repeated cursor');}
-   more=!!cursor;view.status.textContent=rows.size?'Показано записей: '+rows.size+(more?' · есть ещё':''):'Записей пока нет.';
+   depth++;more=!!cursor;view.status.textContent=rows.size?'':'Здесь пока нет публикаций. Создайте первую запись.';
+   if(more&&remaining>1){
+    busy=false;return await load(true,remaining-1);
+   }
    await loadVisibility(t);
   }catch{if(isCurrent(t)){view.status.textContent='Не удалось загрузить весь список. Нажмите «Обновить». ';more=!!cursor;}}
   finally{if(isCurrent(t)){busy=false;display();}}
@@ -161,27 +202,31 @@
   }catch{if(isCurrent(t))view.status.textContent='Каталог манги не загрузился. Нажмите «Обновить».';}
  }
  function switchTab(key){
-  category=key;reset();view.search.value='';view.filter.value='';
+  if(section.dataset.kind){
+   savedFilters.set(category,{q:view.search.value,state:view.filter.value,sort:view.sort.value});
+  }
+  category=key;section.dataset.kind=key;selection=null;setFilters(savedFilters.get(key));reset();
   for(const [x,b] of Object.entries(view.tabs))b.setAttribute('aria-pressed',String(x===key));
   view.manga.hidden=key!=='manga';view.shop.hidden=key!=='shop';
-  view.add.textContent=key==='art'?'Добавить арт':key==='manga'?'Добавить главу':key==='news'?'Добавить новость':'Добавить набор';
+  view.add.replaceChildren(icon('M12 4v16 M4 12h16'),node('span',key==='art'?'Новый арт':key==='manga'?'Новая глава':key==='news'?'Новая новость':'Новый набор'));
+  view.quick.hidden=key!=='art';
   if(key==='manga')void pickManga('series');else void load();
  }
  function launchPanel(trigger){
   if(!admin()||typeof account()?.studioLaunchArchive!=='function')return;
   const dialog=node('dialog');dialog.id='foxie-launch-archive-dialog';
-  const heading=node('h2','Подготовка к запуску');heading.id='foxie-launch-archive-title';dialog.setAttribute('aria-labelledby',heading.id);
+  const heading=node('h2','Видимость на витринах');heading.id='foxie-launch-archive-title';dialog.setAttribute('aria-labelledby',heading.id);
   const scope=node('p','Скрывает выбранные публикации в разделах и на главной. Связанные посты артов и глав тоже исчезнут из Ленты. Черновики, покупки и файлы не меняются; это не отключает доступ по прямым ссылкам.');
   const kinds=node('fieldset');kinds.append(node('legend','Разделы'));
   const box={};
   for(const [k,l] of Object.entries(labels)){
-   const wrap=node('label',l),input=node('input');input.type='checkbox';input.checked=true;
+   const wrap=node('label',l),input=node('input');input.type='checkbox';input.checked=false;
    box[k]=input;wrap.prepend(input);kinds.append(wrap);
    input.addEventListener('change',()=>{snapshot=null;word.value='';checked.checked=false;void perform('preview');});
   }
   const picked=()=>Object.keys(box).filter(k=>box[k].checked);
   const summary=node('p'), status=node('p');status.setAttribute('role','status');
-  const label=node('label','Для очистки введи АРХИВ');const word=node('input');word.type='text';word.maxLength=12;word.autocomplete='off';word.spellcheck=false;label.append(word);
+  const label=node('label','Для подтверждения введите АРХИВ');const word=node('input');word.type='text';word.maxLength=12;word.autocomplete='off';word.spellcheck=false;label.append(word);
   let snapshot=null,pending=false;
   const close=button('Закрыть',()=>dialog.close());
   const apply=button('Убрать с витрин',()=>{if(snapshot&&word.value.trim().toUpperCase()==='АРХИВ')void perform('archive');});
@@ -193,8 +238,8 @@
   dialog.append(heading,scope,kinds,summary,label,actions,rollback,status);
   const cards=o=>'Арты: '+o.art+' · Главы: '+o.manga+' · Товары: '+o.shop+' · Новости: '+o.news;
   function paint(){
-   const canArchive=!!snapshot&&(snapshot.art+snapshot.manga+snapshot.shop+snapshot.news>0);
-   summary.textContent=snapshot?(canArchive?'Будут скрыты. '+cards(snapshot):'Новых публикаций для очистки нет.'):'';
+   const canArchive=picked().length>0&&!!snapshot&&(snapshot.art+snapshot.manga+snapshot.shop+snapshot.news>0);
+   summary.textContent=!picked().length?'Выберите разделы, чтобы проверить количество публикаций.':snapshot?(canArchive?'Будут скрыты. '+cards(snapshot):'Новых публикаций для очистки нет.'):'';
    label.hidden=apply.hidden=!canArchive;
    apply.disabled=pending||!canArchive||word.value.trim().toUpperCase()!=='АРХИВ';
    word.disabled=pending;for(const x of Object.values(box))x.disabled=pending;
@@ -206,10 +251,10 @@
   async function perform(action){
    if(pending||!admin()||!dialog.open)return;
    const sections=picked();
-   if(!sections.length&&action!=='restore'){paint();status.textContent='Выбери хотя бы один раздел.';return;}
+   if(!sections.length&&action==='archive'){paint();status.textContent='Выбери хотя бы один раздел.';return;}
    pending=true;paint();status.textContent=action==='preview'?'Проверяю публикации…':action==='archive'?'Скрываю публикации…':'Возвращаю публикации…';
    try{
-    const reply=await account().studioLaunchArchive(action,{kinds:sections,token:snapshot?.token,batch:snapshot?.latest?.id});
+    const reply=await account().studioLaunchArchive(action,{kinds:sections.length?sections:Object.keys(box),token:snapshot?.token,batch:snapshot?.latest?.id});
     if(!dialog.open||!admin())return;
     if(action==='preview'){snapshot=reply;status.textContent='';}
     else{
@@ -231,7 +276,7 @@
  }
  function mount(){
   if(!admin()){
-   if(section){reset();section.remove();section=view=null;parents={series:[],volumes:[]};series=volume='';}
+   if(section){reset();section.remove();section=view=null;parents={series:[],volumes:[]};series=volume='';category=type='art';selection=null;savedFilters.clear();}
    return;
   }
   const shell=root.querySelector('.foxie-studio-shell');if(!shell||section?.parentElement===shell)return;
@@ -240,14 +285,33 @@
   const title=node('h2','Управление контентом');
   const tabs=node('div');tabs.className='fox-content-actions';
   const choices={};for(const [k,l] of Object.entries(labels)){choices[k]=button(l,()=>switchTab(k));choices[k].dataset.foxContentTab=k;tabs.append(choices[k]);}
-  const actions=node('div');actions.className='fox-content-actions';
+  const actions=node('div');actions.className='fw-toolbar';
   const add=button('Добавить арт',e=>editor(e.currentTarget,null));add.dataset.foxContentAdd='';
-  const refresh=button('Обновить',()=>{if(category==='manga'&&!volume)void pickManga('series');else void load();});
+  const refresh=iconButton('Обновить список','M4 11a8 8 0 1 1 2 7 M4 4v7h7',async()=>{
+   if(!ready()&&window.foxieStudioPublic?.retry){refresh.disabled=true;try{await window.foxieStudioPublic.retry();}catch{}finally{refresh.disabled=false;}}
+   if(!refresh.isConnected||!admin())return;
+   if(category==='manga')void pickManga('series');else void load();
+  });
   const search=node('input');search.type='search';search.placeholder='Поиск по загруженному списку';search.setAttribute('aria-label','Искать по названию');search.addEventListener('input',display);
   const filter=node('select');filter.setAttribute('aria-label','Статус');
   filter.append(option('','Все статусы'),...Object.entries(stateNames).map(([v,l])=>option(v,l)));filter.addEventListener('change',display);
   const sort=node('select');sort.setAttribute('aria-label','Сортировка');sort.append(option('server','Порядок каталога'),option('name','По названию'),option('status','По статусу'));sort.addEventListener('change',display);
-  actions.append(add,refresh,search,filter,sort);
+  const top=node('div');top.className='fw-top';
+  const quick=node('div');quick.className='fw-quick';top.append(add,quick);
+  const find=node('label');find.className='fw-search';search.placeholder='Поиск по названию';search.title='Поиск среди загруженных записей · /';search.maxLength=250;search.autocomplete='off';
+  find.append(icon('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6'),search);
+  const sortWrap=node('label');sortWrap.className='fw-sort';sortWrap.title='Сортировка';
+  sortWrap.append(icon('M4 6h12 M4 11h8 M4 16h4 M18 10v11 M14 17l4 4 4-4'),sort);
+  actions.append(find,sortWrap,refresh);
+  const chips=node('div'),counts={};chips.className='fw-filters';chips.setAttribute('role','group');chips.setAttribute('aria-label','Статус загруженных записей');
+  for(const [state,label] of Object.entries({'':'Все',draft:'Черновики',published:'На сайте',changed:'Правки',archived:'Архив'})){
+   const b=button(label,()=>{filter.value=state;display();});b.dataset.fwState=state;b.append(node('span','0'));counts[state]=b;chips.append(b);
+  }
+  const summary=node('span');summary.setAttribute('aria-live','polite');
+  const clear=button('Сбросить',()=>{setFilters();display();search.focus();});clear.hidden=true;
+  const tally=node('div');tally.className='fw-tally';tally.append(summary,clear);
+  const empty=node('p');empty.className='fw-empty';empty.hidden=true;
+  filter.hidden=true;chips.append(filter);
   const manga=node('div'),shop=node('div');manga.className=shop.className='fox-content-actions';
   const a=node('select'),b=node('select');a.setAttribute('aria-label','Серия');b.setAttribute('aria-label','Том');
   a.onchange=()=>{series=a.value;volume='';void pickManga('volumes');};b.onchange=()=>{volume=b.value;void load();};manga.append(a,b);
@@ -255,21 +319,39 @@
   const status=node('p','Выберите раздел.');status.setAttribute('role','status');
   const list=node('ul');list.className='fox-content-list';
   const moreButton=button('Показать ещё',()=>void load(true));moreButton.hidden=true;
-  view={add,tabs:choices,search,filter,sort,status,list,more:moreButton,manga,shop,series:a,volume:b};
-  const cleanup=button('Очистить витрины…',e=>launchPanel(e.currentTarget));
+  view={counts,summary,clear,empty,quick,refresh,add,tabs:choices,search,filter,sort,status,list,more:moreButton,manga,shop,series:a,volume:b};
+  const cleanup=button('Управление витринами…',e=>launchPanel(e.currentTarget));
   cleanup.dataset.studioLaunchArchive='';
-  section.append(title,cleanup,tabs,manga,shop,actions,status,list,moreButton);
+  cleanup.className='fw-bulk';
+  moreButton.className='fw-more';status.className='fw-status';
+  for(const b of [add,refresh,...Object.values(counts)])b.className='';
+  section.append(title,tabs,top,manga,shop,actions,chips,status,tally,empty,list,moreButton,cleanup);
   const heading=shell.querySelector('h1');if(heading)heading.after(section);else shell.prepend(section);
   switchTab(category);
  }
+ document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||!admin()||!view||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||!view.search.getClientRects().length||document.querySelector('dialog[open]'))return;
+  if(e.key==='/'&&!e.target.closest?.('input,textarea,select,[contenteditable]')){e.preventDefault();view.search.focus();view.search.select();}
+  if(e.key==='Escape'&&e.target===view.search){e.preventDefault();view.search.value='';display();}
+ });
  let queued=false;
  function queue(){if(!queued){queued=true;queueMicrotask(()=>{queued=false;mount();});}}
  new MutationObserver(queue).observe(root,{childList:true,subtree:true});
  for(const e of ['hashchange','foxie:studio-session-change','foxie:studio-ready'])window.addEventListener(e,queue);
- for(const e of ['foxie:studio-public-ready','foxie:manga-features','foxie:shop-sets-changed','foxie:manga-public-change'])
+ for(const e of ['foxie:studio-public-ready','foxie:studio-shop-sets-ready','foxie:manga-features','foxie:shop-sets-changed','foxie:manga-public-change'])
   window.addEventListener(e,()=>{if(admin()&&view&&!busy){if(category==='manga'&&!volume)void pickManga('series');else void load();}});
  document.addEventListener('close',e=>{
-  if(admin()&&view&&['fsap-art-dialog','foxie-studio-manga','foxie-shop-sets','foxie-studio-news'].includes(e.target?.id))void load();
+  if(!admin()||!view||!['fsap-art-dialog','foxie-studio-manga','foxie-shop-sets','foxie-studio-news','foxie-studio-shop'].includes(e.target?.id))return;
+  const last=selection;selection=null;
+  const restore=last&&last.category===category&&last.type===type;
+  const request=load(false,restore?Math.min(depth,8):1),ticket=serial;
+  if(restore)void request.then(()=>{
+   if(!isCurrent(ticket)||document.querySelector('dialog[open]')||!view.list.getClientRects().length)return;
+   const row=view.list.querySelector('[data-record="'+last.id+'"]');
+   if(!row||document.activeElement!==document.body&&document.activeElement!==view.list)return;
+   row.querySelector('.fw-edit')?.focus({preventScroll:true});
+   if(Number.isFinite(last.top))window.scrollBy({top:row.getBoundingClientRect().top-last.top,behavior:'instant'});
+  });
  },true);
  const css=node('style');css.textContent=`
 

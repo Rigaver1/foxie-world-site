@@ -1,52 +1,156 @@
+/* Only the authenticated Studio uses this grid. Existing editors own their events. */
 #app .foxie-studio-shell[data-fox-workspace]{
- --fx-surface:#211c27;--fx-line:#47374b;--fx-text:#f9eff9;--fx-muted:#d8c6d9;--fx-accent:#ff9bcc;
- width:min(calc(100% - 24px),74rem);display:grid;grid-template-columns:14rem minmax(0,1fr);
- gap:14px 22px;align-items:start;color:var(--fx-text);
+ --fx-surface:#151822;--fx-line:#303543;--fx-text:#f6f7fc;--fx-muted:#abb4c8;--fx-accent:#98bcff;
+ width:min(calc(100% - 32px),72rem);display:grid;grid-template-columns:14rem minmax(0,1fr);
+ gap:14px 22px;align-items:start;color:var(--fx-text);color-scheme:dark;letter-spacing:normal;
+ font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left;
 }
-.foxie-studio-shell[data-fox-workspace] > *{grid-column:2;min-width:0}
-.foxie-studio-shell[data-fox-workspace] > .fox-workspace-brand{grid-column:1/-1}
-.foxie-studio-shell[data-fox-workspace] > .fox-workspace-nav{grid-column:1;grid-row:2 / span 6}
-.fox-workspace-brand{padding:18px 22px;border:1px solid #553b51;border-radius:20px;background:linear-gradient(110deg,#35263b,#201923 62%);}
-.fox-workspace-brand>span{display:block;color:#ffb1d5;font-size:.73rem;font-weight:800;letter-spacing:.13em;margin-block-end:6px}
-.fox-workspace-nav{display:grid;align-content:start;gap:6px;padding:8px;background:#1a161e;border:1px solid var(--fx-line);border-radius:16px}
-#app .foxie-studio-shell .fox-workspace-nav button{background:transparent;border-color:transparent;text-align:left;display:grid;align-content:center;gap:3px}
-#app .foxie-studio-shell .fox-workspace-nav button[aria-pressed=true]{background:#43263d;color:#ffe1f0;border-color:#be6996}
-.fox-workspace-nav small{color:var(--fx-muted);font-size:.77rem}
-.fox-workspace-section{padding:5px 2px}
-.fox-workspace-section p{color:var(--fx-muted);margin:.35rem 0 0}
-#app [data-fox-workspace] .foxie-studio-panel{background:var(--fx-surface);border-color:var(--fx-line)}
-#app [data-fox-workspace] .foxie-studio-panel :is(button):not(:disabled):hover{border-color:var(--fx-accent)}
+#app [data-fox-workspace] *,dialog[data-fox-workflow] *{box-sizing:border-box}
+#app [data-fox-workspace]> *{grid-column:2;min-width:0}
+#app [data-fox-workspace] :is(button,input,select){letter-spacing:normal;text-transform:none;font-family:inherit;line-height:1.28;max-width:100%;min-width:0}
+#app [data-fox-workspace] button{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;
+ height:auto;min-height:44px;background:#232938;color:#f1f5ff;border:1px solid #394154;
+ border-radius:12px;padding:9px 14px;cursor:pointer;font-size:14px;font-weight:600;
+ box-shadow:none;text-shadow:none;white-space:normal;overflow-wrap:anywhere;transition:background .16s,border-color .16s,transform .15s;
+}
+#app [data-fox-workspace] button:disabled{opacity:.55;cursor:default}
+#app [data-fox-workspace] :is(button,input,select,summary):focus-visible{outline:2px solid #a2c6ff;outline-offset:2px}
+#app [data-fox-workspace] button:active:not(:disabled){transform:scale(.977)}
+#app [data-fox-workspace] button svg{flex:none}
+#app [data-fox-workspace] [hidden]{display:none!important}
+#app [data-fox-workspace]>.fox-workspace-brand{
+ grid-column:1/-1;grid-row:1;display:flex;align-items:center;padding:0 0 15px;
+ gap:6px;border-bottom:1px solid var(--fx-line);line-height:1;font-size:22px;letter-spacing:-.03em;
+ color:#f8faff;background:none;-webkit-text-fill-color:currentColor;text-shadow:none;
+}
+.fox-workspace-brand img{width:39px;height:39px;background:linear-gradient(140deg,#448aff,#685fe6);border-radius:13px;margin-right:5px}
+.fox-workspace-brand em{font-weight:450;color:#b6bfd5;font-style:normal}
+#app [data-fox-workspace] .fw-profile{margin-left:auto;border-radius:22px;color:#d4def2;background:#1a1e2b}
+#app [data-fox-workspace]>.fox-workspace-nav{
+ grid-column:1;grid-row:2 / span 6;position:sticky;top:88px;max-height:calc(100dvh - 106px);overflow:auto;
+ display:grid;gap:4px;padding:9px;border-radius:20px;border:1px solid var(--fx-line);background:#12151eef;backdrop-filter:blur(20px);
+}
+#app [data-fox-workspace] .fox-workspace-nav button{
+ display:grid;grid-template-columns:23px 1fr;gap:2px 11px;text-align:left;justify-items:start;
+ color:#e7ebf7;background:transparent;border-color:transparent;padding:10px;width:100%;font-size:14px;
+}
+#app [data-fox-workspace] .fox-workspace-nav .fw-menu{display:none}
+.fox-workspace-nav svg{grid-row:span 2;color:#99aac5;align-self:center}
+.fox-workspace-nav [data-fox-workspace-go=club] svg{color:#f7ce8c}
+.fox-workspace-nav small{font-weight:400;color:var(--fx-muted);font-size:12px}
+.fw-extra{display:grid;gap:3px;padding-top:8px;margin-top:5px;border-top:1px solid var(--fx-line)}
+#app [data-fox-workspace] .fox-workspace-nav button[aria-pressed=true]{color:white;background:linear-gradient(110deg,#243f71,#202e50);border-color:#3b5f96}
+.fox-workspace-nav button[aria-pressed=true] :is(svg,small){color:#b4d2ff}
+.fox-workspace-section{padding:5px 0 2px;scroll-margin-block-start:90px}
+#app [data-fox-workspace] .fox-workspace-section h2{color:#fff;font-size:clamp(25px,3vw,32px);font-weight:730;letter-spacing:-.035em;margin:0}
+#app [data-fox-workspace] .fox-workspace-section p{color:var(--fx-muted);margin:4px 0 0;font-size:14px}
+#app [data-fox-workspace] .foxie-studio-panel{background:var(--fx-surface);border:1px solid var(--fx-line);border-radius:20px;padding:20px;gap:14px;grid-template-columns:minmax(0,1fr)}
+#app [data-fox-workspace] :is([data-fox-workspace-actions],[data-studio-dashboard],[data-foxie-studio-content],[data-shop-set-actions],[data-fui-studio-entry],.foxie-studio-entries,[data-foxie-studio-tools],[data-fox-workspace-heroes],.fw-archive),
 #app [data-fox-workspace] [data-fox-workspace-actions]>h2,
-#app [data-fox-workspace] :is([data-studio-dashboard],[data-foxie-studio-content],[data-shop-set-actions],[data-fui-studio-entry],.foxie-studio-entries,[data-foxie-studio-tools]){display:none}
-#app [data-fox-workspace=art] :is(.foxie-studio-entries,[data-foxie-studio-content]),
-#app [data-fox-workspace=manga] :is(.foxie-studio-entries,[data-foxie-studio-content]),
-#app [data-fox-workspace=shop] :is([data-shop-set-actions],[data-foxie-studio-content]),
-#app [data-fox-workspace=status] [data-studio-dashboard]{display:grid}
-#app [data-fox-workspace] [data-foxie-studio-content]{grid-row:auto}
-#app [data-fox-workspace=interface] [data-fui-studio-entry]{display:block;margin:0!important}
-#app [data-fox-workspace=interface] [data-fui-studio-entry]>summary{display:none}
-#app :is([data-fox-workspace=shop],[data-fox-workspace=status]) [data-fox-workspace-actions]{display:none}
-#app [data-fox-workspace=shop] [data-fox-workspace-actions]:has([data-shop-set-actions]){display:grid}
-#app [data-fox-workspace=shop] [data-fox-workspace-actions]:has([data-shop-set-actions]) [data-foxie-studio-tools]{display:block}
-#app [data-fox-workspace=shop] [data-foxie-studio-tools] #foxie-account-studio-note{display:none}
-#app :is([data-fox-workspace=news],[data-fox-workspace=club],[data-fox-workspace=media]) [data-foxie-studio-tools]{display:block}
-#app [data-fox-workspace=art] .foxie-studio-entries [data-studio-module]:not([data-studio-module=arts]),
-#app [data-fox-workspace=manga] .foxie-studio-entries [data-studio-module=arts],
-#app [data-fox-workspace] [data-fox-content-tab],
-#app [data-fox-workspace] [data-fox-content-add],
-#app [data-fox-workspace] #foxie-account-studio-note > button,
-#app [data-fox-workspace] #foxie-account-studio-note > [data-fsap-availability]{display:none}
-#app [data-fox-workspace=news] #foxie-account-studio-note > :is([data-studio-news-entry],[data-studio-text-notes]:not([hidden])),
-#app [data-fox-workspace=media] #foxie-account-studio-note > [data-studio-media-entry],
-#app [data-fox-workspace=club] #foxie-account-studio-note > [data-club-members]{display:block}
-#app [data-fox-workspace] .fox-content-list li{background:#28212f;border-color:var(--fx-line)}
-#app [data-fox-workspace] .fox-content-actions :is(select,input){min-height:44px}
-#app [data-fox-workspace] [data-foxie-studio-tools]:empty::before,
+#app [data-fox-workspace] #foxie-account-studio-note>:is(button,[data-fsap-availability]),
+#app [data-fox-workspace] [data-foxie-studio-content]>h2,
+#app [data-fox-workspace] [data-foxie-studio-content]>.fox-content-actions:has([data-fox-content-tab]){display:none}
+#app [data-fox-workspace=archive] .fw-archive,
+#app [data-fox-workspace=status] [data-studio-dashboard],
+#app [data-fox-workspace=heroes] [data-fox-workspace-heroes],
+#app :is([data-fox-workspace=art],[data-fox-workspace=news],[data-fox-workspace=shop]) [data-foxie-studio-content],
+#app :is([data-fox-workspace=interface],[data-fox-workspace=club],[data-fox-workspace=media]) [data-fox-workspace-actions],
+#app [data-fox-workspace=shop] [data-fox-workspace-actions]:has([data-studio-shop-entry]),
+#app [data-fox-workspace=news] [data-fox-workspace-actions]:has([data-studio-text-notes]:not([hidden])){display:grid}
+#app [data-fox-workspace] [data-fox-workspace-actions] [data-foxie-studio-tools],
+#app [data-fox-workspace=interface] [data-fui-studio-entry]{display:block}
+#app [data-fox-workspace=interface] [data-fui-studio-entry]{padding:0!important;margin:0!important;border:none!important;background:none!important}
+#app [data-fox-workspace=interface] [data-fui-studio-entry][open]>summary{display:none}
+#app [data-fox-workspace=interface] [data-fui-studio-entry]>.fui-editor{margin-block:0}
+#app [data-fox-workspace=interface] #foxie-account-studio-note>[data-fox-mobile-preview],
+#app [data-fox-workspace=club] #foxie-account-studio-note>[data-club-members],
+#app [data-fox-workspace=media] #foxie-account-studio-note>[data-studio-media-entry],
+#app [data-fox-workspace=shop] #foxie-account-studio-note>[data-studio-shop-entry],
+#app [data-fox-workspace=news] #foxie-account-studio-note>[data-studio-text-notes]:not([hidden]){display:inline-flex}
 #app [data-fox-workspace=club] [data-foxie-studio-tools]:not(:has([data-club-members]))::before,
-#app [data-fox-workspace=media] [data-foxie-studio-tools]:not(:has([data-studio-media-entry]))::before,
-#app [data-fox-workspace=news] [data-foxie-studio-tools]:not(:has([data-studio-news-entry],[data-studio-text-notes]:not([hidden])))::before{
- content:"Инструмент пока недоступен. Проверьте соединение и права аккаунта.";color:#d8c6d9;font-size:.92rem;
+#app [data-fox-workspace=media] [data-foxie-studio-tools]:not(:has([data-studio-media-entry]))::before{content:"Инструмент пока недоступен. Проверьте соединение и права аккаунта.";color:var(--fx-muted)}
+#app [data-fox-workspace] .fw-archive :is(h3,p){margin:0}
+#app [data-fox-workspace] button.fw-bulk{justify-self:start;color:#ffceae;background:#38282b;border-color:#694339}
+#app [data-fox-workspace] .fox-content{gap:13px;overflow:visible}
+.fw-top,.fw-quick,.fw-row-actions,.fw-filters,.fw-tally{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fw-top{justify-content:space-between}
+#app [data-fox-workspace] [data-pack-studio]{margin:0!important}
+#app [data-fox-workspace] button[data-fox-content-add]{background:linear-gradient(115deg,#4488fa,#526be5);border-color:#729df6;color:#fff;padding-inline:20px;font-weight:700;box-shadow:0 4px 16px #2c58d524}
+#app [data-fox-workspace] :is(.fw-quick,.fw-row-actions) svg{color:#a9c5f8}
+.fw-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,12rem) 44px;gap:8px;margin-top:3px}
+#app [data-fox-workspace] .fw-toolbar label{display:flex;position:relative;align-items:center;min-width:0;margin:0}
+.fw-toolbar label svg{position:absolute;left:13px;color:#9daecb;pointer-events:none}
+#app [data-fox-workspace] .fw-toolbar :is(input,select),#app [data-fox-workspace] .fox-content-actions select{
+ font-size:14px;color:#eff3ff;background:#0e111a;border-radius:12px;border:1px solid #333b4f;
+ width:100%;min-width:0;height:46px;padding:8px 10px 8px 40px;box-shadow:none;
 }
+#app [data-fox-workspace] .fw-search input::placeholder{color:#9ba6bc}
+#app [data-fox-workspace] .fox-content-actions select{padding-inline:12px;flex:1 1 11rem}
+#app [data-fox-workspace] .fox-content-actions{margin:0}
+#app [data-fox-workspace] .fw-filters{gap:5px}
+#app [data-fox-workspace] .fw-filters button{background:transparent;color:#c0c9db;font-weight:550;border-color:transparent;padding:6px 10px;gap:7px;min-height:40px;border-radius:11px;font-size:14px}
+#app [data-fox-workspace] .fw-filters span{background:#ffffff10;border-radius:7px;min-width:21px;padding:2px 5px;font-size:12px;font-variant-numeric:tabular-nums}
+#app [data-fox-workspace] .fw-filters button[aria-pressed=true]{color:#ccdeff;background:#263a61;border-color:#395887}
+#app [data-fox-workspace] .fw-tally{justify-content:space-between;color:var(--fx-muted);font-size:13px;min-height:20px}
+#app [data-fox-workspace] .fw-tally:has(span:empty):has(button[hidden]),#app [data-fox-workspace] .fw-status:empty{display:none}
+#app [data-fox-workspace] .fw-tally button{font-size:13px;min-height:36px;background:none;border:0;padding:4px;color:#9ec2ff}
+#app [data-fox-workspace] :is(.fw-status,.fw-empty){margin:0;color:#dce7ff;background:#1e283b;border-radius:12px;padding:12px;font-size:14px}
+#app [data-fox-workspace] .fox-content-list{padding:0;margin:0;gap:0;display:grid;grid-template-columns:minmax(0,1fr);list-style:none;border-top:1px solid var(--fx-line)}
+#app [data-fox-workspace] .fox-content-list li{display:flex;justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:10px;background:none;border:0;border-bottom:1px solid var(--fx-line);border-radius:0;padding:11px 0;min-width:0}
+.fw-record{flex:1 1 auto;min-width:0}
+#app [data-fox-workspace] .fox-content-list .fw-name{display:block;background:none;padding:0 0 4px;min-height:32px;text-align:left;font-size:16px;font-weight:620;line-height:1.35;border:0;border-radius:4px;color:#f4f6fb;overflow-wrap:anywhere}
+#app [data-fox-workspace] .fox-content-list small{display:inline-flex;gap:6px;align-items:center;color:#bdc6da;font-size:12px;margin:0}
+.fox-content-list small::before{content:"";width:7px;height:7px;background:currentColor;border-radius:50%;flex:none}
+#app [data-fox-workspace] .fox-content-list [data-state=published]{color:#76dfb8}
+#app [data-fox-workspace] .fox-content-list [data-state=draft]{color:#f4c888}
+#app [data-fox-workspace] .fox-content-list [data-state=changed]{color:#f3abd0}
+#app [data-fox-workspace] .fw-row-actions{flex:0 0 auto;gap:6px}
+#app [data-fox-workspace] .fw-row-actions button{min-width:44px;padding:8px;border-color:transparent;background:transparent;color:#bcd3ff}
+#app [data-fox-workspace] .fw-row-actions .fw-edit{background:#222b3f;padding-inline:13px}
+#app [data-fox-workspace] .fw-row-actions .fw-visibility svg{color:#acb5ca}
+#app [data-fox-workspace] .fw-more{justify-self:center;min-width:160px}
+@media (hover:hover){
+ #app [data-fox-workspace] :is(.fox-workspace-nav,.foxie-studio-panel) button:not(:disabled):hover{background-color:#2b3750;border-color:#6082bd}
+ #app [data-fox-workspace] .fox-content-list .fw-name:hover{color:#a8c9ff;background:none}
+}
+@media(max-width:900px){
+ #app .foxie-studio-shell[data-fox-workspace]{grid-template-columns:12rem minmax(0,1fr);gap:12px}
+ #app [data-fox-workspace] .foxie-studio-panel{padding:14px}
+ #app [data-fox-workspace] .fox-workspace-nav button{gap:2px 6px;padding:8px 5px}
+}
+@media(max-width:760px){
+ #app .foxie-studio-shell[data-fox-workspace]{grid-template-columns:minmax(0,1fr);width:calc(100% - 20px);gap:12px}
+ #app [data-fox-workspace]>*,#app [data-fox-workspace]>.fox-workspace-nav{grid-column:1;grid-row:auto}
+ #app [data-fox-workspace]>.fox-workspace-brand{font-size:20px;padding-bottom:0;border:none}
+ .fox-workspace-brand img{width:34px;height:34px}
+ #app [data-fox-workspace] .fw-profile{min-height:44px;font-size:13px;padding:8px 11px}
+ #app [data-fox-workspace]>.fox-workspace-nav{position:static;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;max-height:none;overflow:visible;padding:4px;border-radius:17px}
+ #app [data-fox-workspace] .fox-workspace-nav>button,#app [data-fox-workspace] .fox-workspace-nav .fw-menu{display:flex;flex-direction:column;justify-content:center;text-align:center;padding:7px 0;gap:4px;font-size:clamp(10px,2.95vw,13px)}
+ .fox-workspace-nav small{display:none}
+ .fox-workspace-nav:not([data-expanded]) .fw-extra{display:none}
+ .fw-extra{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));padding:6px}
+ #app [data-fox-workspace] .fw-extra button{padding:9px 6px;font-size:13px}
+ #app [data-fox-workspace] .fox-workspace-section{padding:0 3px}
+ #app [data-fox-workspace] .fox-workspace-section p{font-size:13px;margin-top:2px}
+ #app [data-fox-workspace] .fox-content{padding:12px;gap:10px;border-radius:17px}
+ #app [data-fox-workspace] .fw-toolbar{grid-template-columns:minmax(0,1fr) 44px 44px;gap:6px}
+ #app [data-fox-workspace] .fw-toolbar :is(input,select){font-size:16px}
+ #app [data-fox-workspace] .fw-sort select{padding:0;appearance:none;color:transparent;background:#232938}
+ #app [data-fox-workspace] .fw-sort select option{color:#fff;background:#151822}
+ #app [data-fox-workspace] .fw-sort select:not(:has(option:first-child:checked)){border-color:#91baff}
+ #app [data-fox-workspace] .fw-filters{display:grid;grid-template-columns:1fr 1.35fr;gap:3px}
+ #app [data-fox-workspace] .fw-filters button{font-size:13px;justify-content:space-between;min-height:44px;padding:7px 9px;border-color:#323847}
+ #app [data-fox-workspace] .fw-tally button{min-height:44px}
+ #app [data-fox-workspace] .fw-row-actions{gap:1px}
+ #app [data-fox-workspace] .fw-row-actions .fw-edit{font-size:0;gap:0;padding:8px}
+ #app [data-fox-workspace] .fox-content-list .fw-name{font-size:15px;min-height:36px}
+ #app [data-fox-workspace] .fox-content-list li{gap:6px;padding:9px 0}
+ .fw-top,.fw-quick{width:100%;gap:7px}
+ #app [data-fox-workspace] .fw-quick>*{flex:1}
+ #app [data-fox-workspace] .fw-quick button,#app [data-fox-workspace] button[data-fox-content-add]{width:100%;font-size:14px;padding:10px 5px}
+}
+@media(prefers-reduced-motion:reduce){#app [data-fox-workspace] button{transition:none!important;transform:none!important}}
 .fox-workspace-receipt{
  z-index:2147483647;position:fixed;inset:auto;top:50%;left:50%;transform:translate(-50%,-50%);
  box-sizing:border-box;width:min(22rem,calc(100vw - 32px));pointer-events:none;
@@ -59,39 +163,6 @@
 .fox-workspace-receipt>small{font-size:.9rem}
 @keyframes fox-workspace-receipt{from{opacity:0;transform:translate(-50%,-46%)}}
 @media (prefers-reduced-motion:reduce){.fox-workspace-receipt{animation:none}}
-@media(max-width:760px){
- #app .foxie-studio-shell[data-fox-workspace]{grid-template-columns:minmax(0,1fr);gap:10px;width:calc(100% - 20px)}
- .foxie-studio-shell[data-fox-workspace] > *, .foxie-studio-shell[data-fox-workspace] > .fox-workspace-nav{grid-column:1;grid-row:auto}
- .fox-workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
- #app .foxie-studio-shell .fox-workspace-nav button{padding:7px 8px;min-height:44px}
- .fox-workspace-nav small{display:none}
-}
-#app .foxie-studio-shell .fox-workspace-brand::before{
- content:"ПАНЕЛЬ УПРАВЛЕНИЯ";display:block;color:#ffb1d5;font-size:.73rem;font-weight:800;letter-spacing:.13em;margin-block-end:6px
-}
-.foxie-studio-shell[data-fox-workspace]>[data-fox-workspace-actions],
-.foxie-studio-shell[data-fox-workspace]>[data-shop-set-actions]{order:1}
-.foxie-studio-shell[data-fox-workspace]>[data-foxie-studio-content]{order:2}
-body:has(#app [data-fox-workspace]) dialog.foxie-publisher[open]{border-color:#70576e;background-color:#211b28}
-body:has(#app [data-fox-workspace]) dialog.foxie-publisher .foxie-publisher-heading{border-color:#49384d}
-body:has(#app [data-fox-workspace]) dialog.foxie-publisher .foxie-publisher-actions{background:#2a2030;border-color:#554158}
-body:has(#app [data-fox-workspace]) dialog.foxie-publisher :is([data-status],[data-part=status]):not(:empty){
- padding:9px 11px;background:#302437;border-inline-start:3px solid #d086b4;border-radius:8px;overflow-wrap:anywhere
-}
-#app [data-fox-workspace=interface] [data-fui-studio-entry]:not([open])>summary{display:list-item}
-#app [data-fox-workspace=shop] [data-fox-workspace-actions]:has([data-studio-shop-entry]),
-#app [data-fox-workspace=shop] [data-fox-workspace-actions]:has([data-studio-shop-entry]) [data-foxie-studio-tools],
-#app [data-fox-workspace=shop] [data-foxie-studio-tools] #foxie-account-studio-note:has([data-studio-shop-entry]),
-#app [data-fox-workspace=shop] #foxie-account-studio-note > [data-studio-shop-entry]{display:block}
-#app [data-fox-workspace] [data-foxie-studio-content] > .fox-content-actions:has([data-fox-content-tab]){display:none}
-
-#app [data-fox-workspace] > [data-fox-workspace-heroes],
-#app [data-fox-workspace=heroes] [data-fox-workspace-actions]{display:none}
-#app [data-fox-workspace=heroes] > [data-fox-workspace-heroes]{display:grid}
-#app [data-fox-workspace=interface] [data-foxie-studio-tools]:has([data-fox-mobile-preview]),
-#app [data-fox-workspace=interface] #foxie-account-studio-note > [data-fox-mobile-preview]{display:block}
-#app [data-fox-workspace=interface] [data-fui-studio-entry]>.fui-editor{margin-block:0}
-
 /* The editors keep their existing controls and server handlers. */
 .fox-workflow-trail{
  list-style:none;display:flex;flex-wrap:wrap;gap:6px 12px;flex:none;
@@ -165,3 +236,92 @@ dialog[data-fox-workflow] #foxie-set-contents{padding:10px;border:1px solid #685
 @media(max-width:600px){
  #app .foxie-studio-shell .fui-layout fieldset{padding:9px}
 }
+
+#app [data-fox-workspace] > .fox-workspace-nav{margin:0;width:100%;height:auto;align-self:start;align-content:start;justify-content:stretch;min-height:0}
+#app [data-fox-workspace] .fox-content-list .fw-row-actions{min-width:165px;justify-content:flex-start}
+@media(max-width:760px){#app [data-fox-workspace] .fox-content-list .fw-row-actions{min-width:0}}
+#app [data-fox-workspace] button[data-fox-content-add]{background:linear-gradient(112deg,#346fd9,#515bc9);border-color:#648ce9}
+#app [data-fox-workspace] .fw-quick [data-pstudio]{font:600 14px/1.3 system-ui}
+#app [data-fox-workspace] .fw-quick{flex-direction:row-reverse}
+#app [data-fox-workspace] .fw-quick:empty{display:none}
+#app [data-fox-workspace] .fw-status{overflow-wrap:anywhere}
+#app [data-fox-workspace] :is([data-fox-workspace-actions],[data-fox-workspace-heroes])>p{margin:0}
+#app [data-fox-workspace] [data-fox-workspace-actions]{order:1}
+#app [data-fox-workspace] [data-fox-workspace-heroes]>[class*=fr-]{min-width:0}
+#app [data-fox-workspace] .fox-content-actions :is(select,input){min-height:44px}
+#app [data-fox-workspace] [data-fui-studio-entry] optgroup[hidden]{display:none}
+body:has(#app [data-fox-workspace]) dialog:is(.foxie-publisher,.foxpack-editor,.fox-video-dialog,.foxie-hero-editorial,#foxie-club-members,#foxie-launch-archive-dialog)[open]{
+ background:#151924;border-color:#40485b;color:#f6f7fc;box-shadow:0 24px 80px #0406148a;
+}
+body:has(#app [data-fox-workspace]) dialog[data-fox-workflow]::backdrop{background:#060812c9;backdrop-filter:blur(7px)}
+dialog[data-fox-workflow] .foxie-publisher-heading{border-color:#343b4f}
+dialog[data-fox-workflow] .foxie-publisher-heading h2{color:#f5f7fc}
+dialog[data-fox-workflow] .fox-workflow-trail{background:#191f2c;color:#b1bad0;border-color:#343b4f;gap:8px 18px;font-size:13px}
+dialog[data-fox-workflow] .fox-workflow-trail li::before{border-color:#53617c}
+dialog[data-fox-workflow] .fox-workflow-trail li[aria-current=step]{color:#bcd3ff}
+dialog[data-fox-workflow] .fox-workflow-trail li[aria-current=step]::before{background:#92baff;color:#0a1a39;border-color:transparent}
+dialog[data-fox-workflow] .foxie-publisher-actions{background:#171d29;border-color:#343b4f;max-height:42dvh;overflow:auto}
+dialog[data-fox-workflow] .fox-workflow-result:not(:empty){background:#202a40;color:#ebf1ff;border-color:#8fb3ff}
+dialog[data-fox-workflow] .foxie-publisher-body{scrollbar-color:#445373 transparent;min-width:0}
+dialog[data-fox-workflow] :is(.fsap-layout>aside,.fw-drafts){background:#1b2232;border-radius:12px;padding:10px;min-width:0;align-self:start}
+dialog[data-fox-workflow] :is(.fsap-layout>aside,.fw-drafts) summary{cursor:pointer;min-height:38px;line-height:1.45;padding:8px 4px;color:#cddfff;font-weight:600}
+dialog[data-fox-workflow] :is([data-confirm],[data-part=archiveConfirm],[data-card]){padding:14px;border:1px solid #576e9c;background:#202b42;border-radius:14px;margin-top:12px;scroll-margin-block:14px}
+dialog[data-fox-workflow] button:not(:disabled){background:#253048!important;border:1px solid #3b4a65!important;color:#edf3ff!important;box-shadow:none!important;text-shadow:none!important;border-radius:11px;justify-content:center}
+dialog[data-fox-workflow] button:is([data-save],[data-confirm-yes],[data-publish],[data-action=publish],[data-action=batchUpload]):not(:disabled){background:#345fc5!important;color:white!important;border-color:#6089eb!important}
+dialog[data-fox-workflow] button:disabled{opacity:.52}
+dialog[data-fox-workflow] button:is([data-archive],[data-action=archive],[data-action=archiveYes]):not(:disabled){background:#38232e!important;color:#ffb1b8!important;border-color:#563343!important}
+dialog[data-fox-workflow] :is(input:not([type=checkbox],[type=radio],[type=file]),textarea,select){min-width:0;border-radius:10px!important;background:#10141e!important;border-color:#404c63!important;color:#f7f8ff!important;max-width:100%}
+dialog[data-fox-workflow] :is(input,textarea,select,button,summary):focus-visible{outline:2px solid #aacaff;outline-offset:2px}
+#fsap-art-dialog[data-fox-workflow] .fox-workflow-trail{display:none}
+#fsap-art-dialog[data-fox-workflow] .fsap-stage{background:#202d49;color:#c5dafe;box-shadow:none;margin:0}
+#fsap-art-dialog[data-fox-workflow] [data-part=status]{color:#c6d9fc}
+#fsap-art-dialog[data-fox-workflow] .fsap-file-button{background:#365fc3;color:#fff;border-radius:12px;padding:12px 18px}
+#fsap-art-dialog[data-fox-workflow] .fsap-file small{color:#adb8d0;margin-top:6px}
+#fsap-art-dialog[data-fox-workflow] .fsap-file{background:#1c2333;border:1px dashed #516686;border-radius:16px;padding:16px}
+#foxie-studio-news .fw-count{font-size:12px;font-variant-numeric:tabular-nums;color:#acbad5;justify-self:end}
+#foxie-studio-news [data-info]{color:#c8d8f7;margin:4px 0}
+#foxie-studio-news .fw-drafts button{width:100%;text-align:left;justify-content:start;padding:9px 10px}
+#foxie-studio-news[data-fox-workflow]:has([data-confirm]:not([hidden])) .foxie-publisher-actions button{display:none}
+@media(max-width:700px){
+ #foxie-studio-news .foxie-news-layout{grid-template-columns:minmax(0,1fr)}
+ dialog[data-fox-workflow] .foxie-publisher-heading{padding:7px 12px}
+ dialog[data-fox-workflow] .fox-workflow-trail{font-size:12px;padding:7px 12px}
+ dialog[data-fox-workflow] .fox-workflow-trail:has([aria-current]) li:not([aria-current]){display:none}
+ dialog[data-fox-workflow] .fox-workflow-trail li[aria-current=step]::before{content:none}
+ dialog[data-fox-workflow] .fox-workflow-trail li[aria-current=step]::after{color:#acbbd4;margin-left:6px;font-weight:400}
+ dialog[data-fox-workflow] .fox-workflow-trail li[aria-current]:first-child::after{content:"1 из 3"}
+ dialog[data-fox-workflow] .fox-workflow-trail li[aria-current]:nth-child(2)::after{content:"2 из 3"}
+ dialog[data-fox-workflow] .fox-workflow-trail li[aria-current]:nth-child(3)::after{content:"3 из 3"}
+ dialog[data-fox-workflow] .foxie-publisher-actions{padding:9px 11px max(9px,env(safe-area-inset-bottom))}
+ dialog[data-fox-workflow] .foxie-publisher-body{padding:12px}
+ dialog[data-fox-workflow] :is(.fsap-layout>aside,.fw-drafts){padding:4px 10px}
+}
+@media(max-height:500px){
+ dialog[data-fox-workflow] .fox-workflow-trail{display:none}
+ dialog.foxie-publisher[data-fox-workflow] .foxie-publisher-actions{max-height:32dvh;overflow:auto;flex-shrink:0}
+ dialog.foxie-publisher[data-fox-workflow] .foxie-publisher-heading{padding-block:3px}
+}
+/* The public tools can load before or after the workspace module. */
+#app [data-fox-workspace] > .fox-workspace-brand{order:-3}
+#app [data-fox-workspace] > .fox-workspace-nav{order:-2}
+#app [data-fox-workspace] > .fox-workspace-section{order:-1}
+#app [data-fox-workspace=shop] [data-shop-set-actions]:has(.fox-set-pilot){display:grid}
+#app [data-fox-workspace=shop] [data-shop-set-actions] > :not(.fox-set-pilot){display:none}
+#app [data-fox-workspace] [data-foxie-studio-content] .fw-name{scroll-margin-block:96px}
+#app [data-fox-workspace] .fox-content-list .fw-row-actions:has(button:nth-child(3)){min-width:0}
+/* Match legacy form fields and informational panels to the rest of Studio. */
+#app .foxie-studio-shell[data-fox-workspace] .fui-layout fieldset,
+#app .foxie-studio-shell[data-fox-workspace] [data-studio-dashboard] [data-fsd-group],
+#app .foxie-studio-shell[data-fox-workspace] [data-studio-dashboard] [data-fsd-row],
+dialog[data-fox-workflow] .foxie-media-grid li{background:#1b202e;color:#eef3ff;border-color:#374158}
+#app .foxie-studio-shell[data-fox-workspace] .fui-layout :is(select,input[type=file],option,optgroup),
+#app .foxie-studio-shell[data-fox-workspace] [data-studio-dashboard] :is(input,select){
+ background:#10141e!important;border-color:#45506a!important;color:#f2f6ff!important;border-radius:10px
+}
+#app .foxie-studio-shell[data-fox-workspace] .fui-layout input[type=file]::file-selector-button{background:#294174;color:#edf3ff;border-color:#4663a0}
+#app .foxie-studio-shell[data-fox-workspace] [data-studio-dashboard] .fsd-next{display:none}
+#app .foxie-studio-shell[data-fox-workspace] button.fw-up{
+ position:fixed;right:max(15px,env(safe-area-inset-right));bottom:calc(86px + env(safe-area-inset-bottom));z-index:90;
+ width:48px;height:48px;background:#233962ee;box-shadow:0 6px 25px #070d1d60;border-color:#4b6ea7;border-radius:50%
+}
+html.fsApp #app .foxie-studio-shell[data-fox-workspace] button.fw-up{bottom:16px}
