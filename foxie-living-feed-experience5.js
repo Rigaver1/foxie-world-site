@@ -18,10 +18,10 @@ const makeElement=(tag,className,value)=>{const n=document.createElement(tag);if
 const makeButton=(label,action)=>{const n=makeElement('button','',label);n.type='button';n.dataset.feedEngage=action;return n;};
 const iconHeart='<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M12 20.25 4.7 13a4.85 4.85 0 0 1 6.85-6.85l.45.45.45-.45A4.85 4.85 0 0 1 19.3 13Z"/></svg>';
 const iconComment='<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"><path d="M20.5 11.6a8.6 8.6 0 0 1-8.8 8.35 9.2 9.2 0 0 1-3-.49l-4.9 1.27 1.36-4.4a7.85 7.85 0 0 1-1.66-4.73 8.6 8.6 0 0 1 8.8-8.35 8.1 8.1 0 0 1 8.2 8.35Z"/><path d="M8.5 11.75h7"/></svg>';
-function actionMarkup(id){
+function actionMarkup(id,locked=false){
  if(!account()?.feedEngagementRequest)return '';
  return `<div class="lf-actions lf-engage-actions" data-feed-engage-post="${text(id)}">
-  <button type="button" class="lf-engage-like" data-feed-engage="like" aria-label="Нравится" aria-pressed="false">${iconHeart}<span class="lf-engage-count" aria-hidden="true">—</span></button>
+  ${locked?'':`<button type="button" class="lf-engage-like" data-feed-engage="like" aria-label="Нравится" aria-pressed="false">${iconHeart}<span class="lf-engage-count" aria-hidden="true">—</span></button>`}
   <button type="button" class="lf-engage-comments" data-feed-engage="comments" aria-label="Комментарии" aria-haspopup="dialog">${iconComment}<span class="lf-engage-label">Комментарии</span><span class="lf-engage-count" aria-hidden="true">—</span></button>
   <small class="lf-engage-post-status" role="status" hidden></small></div>`;
 }
@@ -30,13 +30,14 @@ function validSummary(s,id){
 }
 function rememberSummary(s,id){
  if(!validSummary(s,id))return false;
- engagement.set(id,{studioStart:Number.isInteger(s.studioStart)&&s.studioStart>0&&s.studioStart<=200?s.studioStart:0,likes:s.likes,comments:s.comments,liked:s.liked});
+ engagement.set(id,{studioStart:Number.isInteger(s.studioStart)&&s.studioStart>0&&s.studioStart<=300?s.studioStart:0,likes:s.likes,comments:s.comments,liked:s.liked});
  return true;
 }
 function setText(node,value){if(node&&node.textContent!==String(value))node.textContent=value;}
 function paintOneActions(root){
  const id=root.dataset.feedEngagePost,s=engagement.get(id),like=root.querySelector('.lf-engage-like'),view=root.querySelector('.lf-engage-comments');
- if(!like||!view)return;
+ if(!view)return;
+ if(!like){setText(view.querySelector('.lf-engage-count'),s?s.comments:'—');view.setAttribute('aria-label',s?'Комментарии · '+s.comments:'Комментарии');return;}
  const liked=s?.liked||false,start=s?.studioStart||0,total=(s?.likes||0)+start;
  let credit=root.querySelector('.lf-start-credit');
  if(start&&!credit){credit=document.createElement('small');credit.className='lf-start-credit';credit.style.cssText='font-size:11px;opacity:.78;white-space:nowrap';like.after(credit);}
@@ -526,7 +527,7 @@ function renderCard(post){
    <div class="lf-media"><a class="lf-image${p.locked?' lf-locked-link':''}" href="${art}" aria-label="${p.locked&&p.clubTier?'Открыть '+lockTeaserTiers[p.clubTier].label+': ':p.locked?'Подробнее: ':'Открыть арт: '}${text(p.title)}${p.locked?(p.clubTier?' · FOXIE CLUB '+lockTeaserTiers[p.clubTier].label:' · Платный арт'):''}">
      ${p.locked?lockedFeedMedia(p):`<img src="${text(src)}" alt="${text(p.title)}" width="${p.width}" height="${p.height}" loading="lazy" decoding="async">`}
    </a></div>
-   <div class="lf-copy"><h3>${text(p.title)}</h3>${p.desc?`<p>${text(p.desc)}</p>`: ''}${actionMarkup(p.id)}</div>
+   <div class="lf-copy"><h3>${text(p.title)}</h3>${p.desc?`<p>${text(p.desc)}</p>`: ''}${actionMarkup(p.id,p.locked)}</div>
  </article>`;
 }
 window.foxieLivingFeedServer=Object.freeze({
@@ -720,7 +721,7 @@ enter();
   heading.append(control(compact?'fm2-text-btn':'',row.title,e=>open(row,e.currentTarget)));
   const meta=node('div',compact?'fm2-home-post-meta':'meta');
   const time=node('time','fox-home-post-time',dates.format(row.date));time.dateTime=new Date(row.date).toISOString();
-  const reactions=row.manga?null:control(compact?'fm2-icon-btn':'','♡',()=>gotoFeed(row),'Лайки и комментарии в Ленте');
+  const reactions=row.manga||row.lock?null:control(compact?'fm2-icon-btn':'','♡',()=>gotoFeed(row),'Лайки и комментарии в Ленте');
   if(reactions){reactions.dataset.foxieHomeReactions=row.feedId;meta.append(time,reactions);}
   else meta.append(time,node('small','',row.tier?'FOXIE CLUB · '+row.tier:row.label));body.append(heading,meta);tile.append(cover,body);return tile;
  }
