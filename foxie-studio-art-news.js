@@ -76,28 +76,6 @@ const heroNames=window.FoxRoster?.names||Object.freeze({MIA:'Мия',EMI:'Эми
 let attributionEnabled=false,paidArtEnabled=false,clubArtEnabled=false;
 const tierNames=Object.freeze({1:'Basic',2:'Premium',3:'VIP'});
 const form=part('form'),file=dialog.querySelector('[name=image]');
-function randomLikes(){return 20+Math.floor(Math.random()*181);}
-function validStart(n){return Number.isInteger(n)&&n>=0&&n<=200;}
-const scoreBox=el('div',null,'fsap-score');
-scoreBox.innerHTML='<label for="fsap-start">Стартовые лайки</label><div><input id="fsap-start" type="number" inputmode="numeric" min="0" max="200" step="1" required><button type="button">Случайно</button></div><small>Случайно от 20 до 200. Вручную можно указать от 0 до 200. Реакции читателей добавятся отдельно.</small>';
-form.prepend(scoreBox);
-const scoreInput=scoreBox.querySelector('input'),roll=scoreBox.querySelector('button');
-let draftScore=randomLikes();
-function syncScore(locked){
- scoreBox.hidden=form.hidden||!!galleryEdit||idOK(model?.artId)||model?.state==='archived';
- scoreInput.disabled=roll.disabled=scoreBox.hidden||locked;
- const n=localRow?localRow.startLikes:draftScore;
- if(!Object.is(n,scoreInput.valueAsNumber))scoreInput.value=validStart(n)?String(n):'';
-}
-scoreInput.addEventListener('input',()=>{
- if(localRow){localRow.startLikes=scoreInput.valueAsNumber;renderBatch();}
- else draftScore=scoreInput.valueAsNumber;
-});
-roll.onclick=()=>{scoreInput.value=String(randomLikes());scoreInput.dispatchEvent(new Event('input',{bubbles:true}));};
-async function stageStart(id,key,n){
- try{if(!validStart(n))throw Error();await window.foxieAccount.setArtLikeChoice(id,key,n);}
- catch{throw Object.assign(Error(),{code:'START_LIKES'});}
-}
 let batchRows=[],localFile=null,localRow=null,localReady=false,attachedCheck=null,uploadController=null;
 const batchMaxFiles=20,batchMaxBytes=40*1024*1024;
 function artMime(f){
@@ -207,7 +185,7 @@ function renderBatch(){
   }else if(row.state==='conflict'||row.state==='published'){
    item.append(button('Открыть · '+(row.config.title||'Без названия'),()=>openDraft(row.id)));
   }else item.append(el('strong',row.config.title||row.name));
-  item.append(el('small',label+(row.state==='invalid'?'':' · ♥ '+(validStart(row.startLikes)?row.startLikes:'?'))+(row.error?' — '+row.error:'')));
+  item.append(el('small',label+(row.error?' — '+row.error:'')));
   if(row.format&&row.state!=='invalid')item.append(el('small',row.format,'fsap-format'));
   if(!row.started&&['checking','ready','invalid'].includes(row.state)){
    const remove=button('Убрать из очереди',()=>removeQueueRow(row),'fsap-queue-remove');
@@ -322,7 +300,7 @@ function controls(){
  part('links').hidden=model?.state!=='published'||!idOK(model?.artId);
  if(!part('links').hidden)part('openArt').href=artLink(model.artId);
  if(galleryEdit){action('publish').textContent='Сохранить изменения';action('archive').textContent='В архив витрин';}
- syncScore(settingsLock);form.elements.title.disabled=settingsLock;form.elements.body.disabled=settingsLock;
+ form.elements.title.disabled=settingsLock;form.elements.body.disabled=settingsLock;
  part('accessMode').hidden=!paidArtEnabled;
  const isClub=clubArtEnabled&&accessSelect.value==='club';
  const quickAccess=galleryEdit&&model?.artId===galleryEdit.id&&galleryEdit.access!=='paid'&&clubArtEnabled;
@@ -357,7 +335,6 @@ function controls(){
 function install(next,{keepText=false,keepFile=false}={}){
  const chosen=fields();
  if(!model||!next||model.id!==next.id||model.checkId!==next.checkId)checkedName='';
- if(!keepText&&model?.id!==next?.id)draftScore=randomLikes();
  model=next;pending=null;conflict=false;clearPreview();part('archiveConfirm').hidden=true;
  form.elements.title.value=keepText?chosen.title:displayArtTitle(next?.title);
  form.elements.body.value=keepText?chosen.body:next?.body||'';
@@ -437,12 +414,6 @@ async function command(operation,path,payload){
  if(!pending)pending={operation,path,payload,key:newKey()};
  if(pending.operation!==operation)throw new Error('Resolve previous command');
  const p=pending;
- if(operation==='publish'&&!galleryEdit&&!idOK(model?.artId)){
-  const t=lifetime;
-  p.startLikes??=localRow?localRow.startLikes:draftScore;
-  await stageStart(model.id,p.key,p.startLikes);
-  if(!live(t)||p!==pending)throw Error('Studio session changed');
- }
  return privateJSON(p.path,jsonOptions('POST',p.payload,p.key));
 }
 async function run(work){
@@ -652,7 +623,6 @@ async function publishQueueItem(t,row){
  ensure(matchesConfig(draft,p)&&draft.checkId===row.checked,'DRAFT_CHANGED');
  const path=drafts+'/'+row.id;
  if(!row.release)row.release={expectedDraftRevision:draft.draftRevision,previewCheckId:row.checked,expectedArtRevisionLock:draft.artRevisionLock,...expectedAccess(p)};
- await stageStart(row.id,row.publishKey,row.startLikes);
  if(!live(t))return;
  await privateJSON(path+'/publish',jsonOptions('POST',row.release,row.publishKey));
  if(!live(t))return;
@@ -666,8 +636,6 @@ async function publishQueueItem(t,row){
 function publishQueue(state){
  const rows=workingRows().filter(r=>r.state===state&&readyRow(r));
  if(!rows.length||batchRows.some(r=>r.state==='checking')||!window.foxieAccount?.isAdmin())return;
- const bad=rows.find(r=>!validStart(r.startLikes));
- if(bad){selectQueueRow(bad,true);scoreInput.reportValidity();return;}
  if(rows.length>1&&!window.confirm('Опубликовать '+rows.length+' арт(а) в Галерее и Ленте с выбранными настройками?'))return;
  void run(async t=>{
   for(const [index,row] of rows.entries()){
@@ -766,7 +734,7 @@ file.addEventListener('change',()=>{
  removeQueue();resetLocal();install(null);
  batchRows=files.map(f=>{
   const code=uploadError(f);
-  return {file:code?null:f,name:f.name,url:code?null:URL.createObjectURL(f),createKey:newKey(),publishKey:newKey(),startLikes:randomLikes(),
+  return {file:code?null:f,name:f.name,url:code?null:URL.createObjectURL(f),createKey:newKey(),publishKey:newKey(),
    config:{title:'',body:'',...(attributionEnabled?{author:'studio',heroIds:[],collectionId:null}:{}),...(paidArtEnabled?{access:'free'}:{})},
    state:code?'invalid':'checking',error:code?explainLocalFile(f,code):''};
  });
