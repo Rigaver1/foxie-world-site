@@ -70,6 +70,14 @@ function scheduleEngagement(){
  paintScheduled=true;
  requestAnimationFrame(()=>{paintScheduled=false;if(!here()||!account()?.feedEngagementRequest)return;void syncEngagement();});
 }
+setInterval(()=>{
+ if(document.hidden||!here())return;
+ for(const id of summaryAsked){
+  const post=entries.get(id);
+  if(post&&!post.locked&&Date.now()-post.publishedAt<73*3600000&&!engageBusy.has(id))summaryAsked.delete(id);
+ }
+ scheduleEngagement();
+},300000);
 async function syncEngagement(){
  paintEngagement();
  const seen=new Set([...actionsInFeed()].map(n=>n.dataset.feedEngagePost).filter(id=>UUID.test(id)&&entries.has(id)));
