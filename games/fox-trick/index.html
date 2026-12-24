@@ -48,7 +48,7 @@ function bridge(op,arg){
 }
 function stop(){if(frame){clearTimeout(frame.timer);frame.remove()};frame=null;$('exit').hidden=true;$('mia100').hidden=false}
 $('home').onclick=()=>embedded?parent.postMessage({kind:'closeMia'},location.origin):location.assign('/')
-$('exit').onclick=()=>{if(confirm('Выйти? Незавершённый раунд будет потерян.')){stop();sync();ready()}}
+$('exit').onclick=()=>{if(confirm('Выйти? Счёт сохранится. Текущий раунд начнётся заново.')){stop();sync();ready()}}
 function save(){return store('p:'+user,profile).catch(()=>{$('exit').textContent='Ошибка сохранения · Выйти';$('sync').textContent='Не удалось сохранить данные на устройстве.'})}
 window.addEventListener('message',e=>{
  const m=e.data
@@ -119,6 +119,20 @@ function ready(){
  action(fallback,'Проверить файлы и обновления',()=>location.reload())
 }
 async function run(){
+ if(!profile.data['mia101.guide']&&!profile.data['foxie.club.progress.97']){
+  fallback.hidden=true
+  status('Твой ход','Выбери карту и запомни её. После перемешивания у тебя две попытки. Можно дважды спросить Мию о паре карт.',.5)
+  action(play,'А если Мия солжёт?',()=>{
+   status('Один спор за раунд','Нажми «Не верю». Поймаешь Мию на лжи — она уберёт лишнюю карту. Ошибёшься — потеряешь попытку. В следующем раунде прятать карту будешь ты.',1)
+   action(play,'Начать дуэль',async()=>{
+    profile.data['mia101.guide']='seen';profile.dirty=true;profile.change++;await save();sync();return enter101()
+   })
+  })
+  return
+ }
+ return enter101()
+}
+async function enter101(){
  if(!demo&&Date.now()>=lease.until)return location.reload()
  if(conflict){status('Конфликт сохранений','Обе копии сохранены. Обратись к организатору теста.');return}
  fallback.hidden=true

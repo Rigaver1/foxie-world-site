@@ -843,6 +843,8 @@ async function launchMia100(){
  if(!isSignedIn()||gameDialog100)return
  const ownerSession=epoch
  const modal=document.createElement('dialog'),child=document.createElement('iframe')
+ const movie=document.querySelector('#foxie-zero-world:not([hidden]) video'),resume=movie&&!movie.paused
+ if(resume)movie.pause()
  gameDialog100=modal
  modal.style.cssText='padding:0;border:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:#140b18'
  child.title='FOXIE · Лисья хитрость'
@@ -871,22 +873,67 @@ async function launchMia100(){
   }catch{send(null,'unavailable')}
  }
  window.addEventListener('message',listen)
- modal.onclose=()=>{window.removeEventListener('message',listen);modal.remove();gameDialog100=null}
+ modal.onclose=()=>{window.removeEventListener('message',listen);modal.remove();gameDialog100=null;if(resume&&movie.isConnected&&!movie.closest("[hidden]"))movie.play().catch(()=>{})}
  document.body.append(modal);modal.showModal()
 }
 const miaEntry100=document.createElement('button')
-miaEntry100.type='button';miaEntry100.textContent='Лисья хитрость · Альфа'
-miaEntry100.onclick=launchMia100
+miaEntry100.type='button';miaEntry100.textContent='Игры'
+miaEntry100.onclick=showGames101
 miaEntry100.hidden=true
 get('profile').after(miaEntry100)
+const gameStyle101=document.createElement('style')
+gameStyle101.textContent=`
+#zeroMia101{display:none}
+html[data-fox-zero-world] #zeroMia101:not([hidden]){display:flex;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(94px + env(safe-area-inset-bottom));z-index:45;align-items:center;gap:14px;width:max-content;max-width:90vw;border:1px solid #e6b07f9c;background:linear-gradient(120deg,#492038ec,#1b101ee8);backdrop-filter:blur(14px);border-radius:19px;color:#ffe1bf;box-shadow:0 12px 35px #0e051659;padding:12px 18px;font:600 16px system-ui;cursor:pointer}
+#zeroMia101 small{display:block;color:#ffb6ce;font:600 10px system-ui;letter-spacing:1.6px;text-align:left}
+#zeroMia101 em{font:24px Georgia;color:#ffce96}
+@media(min-width:941px){html[data-fox-zero-world] #zeroMia101:not([hidden]){left:auto;right:4vw;transform:none;bottom:7vh}}
+.miaGame101[hidden]{display:none!important}
+.miaGame101:not([hidden]){cursor:pointer}
+#miaHub101{background:radial-gradient(ellipse at top right,#613044,#1a111e 72%);color:#fff2e4;width:min(92vw,400px);border:1px solid #e2b48680;border-radius:22px;padding:24px;font:15px/1.5 system-ui}
+#miaHub101::backdrop{background:#100815c4;backdrop-filter:blur(6px)}
+#miaHub101 h2{color:#ffdcad;font:32px Georgia;margin:8px 0 20px}
+#miaHub101 small{color:#ffb0ca;letter-spacing:2px}
+#miaHub101 button{border:1px solid #ffe6bc52;cursor:pointer;padding:14px;width:100%;margin-top:10px;border-radius:14px;background:#41253a;color:#fff4ea;font:600 15px system-ui}
+#miaHub101 button:first-of-type{background:linear-gradient(125deg,#ffedc8,#e6a970);color:#341726}
+`
+document.head.append(gameStyle101)
+const zero101=document.createElement('button'),hub101=document.createElement('dialog')
+zero101.id='zeroMia101';zero101.hidden=true;zero101.type='button'
+zero101.innerHTML='<em>✦</em><span><small>ИГРЫ · АЛЬФА</small>Сыграть с Мией</span><em>›</em>'
+hub101.id='miaHub101'
+hub101.setAttribute('aria-label','Игры FOXIE')
+hub101.innerHTML='<small>FOXIE CLUB　/　АЛЬФА</small><h2>Игры</h2><strong>Лисья хитрость</strong><p>Пять раундов с Мией. Ищи карту, распознавай блеф и меняйся с ней ролями.</p><button>Сыграть с Мией</button><button>Закрыть</button>'
+document.body.append(zero101,hub101)
+function showGames101(){
+ if(miaEntry100.hidden||!isSignedIn())return
+ if(!hub101.open)hub101.showModal()
+}
+zero101.onclick=launchMia100
+hub101.querySelector('button').onclick=()=>{hub101.close();launchMia100()}
+hub101.lastElementChild.onclick=()=>hub101.close()
+function syncGames101(){
+ zero101.hidden=miaEntry100.hidden
+ if(miaEntry100.hidden&&hub101.open)hub101.close()
+ for(const nav of [document.getElementById('navlinks'),document.querySelector('#fm2-menu .fm2-menu-items'),document.getElementById('foxie-account-profile-tools')]){
+  if(!nav)continue
+  let btn=nav.querySelector('.miaGame101')
+  if(!btn&&!miaEntry100.hidden){
+   btn=document.createElement('button');btn.className='miaGame101';btn.type='button';btn.textContent='Игры'
+   btn.onclick=showGames101;nav.append(btn)
+  }
+  if(btn&&btn.hidden!==miaEntry100.hidden)btn.hidden=miaEntry100.hidden
+ }
+}
+
 let checkedMia100=null
 function eligibility100(signed){
- if(!signed){checkedMia100=null;miaEntry100.hidden=true;return}
+ if(!signed){checkedMia100=null;miaEntry100.hidden=true;syncGames101();return}
  if(checkedMia100===current)return
  const owner=current;checkedMia100=owner
  request('/rest/v1/rpc/mia100_allowed',{token:owner.token,method:'POST',body:{}}).then(ok=>{
-  if(owner===current)miaEntry100.hidden=ok!==true
- }).catch(()=>{if(owner===current){checkedMia100=null;miaEntry100.hidden=true}})
+  if(owner===current)miaEntry100.hidden=ok!==true;syncGames101()
+ }).catch(()=>{if(owner===current){checkedMia100=null;miaEntry100.hidden=true;syncGames101()}})
 }
 
 function paint(msg=''){
@@ -1300,6 +1347,7 @@ function ensureMenu(container){
  container.append(row);
 }
 function syncEntries(){
+ syncGames101();
  ensureMenu(document.getElementById('navlinks'));
  ensureMenu(document.querySelector('#fm2-menu .fm2-menu-items'));
  const body=document.querySelector('#fox-profile-content');
