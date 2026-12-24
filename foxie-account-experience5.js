@@ -877,7 +877,7 @@ else throw Error()
  document.body.append(modal);modal.showModal()
 }
 const miaEntry100=document.createElement('button')
-miaEntry100.type='button';miaEntry100.textContent='Игры'
+miaEntry100.className='miaGame101';miaEntry100.type='button';miaEntry100.textContent='Игры'
 miaEntry100.onclick=showGames101
 miaEntry100.hidden=true
 get('profile').after(miaEntry100)
@@ -891,7 +891,21 @@ html[data-fox-zero-world] #zeroMia101:not([hidden]),html body #zeroMia101:not([h
 @media(min-width:941px){html body #zeroMia101:not([hidden]){display:flex!important;position:fixed!important;left:auto;right:24px;transform:none;bottom:24px;z-index:10001;cursor:pointer;pointer-events:auto}
 html[data-fox-zero-world] #zeroMia101:not([hidden]){left:auto;right:4vw;transform:none;bottom:7vh}}
 .miaGame101[hidden]{display:none!important}
-.miaGame101:not([hidden]){cursor:pointer}
+html body button.miaGame101:not([hidden]),html body #zeroMia101:not([hidden]){
+ appearance:none!important;background:linear-gradient(120deg,#492038,#251426)!important;color:#ffe1bf!important;
+ -webkit-text-fill-color:currentColor;border:1px solid #e6b07f99!important;cursor:pointer;box-sizing:border-box
+}
+html body button.miaGame101:not([hidden]){padding:9px 15px!important;border-radius:14px!important;font:600 14px/1.3 system-ui!important;white-space:nowrap}
+html body #fm2-menu .fm2-menu-items button.miaGame101:not([hidden]){
+ display:flex!important;align-items:center!important;justify-content:space-between!important;grid-column:1/-1!important;
+ position:static!important;transform:none!important;margin:0!important;width:100%!important;min-height:52px!important;padding:12px 16px!important;text-align:left!important
+}
+#fm2-menu button.miaGame101::after{content:'›';font-size:22px;color:#ffce96}
+@media(max-width:940px){
+ html[data-fox-zero-world] body #zeroMia101:not([hidden]){bottom:calc(80px + env(safe-area-inset-bottom,0px))!important;padding:10px 16px!important;min-height:44px;gap:8px;font-size:14px;max-width:calc(100vw - 32px)}
+ #zeroMia101 small{display:none}
+}
+html body button.miaGame101:focus-visible,html body #zeroMia101:focus-visible{outline:2px solid #ffce96;outline-offset:3px}
 #miaHub101{background:radial-gradient(ellipse at top right,#613044,#1a111e 72%);color:#fff2e4;width:min(92vw,400px);border:1px solid #e2b48680;border-radius:22px;padding:24px;font:15px/1.5 system-ui}
 #miaHub101::backdrop{background:#100815c4;backdrop-filter:blur(6px)}
 #miaHub101 h2{color:#ffdcad;font:32px Georgia;margin:8px 0 20px}
@@ -1018,7 +1032,12 @@ function syncGames101(){
   let btn=nav.querySelector('.miaGame101')
   if(!btn&&!miaEntry100.hidden){
    btn=document.createElement('button');btn.className='miaGame101';btn.type='button';btn.textContent='Игры'
-   btn.onclick=showGames101;nav.append(btn)
+   if(nav.closest('#fm2-menu')){
+    btn.textContent='Игры · Лисья хитрость'
+    btn.onclick=()=>{closeMobileMenu();showGames101()}
+    const studio=nav.querySelector('[data-fm2-dest="admin"]')
+    if(studio)studio.before(btn);else nav.append(btn)
+   }else{btn.onclick=showGames101;nav.append(btn)}
   }
   if(btn&&btn.hidden!==miaEntry100.hidden)btn.hidden=miaEntry100.hidden
  }
