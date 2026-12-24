@@ -947,7 +947,7 @@ hub101.innerHTML='<small>FOXIE CLUB　/　БЕТА</small><h2>Игры</h2><stro
 document.body.append(zero101,hub101)
 const panel102=document.createElement('details')
 panel102.hidden=true;panel102.id='miaBeta102'
-panel102.innerHTML='<summary>Управление бета-доступом</summary><p>Укажи почту подтверждённого аккаунта FOXIE. При первом запуске игра загрузится автоматически.</p><form><input type="email" placeholder="Почта тестера" aria-label="Почта тестера" required maxlength="320"><select aria-label="Срок доступа"><option value="1">На сутки</option><option value="7" selected>На 7 дней</option><option value="30">На 30 дней</option><option value="90">На 90 дней</option></select><button>Выдать доступ</button></form><p role="status"></p><div></div><p>После отзыва сохранённая офлайн-копия может работать до 72 часов.</p>'
+panel102.innerHTML='<summary>Управление бета-доступом</summary><form><input type="search" placeholder="Поиск по имени или ID" aria-label="Поиск игрока"><select required aria-label="Пользователь"></select><select aria-label="Срок доступа"><option value="1">На сутки</option><option value="7" selected>На 7 дней</option><option value="30">На 30 дней</option><option value="90">На 90 дней</option></select><button>Выдать доступ</button></form><p role="status"></p><div></div><p>После отзыва сохранённая офлайн-копия может работать до 72 часов.</p>'
 hub101.lastElementChild.before(panel102)
 gameStyle101.textContent+=`
 #miaBeta102{margin-top:16px;border:1px solid #ffcc9a50;border-radius:16px;padding:12px;font:14px/1.45 system-ui;color:#ffebda}
@@ -1010,31 +1010,43 @@ btn.onclick=async()=>{
  finally{sending=false;btn.disabled=false}
 }
 }
-let view102=0
+const [player102,term102]=form102.querySelectorAll('select'),search102=form102.querySelector('input')
+let view102=0,members102=[]
+const label102=p=>[...new Set([p.name,p.display].filter(Boolean)),p.id.slice(0,8)].join(' · ')
+function filter102(){
+ const q=search102.value.trim().toLowerCase()
+ const found=members102.filter(p=>(label102(p)+' '+p.id).toLowerCase().includes(q))
+ player102.replaceChildren(new Option(found.length?'Выберите игрока ('+found.length+')':'Нет совпадений',''),...found.map(p=>new Option(label102(p)+(p.active?' · доступ есть':''),p.id)))
+ player102.value=''
+}
+search102.oninput=filter102
 function reset102(){
- view102++;panel102.hidden=true;panel102.open=false;list102.replaceChildren();form102.reset();note102.textContent=''
+ members102=[];player102.replaceChildren();view102++;panel102.hidden=true;panel102.open=false;list102.replaceChildren();form102.reset();note102.textContent=''
 }
 hub101.addEventListener('close',reset102)
-form102.onsubmit=e=>{e.preventDefault();manage102('grant',form102.querySelector('input').value.trim())}
-async function manage102(op='list',mail=''){
- const version=++view102,account=current,days=Number(form102.querySelector('select').value)
+form102.onsubmit=e=>{e.preventDefault();if(player102.value)manage102('grant',player102.value)}
+async function manage102(op='list',target_id=null){
+ const version=++view102,account=current,days=Number(term102.value)
  if(!isSignedIn())return
  const lock=v=>panel102.querySelectorAll('button,input,select').forEach(b=>b.disabled=v)
  lock(true)
  try{
- const r=await request('/rest/v1/rpc/mia102_testers',{method:'POST',token:account.token,body:{op,mail,days}})
+ const r=await request('/rest/v1/rpc/mia_beta_members',{method:'POST',token:account.token,body:{op,target_id,days}})
  if(version!==view102||account!==current)return
  if(!r?.owner){reset102();return}
  panel102.hidden=false
  if(r.error){note102.textContent=r.error==='owner'?'У владельца уже есть доступ.':'Подтверждённый аккаунт не найден.';return}
- note102.textContent=(op==='grant'?'Доступ выдан. ':op==='revoke'?'Доступ отозван. ':'')+'Активных тестеров — '+r.players.filter(p=>p.active).length
+ members102=r.users
+ search102.value=''
+ filter102()
+ note102.textContent=(op==='grant'?'Доступ выдан. ':op==='revoke'?'Доступ отозван. ':'')+'Активных тестеров — '+members102.filter(p=>p.active).length
  if(op==='grant')form102.querySelector('input').value=''
  list102.replaceChildren()
- for(const p of r.players){
+ for(const p of members102.filter(p=>p.active||p.expires)){
  const row=document.createElement('article'),btn=document.createElement('button')
- row.textContent=p.mail+' · '+(p.active?'до '+new Date(p.expires).toLocaleString('ru-RU'):'доступ закрыт')
+ row.textContent=label102(p)+' · '+(p.active?'до '+new Date(p.expires).toLocaleString('ru-RU'):'доступ закрыт')
  btn.type='button';btn.textContent=p.active?'Отозвать доступ':'Выдать снова'
- btn.onclick=()=>{if(p.active){if(confirm('Закрыть доступ для '+p.mail+'?'))manage102('revoke',p.mail)}else{form102.querySelector('input').value=p.mail;form102.querySelector('input').focus()}}
+ btn.onclick=()=>{if(p.active){if(confirm('Закрыть доступ для '+label102(p)+'?'))manage102('revoke',p.id)}else{search102.value='';filter102();player102.value=p.id;player102.focus()}}
  row.append(btn);list102.append(row)
  }
  }catch{if(version===view102)note102.textContent='Не удалось проверить доступ. Открой раздел заново.'}
@@ -1048,7 +1060,21 @@ function showGames101(){
 zero101.onclick=launchMia100
 hub101.querySelector('button').onclick=()=>{hub101.close();launchMia100()}
 hub101.lastElementChild.onclick=()=>hub101.close()
+function syncStudioBeta(){
+ const panel=document.querySelector('.foxie-studio-entries')?.closest('.foxie-studio-panel')
+ if(!panel)return
+ let btn=panel.querySelector('[data-mia-members]')
+ if(miaEntry100.hidden||!admin()){btn?.remove();return}
+ if(btn)return
+ btn=document.createElement('button')
+ btn.type='button';btn.dataset.miaMembers='';btn.textContent='Бета-доступ к игре'
+ btn.style.cssText='margin-top:12px;padding:12px;border:1px solid #625064;border-radius:12px;background:#1a1520;color:#ffce9c;cursor:pointer'
+ btn.onclick=()=>{showGames101();panel102.open=true}
+ panel.append(btn)
+}
+new MutationObserver(syncStudioBeta).observe(document.body,{subtree:true,childList:true})
 function syncGames101(){
+ syncStudioBeta()
  zero101.hidden=miaEntry100.hidden
  if(miaEntry100.hidden&&hub101.open)hub101.close()
  for(const nav of [document.getElementById('navlinks'),document.querySelector('#fm2-menu .fm2-menu-items'),document.getElementById('foxie-account-profile-tools')]){
