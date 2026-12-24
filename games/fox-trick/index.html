@@ -185,7 +185,11 @@ async function enter101(){
  const r=await assets.match(url(f.hash));if(!r||await hash(await r.clone().arrayBuffer())!==f.hash)throw Error('missing')
  blobs[k]=await r.blob()
  }
- const html=await blobs.ui.text(),js=await blobs.engine.text()
+ const html=await blobs.ui.text(),engine=await blobs.engine.text()
+ // Only the tilted-card trap in the installed beta.102 pack.
+ const js=release.version==='1.0.0-beta.102'
+  ? engine.replace("if(remaining())react(round86.reward?.[0]||emotion76(true),80)","react('laugh',100)")
+  : engine
  delete blobs.ui;delete blobs.engine
  frame=document.createElement('iframe')
  frame.sandbox='allow-scripts allow-modals allow-downloads'
