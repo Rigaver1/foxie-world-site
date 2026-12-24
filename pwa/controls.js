@@ -78,7 +78,7 @@
  window.addEventListener('foxie:pwa-install-ready',update);
  window.matchMedia('(display-mode: standalone)').addEventListener('change',()=>{accountUpdate();update();});
  accountUpdate();
- if('serviceWorker' in navigator)navigator.serviceWorker.register('/foxie-sw.js',{scope:'/'}).catch(()=>{});
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('/foxie-sw.js',{scope:'/',updateViaCache:'none'}).catch(()=>{});
 })();
 
 ;(()=>{
