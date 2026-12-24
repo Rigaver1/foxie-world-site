@@ -965,7 +965,7 @@ panel102.append(info)
 }
 const [player102,term102]=form102.querySelectorAll('select'),search102=form102.querySelector('input')
 let view102=0,members102=[]
-const label102=p=>[...new Set([p.name,p.display].filter(Boolean)),p.id.slice(0,8)].join(' · ')
+const label102=p=>(p.is_new?'🟢 Новый · ':'')+[...new Set([p.name,p.display].filter(Boolean)),p.id.slice(0,8)].join(' · ')
 function filter102(){
  const q=search102.value.trim().toLowerCase()
  const found=members102.filter(p=>(label102(p)+' '+p.id).toLowerCase().includes(q))
