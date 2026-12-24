@@ -35,3 +35,13 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
     await Promise.allSettled(old.map(name=>caches.delete(name)));
   }finally{await self.clients.claim();}
 })()));
+
+ // Revalidate the site shell while leaving game downloads and user data alone.
+self.addEventListener('fetch',event=>{
+  const req=event.request;
+  if(req.method!=='GET'||req.cache==='only-if-cached'||req.cache==='no-store')return;
+  const url=new URL(req.url);
+  if(url.origin!==self.location.origin||url.pathname.startsWith('/games/'))return;
+  if(req.mode!=='navigate'&&req.destination!=='script'&&req.destination!=='style')return;
+  event.respondWith(fetch(req,{cache:'no-cache'}).catch(()=>fetch(req)));
+});
