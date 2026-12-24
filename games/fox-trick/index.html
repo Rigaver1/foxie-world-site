@@ -98,24 +98,45 @@ async function readMiaPack(file){
 async function getBuild(meta,old){
  play.hidden=fallback.hidden=true
  try{
-  const parts=[],count=Math.ceil(meta.bytes/393216)
-  let next=0,done=0,failed=false
-  status('Загружаем игру…',size(meta.bytes))
+  const unit=393216
+  async function read(piece){
+   const r=await bridge('read',{bid:meta.id,piece})
+   const b=Uint8Array.from(atob(r.body),c=>c.charCodeAt(0))
+   if(b.length!==Math.min(unit,meta.bytes-piece*unit))throw Error()
+   return b
+  }
+  status('Проверяем обновление…',meta.version)
+  const first=await read(0),len=new DataView(first.buffer).getUint32(8,true)
+  if(!len||len>65536||12+len>first.length)throw Error()
+  const manifest=JSON.parse(new TextDecoder().decode(first.subarray(12,12+len)))
+  if(manifest.version!==meta.version||!manifest.files)throw Error()
+  const bytes=new Uint8Array(meta.bytes),needed=new Set()
+  let pos=12+len
+  for(const f of Object.values(manifest.files)){
+   if(!Number.isSafeInteger(f.size)||f.size<=0||pos+f.size>meta.bytes||!/^[a-f0-9]{64}$/.test(f.hash))throw Error()
+   const hit=await assets.match(url(f.hash)),buf=hit&&await hit.arrayBuffer()
+   if(buf&&buf.byteLength===f.size&&await hash(buf)===f.hash)bytes.set(new Uint8Array(buf),pos)
+   else for(let i=Math.floor(pos/unit);i*unit<pos+f.size;i++)if(i)needed.add(i)
+   pos+=f.size
+  }
+  if(pos!==meta.bytes)throw Error()
+  bytes.set(first)
+  const queue=[...needed]
+  let done=first.length,failed=false
+  const total=done+queue.reduce((n,i)=>n+Math.min(unit,meta.bytes-i*unit),0)
   await Promise.all(Array.from({length:4},async()=>{
-   while(next<count&&!failed){
-    const piece=next++
+   while(queue.length&&!failed){
+    const i=queue.shift()
     try{
-     const r=await bridge('read',{bid:meta.id,piece})
-     const b=Uint8Array.from(atob(r.body),c=>c.charCodeAt(0))
-     if(!b.length)throw Error()
-     parts[piece]=b;done+=b.length
-     if(!failed)status('Загружаем игру…',size(done)+' из '+size(meta.bytes),done/meta.bytes)
+     const part=await read(i)
+     bytes.set(part,i*unit);done+=part.length
+     if(!failed)status('Загружаем файлы…',size(done)+' из '+size(total),done/total)
     }catch{failed=true}
    }
   }))
-  if(failed||done!==meta.bytes)throw Error()
+  if(failed||done!==total)throw Error()
   status('Проверяем файлы…',meta.version,1)
-  const file=new Blob(parts)
+  const file=new Blob([bytes])
   if(await hash(await file.arrayBuffer())!==meta.id)throw Error()
   const {m,offsets}=await readMiaPack(file)
   if(m.version!==meta.version)throw Error()
@@ -138,6 +159,19 @@ async function check(m){
  }
  return {total,missing}
 }
+const base102='1.0.0-beta.102',fixKey='tilt-laugh-102.1'
+let fixed=false
+function patchTrap(engine){
+ const line="if(remaining())react(round86.reward?.[0]||emotion76(true),80)"
+ if(engine.split(line).length!==2)throw Error('Unexpected game version')
+ return engine.replace(line,"react('laugh',100)")
+}
+async function applyFix(m){
+ const r=await assets.match(url(m.files.engine.hash))
+ if(!r||await hash(await r.clone().arrayBuffer())!==m.files.engine.hash)throw Error()
+ patchTrap(await r.text())
+ await store(fixKey,true);fixed=true
+}
 async function install(m,source=download){
  fallback.hidden=play.hidden=true
  navigator.storage?.persist?.().catch(()=>{})
@@ -154,11 +188,12 @@ async function install(m,source=download){
  }
  if((await check(m)).missing)throw Error()
  if(release&&JSON.stringify(release)!==JSON.stringify(m)&&!(await check(release)).missing)await store('previous',release)
+ if(!demo&&m.version===base102)await applyFix(m)
  await store('active',m);release=m;ready()
 }
 function ready(){
  fallback.hidden=true
- status('Можно играть',release.version+' · '+(demo?'Локальная проверка':live?'Доступ подтверждён':'Без сети'),1)
+ status('Можно играть',release.version+(fixed&&release.version===base102?'.1':'')+' · '+(demo?'Локальная проверка':live?'Доступ подтверждён':'Без сети'),1)
  action(play,'Сыграть с Мией',run)
  action(fallback,'Проверить файлы и обновления',()=>location.reload())
 }
@@ -186,10 +221,7 @@ async function enter101(){
  blobs[k]=await r.blob()
  }
  const html=await blobs.ui.text(),engine=await blobs.engine.text()
- // Only the tilted-card trap in the installed beta.102 pack.
- const js=release.version==='1.0.0-beta.102'
-  ? engine.replace("if(remaining())react(round86.reward?.[0]||emotion76(true),80)","react('laugh',100)")
-  : engine
+ const js=fixed&&release.version===base102?patchTrap(engine):engine
  delete blobs.ui;delete blobs.engine
  frame=document.createElement('iframe')
  frame.sandbox='allow-scripts allow-modals allow-downloads'
@@ -208,8 +240,13 @@ async function enter101(){
  frame.timer=setTimeout(async()=>{
  if(!frame)return
  stop();status('Игра не запустилась')
+ if(fixed&&release.version===base102){
+  await store(fixKey,false);fixed=false
+  ready();status('Возвращена предыдущая версия',release.version)
+  return
+ }
  const prev=await store('previous')
- if(prev&&!(await check(prev)).missing)action(fallback,'Вернуть предыдущую версию',async()=>{await store('active',prev);release=prev;ready()})
+ if(prev&&prev.version!==release.version&&!(await check(prev)).missing){await store('active',prev);release=prev;ready();status('Возвращена предыдущая версия',prev.version);return}
  action(play,'Повторить',run)
  },15000)
  $('mia100').hidden=true;document.body.append(frame)
@@ -240,6 +277,7 @@ async function boot(){
   if(!profile.dirty){profile.rev=remote.rev;profile.data=remote.state;await save()}else await sync()
  }
  $('sync').textContent=conflict?'Сохранения расходятся. Обе копии сохранены.':demo?'Локальный тест · данные остаются на устройстве':live?'Прогресс и память Мии привязаны к аккаунту.':'Изменения отправятся при входе через сайт.'
+ fixed=!demo&&await store(fixKey)===true
  release=await store('active')
  if(!demo&&release&&release.version==='1.0.0-beta.102'&&await hash(new TextEncoder().encode(JSON.stringify(release)))!==header102)release=null
  const old=release&&!(await check(release)).missing
@@ -252,8 +290,18 @@ async function boot(){
    if(!meta?.id||!Number.isSafeInteger(meta.bytes)||meta.bytes<=0||meta.bytes>512*393216)throw Error()
   }catch(e){if(old)return ready();throw e}
   if(!old)return getBuild(meta,false)
-  if(meta.version===release.version)return ready()
-  status('Доступно обновление',meta.version+' · '+size(meta.bytes),0)
+  if(meta.version===release.version){
+   if(release.version!==base102||fixed)return ready()
+   status('Доступно обновление',base102+'.1 · Реакция Мии на повёрнутую карту',0)
+   action(play,'Обновить',async()=>{
+    fallback.hidden=true
+    try{await applyFix(release);ready()}
+    catch(e){fail(e);action(fallback,'Играть без обновления',run)}
+   })
+   action(fallback,'Играть без обновления',run)
+   return
+  }
+  status('Доступно обновление',meta.version+' · проверим сохранённые файлы',0)
   action(play,'Обновить',()=>getBuild(meta,true))
   action(fallback,'Играть без обновления',run)
   return
