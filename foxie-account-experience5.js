@@ -863,7 +863,7 @@ async function launchMia100(){
    let data
    if(op==='access')data=await request('/rest/v1/rpc/mia100_access',{token,method:'POST',body:{}})
    else if(op==='pack102'){
-    const r=await fetch(API+'/storage/v1/object/authenticated/mia100/FOXIE-Mia-v102.foxpack',{headers:{apikey:KEY,Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(240000)})
+    const r=await fetch(API+'/functions/v1/mia-package-102',{headers:{apikey:KEY,Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(240000)})
     if(!r.ok)throw Error()
     const reader=r.body.getReader(),parts=[]
     let n=0,last=0
