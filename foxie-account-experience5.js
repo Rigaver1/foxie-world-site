@@ -856,12 +856,28 @@ async function launchMia100(){
   const {kind,id,op,arg}=e.data
   if(kind==='closeMia'){modal.close();return}
   if(kind!=='mia100'||!Number.isSafeInteger(id))return
-  const send=(value,error)=>child.contentWindow?.postMessage({kind:'reply100',id,value,error},location.origin)
+  const send=(value,error,bytes)=>child.contentWindow?.postMessage({kind:'reply100',id,value,error,bytes},location.origin)
   try{
    if(!isSignedIn()||ownerSession!==epoch)throw Error()
    const token=current.token
    let data
    if(op==='access')data=await request('/rest/v1/rpc/mia100_access',{token,method:'POST',body:{}})
+   else if(op==='pack102'){
+    const r=await fetch(API+'/storage/v1/object/authenticated/mia100/FOXIE-Mia-v102.foxpack',{headers:{apikey:KEY,Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(240000)})
+    if(!r.ok)throw Error()
+    const reader=r.body.getReader(),parts=[]
+    let n=0,last=0
+    for(;;){
+     const {value,done}=await reader.read()
+     if(done)break
+     n+=value.length
+     if(n>38633231||ownerSession!==epoch||!modal.open){await reader.cancel();throw Error()}
+     parts.push(value)
+     if(n-last>=131072){send(null,null,n);last=n}
+    }
+    if(n!==38633231)throw Error()
+    data=new Blob(parts)
+   }
    else if(op==='sync')data=await request('/rest/v1/rpc/mia100_sync',{token,method:'POST',body:{account_id:arg.owner,expected_revision:arg.version,payload:arg.state,write_id:arg.write}})
 else throw Error()
    if(ownerSession!==epoch)throw Error()
@@ -874,7 +890,7 @@ else throw Error()
 }
 const miaEntry100=document.createElement('button')
 miaEntry100.type='button';miaEntry100.textContent='Игры'
-miaEntry100.onclick=showGames101
+miaEntry100.className='miaGame101';miaEntry100.onclick=showGames101
 miaEntry100.hidden=true
 get('profile').after(miaEntry100)
 const gameStyle101=document.createElement('style')
@@ -885,7 +901,8 @@ html[data-fox-zero-world] #zeroMia101:not([hidden]){display:flex;position:fixed;
 #zeroMia101 em{font:24px Georgia;color:#ffce96}
 @media(min-width:941px){html[data-fox-zero-world] #zeroMia101:not([hidden]){left:auto;right:4vw;transform:none;bottom:7vh}}
 .miaGame101[hidden]{display:none!important}
-.miaGame101:not([hidden]){cursor:pointer}
+button.miaGame101:not([hidden]){cursor:pointer;appearance:none;background:linear-gradient(115deg,#53263f,#31172e)!important;color:#ffe1b4!important;border:1px solid #ecaf8066!important;border-radius:16px;padding:9px 16px;font:600 14px system-ui;box-shadow:0 3px 14px #22091e33}
+button.miaGame101:focus-visible{outline:2px solid #ffd499}
 #miaHub101{background:radial-gradient(ellipse at top right,#613044,#1a111e 72%);color:#fff2e4;width:min(92vw,400px);border:1px solid #e2b48680;border-radius:22px;padding:24px;font:15px/1.5 system-ui}
 #miaHub101::backdrop{background:#100815c4;backdrop-filter:blur(6px)}
 #miaHub101 h2{color:#ffdcad;font:32px Georgia;margin:8px 0 20px}
@@ -903,7 +920,7 @@ hub101.innerHTML='<small>FOXIE CLUB　/　БЕТА</small><h2>Игры</h2><stro
 document.body.append(zero101,hub101)
 const panel102=document.createElement('details')
 panel102.hidden=true;panel102.id='miaBeta102'
-panel102.innerHTML='<summary>Управление бета-доступом</summary><p>Укажи почту подтверждённого аккаунта FOXIE. Пакет игры передай участнику отдельно.</p><form><input type="email" placeholder="Почта тестера" aria-label="Почта тестера" required maxlength="320"><select aria-label="Срок доступа"><option value="1">На сутки</option><option value="7" selected>На 7 дней</option><option value="30">На 30 дней</option><option value="90">На 90 дней</option></select><button>Выдать доступ</button></form><p role="status"></p><div></div><p>После отзыва сохранённая офлайн-копия может работать до 72 часов.</p>'
+panel102.innerHTML='<summary>Управление бета-доступом</summary><p>Укажи почту подтверждённого аккаунта FOXIE. Игра загрузится из закрытого хранилища.</p><form><input type="email" placeholder="Почта тестера" aria-label="Почта тестера" required maxlength="320"><select aria-label="Срок доступа"><option value="1">На сутки</option><option value="7" selected>На 7 дней</option><option value="30">На 30 дней</option><option value="90">На 90 дней</option></select><button>Выдать доступ</button></form><p role="status"></p><div></div><p>После отзыва сохранённая офлайн-копия может работать до 72 часов.</p>'
 hub101.lastElementChild.before(panel102)
 gameStyle101.textContent+=`
 #miaBeta102{margin-top:16px;border:1px solid #ffcc9a50;border-radius:16px;padding:12px;font:14px/1.45 system-ui;color:#ffebda}
