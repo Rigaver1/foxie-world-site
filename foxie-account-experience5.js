@@ -836,7 +836,7 @@ signup.addEventListener('submit',async e=>{
 // Closed alpha. Only this authenticated site context holds the session token.
 let gameDialog100=null
 function clearGame100(){
- gameDialog100?.close()
+ gameDialog100?.close();hub101.close();reset102()
  try{localStorage.removeItem('foxie.mia.active')}catch{}
 }
 async function launchMia100(){
@@ -863,11 +863,7 @@ async function launchMia100(){
    let data
    if(op==='access')data=await request('/rest/v1/rpc/mia100_access',{token,method:'POST',body:{}})
    else if(op==='sync')data=await request('/rest/v1/rpc/mia100_sync',{token,method:'POST',body:{account_id:arg.owner,expected_revision:arg.version,payload:arg.state,write_id:arg.write}})
-   else if(op==='file'&&typeof arg==='string'&&/^(release\.json|[0-9a-f]{64})$/.test(arg)){
-    const r=await fetch(API+'/storage/v1/object/authenticated/mia100/'+arg,{headers:{apikey:KEY,Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(28000)})
-    if(!r.ok)throw Error()
-    data=await r.arrayBuffer()
-   }else throw Error()
+else throw Error()
    if(ownerSession!==epoch)throw Error()
    send(data)
   }catch{send(null,'unavailable')}
@@ -900,14 +896,60 @@ html[data-fox-zero-world] #zeroMia101:not([hidden]){display:flex;position:fixed;
 document.head.append(gameStyle101)
 const zero101=document.createElement('button'),hub101=document.createElement('dialog')
 zero101.id='zeroMia101';zero101.hidden=true;zero101.type='button'
-zero101.innerHTML='<em>✦</em><span><small>ИГРЫ · АЛЬФА</small>Сыграть с Мией</span><em>›</em>'
+zero101.innerHTML='<em>✦</em><span><small>ИГРЫ · БЕТА</small>Сыграть с Мией</span><em>›</em>'
 hub101.id='miaHub101'
 hub101.setAttribute('aria-label','Игры FOXIE')
-hub101.innerHTML='<small>FOXIE CLUB　/　АЛЬФА</small><h2>Игры</h2><strong>Лисья хитрость</strong><p>Пять раундов с Мией. Ищи карту, распознавай блеф и меняйся с ней ролями.</p><button>Сыграть с Мией</button><button>Закрыть</button>'
+hub101.innerHTML='<small>FOXIE CLUB　/　БЕТА</small><h2>Игры</h2><strong>Лисья хитрость</strong><p>Пять раундов с Мией. Ищи карту, распознавай блеф и меняйся с ней ролями.</p><button>Сыграть с Мией</button><button>Закрыть</button>'
 document.body.append(zero101,hub101)
+const panel102=document.createElement('details')
+panel102.hidden=true;panel102.id='miaBeta102'
+panel102.innerHTML='<summary>Управление бета-доступом</summary><p>Укажи почту подтверждённого аккаунта FOXIE. Пакет игры передай участнику отдельно.</p><form><input type="email" placeholder="Почта тестера" aria-label="Почта тестера" required maxlength="320"><select aria-label="Срок доступа"><option value="1">На сутки</option><option value="7" selected>На 7 дней</option><option value="30">На 30 дней</option><option value="90">На 90 дней</option></select><button>Выдать доступ</button></form><p role="status"></p><div></div><p>После отзыва сохранённая офлайн-копия может работать до 72 часов.</p>'
+hub101.lastElementChild.before(panel102)
+gameStyle101.textContent+=`
+#miaBeta102{margin-top:16px;border:1px solid #ffcc9a50;border-radius:16px;padding:12px;font:14px/1.45 system-ui;color:#ffebda}
+#miaBeta102[hidden]{display:none!important}
+#miaBeta102 summary{cursor:pointer;color:#ffce9c;font-weight:600}
+#miaBeta102 input,#miaBeta102 select{width:100%;margin-top:6px;border:1px solid #f6bd8855;border-radius:10px;padding:10px;background:#1f1220;color:white;font:16px system-ui}
+#miaBeta102 article{padding:10px 0;border-top:1px solid #ffc1af30;overflow-wrap:anywhere}
+#miaBeta102 article button{padding:8px;font-size:13px;background:#45213a;color:#ffc9d4}
+#miaBeta102 p{font-size:13px;color:#dabecf}
+#miaHub101{max-height:92dvh;overflow:auto;overscroll-behavior:contain}
+`
+const form102=panel102.querySelector('form'),note102=panel102.querySelector('[role=status]'),list102=panel102.querySelector('div')
+let view102=0
+function reset102(){
+ view102++;panel102.hidden=true;panel102.open=false;list102.replaceChildren();form102.reset();note102.textContent=''
+}
+hub101.addEventListener('close',reset102)
+form102.onsubmit=e=>{e.preventDefault();manage102('grant',form102.querySelector('input').value.trim())}
+async function manage102(op='list',mail=''){
+ const version=++view102,account=current,days=Number(form102.querySelector('select').value)
+ if(!isSignedIn())return
+ const lock=v=>panel102.querySelectorAll('button,input,select').forEach(b=>b.disabled=v)
+ lock(true)
+ try{
+ const r=await request('/rest/v1/rpc/mia102_testers',{method:'POST',token:account.token,body:{op,mail,days}})
+ if(version!==view102||account!==current)return
+ if(!r?.owner){reset102();return}
+ panel102.hidden=false
+ if(r.error){note102.textContent=r.error==='owner'?'У владельца уже есть доступ.':'Подтверждённый аккаунт не найден.';return}
+ note102.textContent=(op==='grant'?'Доступ выдан. ':op==='revoke'?'Доступ отозван. ':'')+'Активных тестеров — '+r.players.filter(p=>p.active).length
+ if(op==='grant')form102.querySelector('input').value=''
+ list102.replaceChildren()
+ for(const p of r.players){
+ const row=document.createElement('article'),btn=document.createElement('button')
+ row.textContent=p.mail+' · '+(p.active?'до '+new Date(p.expires).toLocaleString('ru-RU'):'доступ закрыт')
+ btn.type='button';btn.textContent=p.active?'Отозвать доступ':'Выдать снова'
+ btn.onclick=()=>{if(p.active){if(confirm('Закрыть доступ для '+p.mail+'?'))manage102('revoke',p.mail)}else{form102.querySelector('input').value=p.mail;form102.querySelector('input').focus()}}
+ row.append(btn);list102.append(row)
+ }
+ }catch{if(version===view102)note102.textContent='Не удалось проверить доступ. Открой раздел заново.'}
+ finally{if(version===view102)lock(false)}
+}
+
 function showGames101(){
  if(miaEntry100.hidden||!isSignedIn())return
- if(!hub101.open)hub101.showModal()
+ if(!hub101.open){hub101.showModal();manage102()}
 }
 zero101.onclick=launchMia100
 hub101.querySelector('button').onclick=()=>{hub101.close();launchMia100()}
