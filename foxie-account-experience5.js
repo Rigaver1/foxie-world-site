@@ -841,22 +841,23 @@ function clearGame100(){
 }
 async function launchMia100(){
  if(!isSignedIn()||gameDialog100)return
+ const release={version:'1.0.0-beta.102',bytes:38633231,folder:'102',commit:'ec99b6a8fc181d04a0759745171fea30e0b06606'}
  const githubBuild='94d0e8ae0c94be7b5eff5741f586e5a64ebd880ab36f0a0a98ebd8062b672bca'
  let deliveryKey
  async function readGithubPiece(piece,token){
-  if(!Number.isInteger(piece)||piece<0||piece>=99)throw Error()
+  if(!Number.isInteger(piece)||piece<0||piece>=Math.ceil(release.bytes/393216))throw Error()
   if(!deliveryKey)deliveryKey=request('/rest/v1/rpc/mia_delivery_key',{method:'POST',token,body:{build_id_input:githubBuild}})
     .then(r=>crypto.subtle.importKey('raw',Uint8Array.from(atob(r.key),c=>c.charCodeAt(0)),'AES-CBC',false,['decrypt']))
     .catch(e=>{deliveryKey=null;throw e})
   const key=await deliveryKey
-  const path='/games/mia-pack/102/'+piece+'.bin'
-  for(const base of ['https://raw.githubusercontent.com/Rigaver1/foxie-world-site/ec99b6a8fc181d04a0759745171fea30e0b06606','']){
+  const path='/games/mia-pack/'+release.folder+'/'+piece+'.bin'
+  for(const base of ['https://raw.githubusercontent.com/Rigaver1/foxie-world-site/'+release.commit]){
    try{
-    const response=await fetch(base+path,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10500)})
+    const response=await fetch(base+path,{redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10500)})
     if(!response.ok)continue
     const bytes=new Uint8Array(await response.arrayBuffer())
     const plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-CBC',iv:bytes.slice(0,16)},key,bytes.slice(16)))
-    if(plain.length!==Math.min(393216,38633231-piece*393216))continue
+    if(plain.length!==Math.min(393216,release.bytes-piece*393216))continue
     let str=''
     for(let i=0;i<plain.length;i+=16384)str+=String.fromCharCode(...plain.subarray(i,i+16384))
     return {body:btoa(str)}
@@ -886,10 +887,7 @@ async function launchMia100(){
    let data
    if(op==='access')data=await request('/rest/v1/rpc/mia100_access',{token,method:'POST',body:{}})
    else if(op==='read'&&arg.bid===githubBuild)data=await readGithubPiece(arg.piece,token)
-   else if(op==='latest'||op==='read'){
-    const body=op==='latest'?{op}:{op,bid:arg.bid,piece:arg.piece}
-    data=await request('/rest/v1/rpc/mia_build',{method:'POST',token,body})
-   }
+   else if(op==='latest')data={id:githubBuild,version:release.version,bytes:release.bytes}
    else if(op==='sync')data=await request('/rest/v1/rpc/mia100_sync',{token,method:'POST',body:{account_id:arg.owner,expected_revision:arg.version,payload:arg.state,write_id:arg.write}})
 else throw Error()
    if(ownerSession!==epoch)throw Error()
@@ -961,54 +959,9 @@ gameStyle101.textContent+=`
 `
 const form102=panel102.querySelector('form'),note102=panel102.querySelector('[role=status]'),list102=panel102.querySelector('div')
 {
-async function readMiaPack(file){
- const pre=await file.slice(0,12).arrayBuffer()
- const length=new DataView(pre).getUint32(8,true)
- if(new TextDecoder().decode(pre.slice(0,8))!=='FOXPACK1'||!length||length>65536)throw Error()
- const m=JSON.parse(await file.slice(12,12+length).text())
- if(m.format!==1||typeof m.version!=='string'||!m.version.trim()||m.version.length>64||!m.files.engine||!m.files.ui)throw Error()
- let pos=12+length
- const offsets=new Map()
- for(const f of Object.values(m.files)){
-  if(!Number.isSafeInteger(f.size)||f.size<=0||pos+f.size>file.size||await hash(await file.slice(pos,pos+f.size).arrayBuffer())!==f.hash)throw Error()
-  offsets.set(f.hash,[pos,pos+f.size]);pos+=f.size
- }
- if(pos!==file.size)throw Error()
- return {m,offsets}
-}
-async function hash(b){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('')}
-const upload=document.createElement('section')
-upload.innerHTML='<hr><strong>Обновление игры</strong><input type="file" accept=".foxpack" aria-label="Пакет обновления"><button type="button">Опубликовать обновление</button><p role="status"></p>'
-panel102.append(upload)
-const input=upload.querySelector('input'),note=upload.querySelector('p'),btn=upload.querySelector('button')
-let sending=false
-btn.onclick=async()=>{
- if(sending)return
- const file=input.files[0],session=epoch
- if(!file||file.size>512*393216){note.textContent='Выбери .foxpack до 192 МиБ.';return}
- sending=true;btn.disabled=true
- const rpc=async body=>{
-  if(session!==epoch)throw Error()
-  const r=await request('/rest/v1/rpc/mia_build',{method:'POST',token:current.token,body})
-  if(!r?.ok)throw Error()
- }
- try{
-  note.textContent='Проверяем файлы…'
-  const {m}=await readMiaPack(file)
-  const bid=await hash(await file.arrayBuffer())
-  if(session!==epoch||!confirm('Опубликовать версию '+m.version+' для всех бета-тестеров?')){note.textContent='Отменено';return}
-  for(let i=0;i<file.size;i+=393216){
-   note.textContent='Загрузка '+Math.floor(i/file.size*100)+'%'
-   const a=new Uint8Array(await file.slice(i,i+393216).arrayBuffer())
-   let str=''
-   for(let j=0;j<a.length;j+=8192)str+=String.fromCharCode(...a.subarray(j,j+8192))
-   await rpc({op:'write',bid,piece:i/393216,payload:btoa(str)})
-  }
-  await rpc({op:'publish',bid})
-  note.textContent='Опубликована версия '+m.version;input.value=''
- }catch{note.textContent='Публикация не подтверждена. Проверь файл, уникальность версии и соединение.'}
- finally{sending=false;btn.disabled=false}
-}
+const info=document.createElement('p')
+info.textContent='Обновления игры публикуются через GitHub. Загрузка пакетов в Supabase отключена.'
+panel102.append(info)
 }
 const [player102,term102]=form102.querySelectorAll('select'),search102=form102.querySelector('input')
 let view102=0,members102=[]
