@@ -18,7 +18,7 @@ iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#120a14
 <label>FOXIE CLUB　/　BETA</label><h1>Лисья хитрость</h1>
 <p>«Устраивайся поудобнее. Я пока подготовлю наш стол…»</p>
 <section><b id="status100" role="status">Проверяем доступ…</b><progress id="bar"></progress><small id="detail"></small>
-<button id="play" hidden>Сыграть с Мией</button><button id="fallback" hidden></button><input id="pack102" type="file" hidden><button id="home">Вернуться на сайт</button></section>
+<button id="play" hidden>Сыграть с Мией</button><button id="fallback" hidden></button><button id="home">Вернуться на сайт</button></section>
 <p><small id="sync"></small></p></main>
 <button id="exit" hidden>Выйти из игры</button>
 <script type="module">
@@ -30,7 +30,7 @@ const url=h=>new URL('objects/'+h,location.href).href
 const size=n=>(n/1e6).toFixed(1).replace('.',',')+' МБ'
 function status(a,b='',f=0){$('status100').textContent=a;$('detail').textContent=b;bar.value=f;bar.max=1}
 function action(b,t,fn){b.hidden=false;b.textContent=t;b.onclick=async()=>{b.hidden=true;try{await fn()}catch(e){fail(e)}}}
-function fail(e){status(e.name==='QuotaExceededError'?'Недостаточно места':'Не удалось завершить загрузку','Уже проверенные файлы сохранятся.');action(play,'Повторить',()=>location.reload())}
+function fail(e){status(e.name==='QuotaExceededError'?'Недостаточно места':'Не удалось завершить загрузку','Проверь соединение и повтори загрузку.');action(play,'Повторить',()=>location.reload())}
 function store(k,v){
  return new Promise((ok,no)=>{
  const t=db.transaction('state',v===undefined?'readonly':'readwrite'),o=t.objectStore('state')
@@ -80,34 +80,48 @@ window.addEventListener('online',sync)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
 async function hash(b){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('')}
 const header102='cfa823f37067946c2b4e40bad04379376536018dfd1b15d99bd09d58d90b5381'
-const packLength=38633231
-const picker=$('pack102')
-async function unpack102(file){
- if(!file)return
+async function readMiaPack(file){
+ const pre=await file.slice(0,12).arrayBuffer()
+ const length=new DataView(pre).getUint32(8,true)
+ if(new TextDecoder().decode(pre.slice(0,8))!=='FOXPACK1'||!length||length>65536)throw Error()
+ const m=JSON.parse(await file.slice(12,12+length).text())
+ if(m.format!==1||typeof m.version!=='string'||!m.version.trim()||m.version.length>64||!m.files.engine||!m.files.ui)throw Error()
+ let pos=12+length
+ const offsets=new Map()
+ for(const f of Object.values(m.files)){
+  if(!Number.isSafeInteger(f.size)||f.size<=0||pos+f.size>file.size||await hash(await file.slice(pos,pos+f.size).arrayBuffer())!==f.hash)throw Error()
+  offsets.set(f.hash,[pos,pos+f.size]);pos+=f.size
+ }
+ if(pos!==file.size)throw Error()
+ return {m,offsets}
+}
+async function getBuild(meta,old){
  play.hidden=fallback.hidden=true
  try{
- if(file.size!==packLength)throw Error('size')
- const pre=await file.slice(0,12).arrayBuffer()
- if(new TextDecoder().decode(pre.slice(0,8))!=='FOXPACK1')throw Error('format')
- const length=new DataView(pre).getUint32(8,true)
- if(length<1||length>65536)throw Error('header')
- const head=await file.slice(12,12+length).arrayBuffer()
- if(await hash(head)!==header102)throw Error('signature')
- const m=JSON.parse(new TextDecoder().decode(head))
- const offsets=new Map()
- let i=12+length
- for(const f of Object.values(m.files)){offsets.set(f.hash,[i,i+f.size]);i+=f.size}
- if(i!==file.size)throw Error('length')
- await check(m)
- await install(m,h=>file.slice(...offsets.get(h)).arrayBuffer())
- }catch(e){
- status(e.name==='QuotaExceededError'?'Недостаточно места':'Не удалось установить пакет','Выбери полный файл FOXIE-Mia-v102.foxpack. Проверенные файлы сохранены.')
- choose102()
- }finally{picker.value=''}
-}
-picker.onchange=()=>unpack102(picker.files[0])
-function choose102(){
- play.hidden=false;play.textContent='Выбрать файл .foxpack';play.onclick=()=>picker.click()
+  const parts=[],count=Math.ceil(meta.bytes/393216)
+  let next=0,done=0,failed=false
+  status('Загружаем игру…',size(meta.bytes))
+  await Promise.all(Array.from({length:4},async()=>{
+   while(next<count&&!failed){
+    const piece=next++
+    try{
+     const r=await bridge('read',{bid:meta.id,piece})
+     const b=Uint8Array.from(atob(r.body),c=>c.charCodeAt(0))
+     if(!b.length)throw Error()
+     parts[piece]=b;done+=b.length
+     if(!failed)status('Загружаем игру…',size(done)+' из '+size(meta.bytes),done/meta.bytes)
+    }catch{failed=true}
+   }
+  }))
+  if(failed||done!==meta.bytes)throw Error()
+  status('Проверяем файлы…',meta.version,1)
+  const file=new Blob(parts)
+  if(await hash(await file.arrayBuffer())!==meta.id)throw Error()
+  const {m,offsets}=await readMiaPack(file)
+  if(m.version!==meta.version)throw Error()
+  await check(m)
+  await install(m,h=>file.slice(...offsets.get(h)).arrayBuffer())
+ }catch(e){fail(e);if(old)action(fallback,'Играть без обновления',run)}
 }
 async function download(h){
  if(demo){const r=await fetch('/package/'+h,{cache:'no-store'});if(!r.ok)throw Error('missing');return r.arrayBuffer()}
@@ -228,10 +242,16 @@ async function boot(){
  if(conflict)return status('Прогресс изменён на другом устройстве','Локальная копия сохранена. Обратись к организатору теста.')
  if(!live)return old?ready():status('Нужно подключение','Установка не завершена.')
  if(!demo){
-  if(old&&release.version==='1.0.0-beta.102')return ready()
-  status('Установить игру · '+size(packLength),'Выбери FOXIE-Mia-v102.foxpack из загрузок. После установки пакет больше не нужен, пока сохранён кеш.')
-  choose102()
-  if(old)action(fallback,'Играть пока без обновления',run)
+  let meta
+  try{
+   meta=await bridge('latest')
+   if(!meta?.id||!Number.isSafeInteger(meta.bytes)||meta.bytes<=0||meta.bytes>512*393216)throw Error()
+  }catch(e){if(old)return ready();throw e}
+  if(!old)return getBuild(meta,false)
+  if(meta.version===release.version)return ready()
+  status('Доступно обновление',meta.version+' · '+size(meta.bytes),0)
+  action(play,'Обновить',()=>getBuild(meta,true))
+  action(fallback,'Играть без обновления',run)
   return
  }
  let m
@@ -244,3 +264,4 @@ async function boot(){
 }
 boot().catch(fail)
 </script></html>
+
