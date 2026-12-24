@@ -833,12 +833,68 @@ signup.addEventListener('submit',async e=>{
   }else notify(err.status===429?'Слишком много попыток. Попробуй чуть позже.':err.status===409?'Этот ник недоступен. Выбери другой.':err.authCode==='weak_password'?'Выбери более надёжный пароль.':'Не удалось подтвердить создание аккаунта. Если уже отправлял запрос, попробуй войти с этим ником.');
  }finally{if(ticket===signupTicket){btn.disabled=false;signupBusy=false;}}
 });
+// Closed alpha. Only this authenticated site context holds the session token.
+let gameDialog100=null
+function clearGame100(){
+ gameDialog100?.close()
+ try{localStorage.removeItem('foxie.mia.active')}catch{}
+}
+async function launchMia100(){
+ if(!isSignedIn()||gameDialog100)return
+ const ownerSession=epoch
+ const modal=document.createElement('dialog'),child=document.createElement('iframe')
+ gameDialog100=modal
+ modal.style.cssText='padding:0;border:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:#140b18'
+ child.title='FOXIE · Лисья хитрость'
+ child.style.cssText='width:100%;height:100%;display:block;border:none'
+ child.src='/games/fox-trick/'
+ modal.append(child)
+ const listen=async e=>{
+  if(e.origin!==location.origin||e.source!==child.contentWindow||!e.data||!modal.open)return
+  const {kind,id,op,arg}=e.data
+  if(kind==='closeMia'){modal.close();return}
+  if(kind!=='mia100'||!Number.isSafeInteger(id))return
+  const send=(value,error)=>child.contentWindow?.postMessage({kind:'reply100',id,value,error},location.origin)
+  try{
+   if(!isSignedIn()||ownerSession!==epoch)throw Error()
+   const token=current.token
+   let data
+   if(op==='access')data=await request('/rest/v1/rpc/mia100_access',{token,method:'POST',body:{}})
+   else if(op==='sync')data=await request('/rest/v1/rpc/mia100_sync',{token,method:'POST',body:{account_id:arg.owner,expected_revision:arg.version,payload:arg.state,write_id:arg.write}})
+   else if(op==='file'&&typeof arg==='string'&&/^(release\.json|[0-9a-f]{64})$/.test(arg)){
+    const r=await fetch(API+'/storage/v1/object/authenticated/mia100/'+arg,{headers:{apikey:KEY,Authorization:'Bearer '+token},cache:'no-store',redirect:'error',signal:AbortSignal.timeout(28000)})
+    if(!r.ok)throw Error()
+    data=await r.arrayBuffer()
+   }else throw Error()
+   if(ownerSession!==epoch)throw Error()
+   send(data)
+  }catch{send(null,'unavailable')}
+ }
+ window.addEventListener('message',listen)
+ modal.onclose=()=>{window.removeEventListener('message',listen);modal.remove();gameDialog100=null}
+ document.body.append(modal);modal.showModal()
+}
+const miaEntry100=document.createElement('button')
+miaEntry100.type='button';miaEntry100.textContent='Лисья хитрость · Альфа'
+miaEntry100.onclick=launchMia100
+miaEntry100.hidden=true
+get('profile').after(miaEntry100)
+let checkedMia100=null
+function eligibility100(signed){
+ if(!signed){checkedMia100=null;miaEntry100.hidden=true;return}
+ if(checkedMia100===current)return
+ const owner=current;checkedMia100=owner
+ request('/rest/v1/rpc/mia100_allowed',{token:owner.token,method:'POST',body:{}}).then(ok=>{
+  if(owner===current)miaEntry100.hidden=ok!==true
+ }).catch(()=>{if(owner===current){checkedMia100=null;miaEntry100.hidden=true}})
+}
+
 function paint(msg=''){
  const signed=isSignedIn(), work=mode==='drafts'&&admin();
  const creating=mode==='signup'&&signupsEnabled&&!signed&&!restoring;
  get('title').textContent=work?'Серверные черновики':signed?'Ваш аккаунт FOXIE':creating?'Создай свой аккаунт FOXIE':'Вход в FOXIE';
  signup.hidden=!creating;signupToggle.hidden=!signupsEnabled||signed||restoring||creating;
- login.hidden=signed||restoring||creating;get('actions').hidden=(!signed&&!restoring)||work;get('profile').hidden=!signed;
+ login.hidden=signed||restoring||creating;get('actions').hidden=(!signed&&!restoring)||work;get('profile').hidden=!signed;eligibility100(signed);
  get('studio').hidden=!admin();
  get('drafts').hidden=!work;
  notify(msg||(restoring?'Восстанавливаю вход…':signed?(admin()?'Администратор FOXIE':rolePending?'Вход сохранён. Права Studio ещё проверяются.':'Аккаунт читателя'):creating?'Новый аккаунт понадобится, чтобы сохранять любимое и читать дальше с того же места.' :signupsEnabled?'Войди с ником и паролем. Если аккаунт уже был, можно войти по электронной почте.':'Войди с почтой и паролем или закрой окно, чтобы продолжить как гость.'));
@@ -849,6 +905,7 @@ function goHomeIfAdmin(){
  if(typeof render==='function')render();
 }
 function clear(publish=false){
+ clearGame100();
  closeRecovery();
  clearClubCheck(publish);
  ++epoch;current=null;restoring=false;recoveryPending=false;rolePending=false;

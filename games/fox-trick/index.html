@@ -1,0 +1,194 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Лисья хитрость · FOXIE CLUB</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#fff4ea;background:radial-gradient(ellipse at 50% 20%,#56243d,#140b18 62%);font:15px/1.5 system-ui;min-height:100dvh;display:grid;place-items:center}
+main{width:min(90vw,420px);text-align:center;padding:35px 0}
+label{color:#ffb6cd;font-size:11px;font-weight:650;letter-spacing:4px}h1{font:36px Georgia;color:#ffe1b4;margin:16px 0 7px}
+svg{display:block;width:94px;margin:0 auto 24px;filter:drop-shadow(0 0 18px #ffa47277)}
+section{padding:20px;margin-top:24px;border:1px solid #fbd19d45;background:#241323b5;border-radius:22px}
+p,small{color:#d9bdc9}b{color:#ffdeb3}progress{appearance:none;display:block;width:100%;margin:16px 0;height:7px;border:0;border-radius:10px;overflow:hidden;background:#100812}
+progress::-webkit-progress-bar{background:#100812}progress::-webkit-progress-value{background:linear-gradient(90deg,#e370a0,#ffda94)}
+button{border:1px solid #efa88055;border-radius:16px;padding:14px;width:100%;font:600 15px system-ui;cursor:pointer;margin:8px 0 0;background:#412137;color:#ffefe8}
+#play{background:linear-gradient(120deg,#ffedc9,#dfa36f);color:#381830}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#120a14}
+#exit{position:fixed;bottom:env(safe-area-inset-bottom,0px);left:50%;transform:translateX(-50%);padding:3px 12px;width:auto;font-size:11px;background:#1a1025df}
+[hidden]{display:none!important}
+</style>
+<main id="mia100"><svg viewBox="0 0 100 100" fill="none" stroke="#ffd19b" stroke-width="2"><circle cx="50" cy="50" r="48" stroke-opacity=".3"/><path d="M17 23 43 34H57L83 23 75 62 50 82 25 62Z M17 23 50 82 83 23 M31 48 44 53 M69 48 56 53 M44 71H56"/></svg>
+<label>FOXIE CLUB　/　ALPHA</label><h1>Лисья хитрость</h1>
+<p>«Устраивайся поудобнее. Я пока подготовлю наш стол…»</p>
+<section><b id="status100" role="status">Проверяем доступ…</b><progress id="bar"></progress><small id="detail"></small>
+<button id="play" hidden>Сыграть с Мией</button><button id="fallback" hidden></button><button id="home">Вернуться на сайт</button></section>
+<p><small id="sync"></small></p></main>
+<button id="exit" hidden>Выйти из игры</button>
+<script type="module">
+const $=id=>document.getElementById(id),play=$('play'),bar=$('bar'),fallback=$('fallback')
+const demo=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('preview')
+const embedded=parent!==window, channel=new Map(),assets=await caches.open('mia-content-1')
+let user,profile,db,frame,live=false,busy=false,again=false,seq=0,release,lease,conflict=false
+const url=h=>new URL('objects/'+h,location.href).href
+const size=n=>(n/1e6).toFixed(1).replace('.',',')+' МБ'
+function status(a,b='',f=0){$('status100').textContent=a;$('detail').textContent=b;bar.value=f;bar.max=1}
+function action(b,t,fn){b.hidden=false;b.textContent=t;b.onclick=async()=>{b.hidden=true;try{await fn()}catch(e){fail(e)}}}
+function fail(e){status(e.name==='QuotaExceededError'?'Недостаточно места':'Не удалось завершить загрузку','Уже проверенные файлы сохранятся.');action(play,'Повторить',()=>location.reload())}
+function store(k,v){
+ return new Promise((ok,no)=>{
+ const t=db.transaction('state',v===undefined?'readonly':'readwrite'),o=t.objectStore('state')
+ const r=v===undefined?o.get(k):o.put(v,k)
+ t.oncomplete=()=>ok(r.result);t.onabort=()=>no(t.error)
+ })
+}
+function bridge(op,arg){
+ return new Promise((ok,no)=>{
+ if(!embedded)return no(Error('offline'))
+ const id=++seq,t=setTimeout(()=>{channel.delete(id);no(Error('timeout'))},30000)
+ channel.set(id,m=>{clearTimeout(t);if(m.error)no(Error(m.error));else ok(m.value)})
+ parent.postMessage({kind:'mia100',id,op,arg},location.origin)
+ })
+}
+function stop(){if(frame){clearTimeout(frame.timer);frame.remove()};frame=null;$('exit').hidden=true;$('mia100').hidden=false}
+$('home').onclick=()=>embedded?parent.postMessage({kind:'closeMia'},location.origin):location.assign('/')
+$('exit').onclick=()=>{if(confirm('Выйти? Незавершённый раунд будет потерян.')){stop();sync();ready()}}
+function save(){return store('p:'+user,profile).catch(()=>{$('exit').textContent='Ошибка сохранения · Выйти';$('sync').textContent='Не удалось сохранить данные на устройстве.'})}
+window.addEventListener('message',e=>{
+ const m=e.data
+ if(!m)return
+ if(embedded&&e.source===parent&&e.origin===location.origin&&m.kind==='reply100'){channel.get(m.id)?.(m);channel.delete(m.id);return}
+ if(!frame||e.source!==frame.contentWindow)return
+ if(m.kind==='save'){profile.data=m.data;profile.dirty=true;profile.change++;save();clearTimeout(again);again=setTimeout(sync,900)}
+ if(m.kind==='club'){stop();sync();ready()}
+ if(m.kind==='ready'){clearTimeout(frame.timer);$('exit').hidden=false}
+})
+async function sync(){
+ if(demo||!profile||!profile.dirty||busy||conflict||!live)return
+ busy=true
+ const n=profile.change
+ try{
+ if(!profile.sent||profile.sentChange!==n||profile.sentRev!==profile.rev){
+  profile.sent=crypto.randomUUID();profile.sentChange=n;profile.sentRev=profile.rev
+ }
+ const packet={owner:user,version:profile.rev,state:structuredClone(profile.data),write:profile.sent}
+ await save()
+ const r=await bridge('sync',packet)
+ if(!r.ok){conflict=true;$('sync').textContent='Есть другая версия прогресса. Локальная копия сохранена. Облако не изменено.';return}
+ profile.rev=r.rev;profile.dirty=profile.change!==n;await save()
+ $('sync').textContent='Прогресс сохранён'
+ }catch{$('sync').textContent='Прогресс на устройстве. Повторим при подключении.'}
+ finally{busy=false;if(profile.change!==n)setTimeout(sync,500)}
+}
+window.addEventListener('online',sync)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+async function hash(b){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function download(h){
+ if(demo){const r=await fetch('/package/'+h,{cache:'no-store'});if(!r.ok)throw Error('missing');return r.arrayBuffer()}
+ return bridge('file',h)
+}
+async function check(m){
+ const list=Object.values(m.files)
+ if(m.format!==1||!m.files.engine||!m.files.ui||list.some(f=>!/^([a-f0-9]{64})$/.test(f.hash)||!Number.isSafeInteger(f.size)||f.size<=0))throw Error('format')
+ let total=0,missing=0
+ for(const f of list){
+ total+=f.size
+ const r=await assets.match(url(f.hash))
+ if(!r||await hash(await r.arrayBuffer())!==f.hash){missing+=f.size;if(r)await assets.delete(url(f.hash))}
+ }
+ return {total,missing}
+}
+async function install(m){
+ fallback.hidden=play.hidden=true
+ navigator.storage?.persist?.().catch(()=>{})
+ const list=Object.values(m.files),total=list.reduce((s,f)=>s+f.size,0)
+ let n=0
+ for(const f of list){
+ if(!await assets.match(url(f.hash))){
+ const b=await download(f.hash)
+ if(b.byteLength!==f.size||await hash(b)!==f.hash)throw Error('integrity')
+ await assets.put(url(f.hash),new Response(b))
+ }
+ n+=f.size
+ status(n<total*.5?'Готовим стол…':'Загружаем эмоции Мии…',size(n)+' из '+size(total),n/total)
+ }
+ if((await check(m)).missing)throw Error()
+ if(release&&JSON.stringify(release)!==JSON.stringify(m)&&!(await check(release)).missing)await store('previous',release)
+ await store('active',m);release=m;ready()
+}
+function ready(){
+ fallback.hidden=true
+ status('Можно играть',release.version+' · '+(demo?'Локальная проверка':live?'Доступ подтверждён':'Без сети'),1)
+ action(play,'Сыграть с Мией',run)
+ action(fallback,'Проверить файлы и обновления',()=>location.reload())
+}
+async function run(){
+ if(!demo&&Date.now()>=lease.until)return location.reload()
+ if(conflict){status('Конфликт сохранений','Обе копии сохранены. Обратись к организатору теста.');return}
+ fallback.hidden=true
+ const blobs={}
+ for(const [k,f] of Object.entries(release.files)){
+ const r=await assets.match(url(f.hash));if(!r||await hash(await r.clone().arrayBuffer())!==f.hash)throw Error('missing')
+ blobs[k]=await r.blob()
+ }
+ const html=await blobs.ui.text(),js=await blobs.engine.text()
+ delete blobs.ui;delete blobs.engine
+ frame=document.createElement('iframe')
+ frame.sandbox='allow-scripts allow-modals allow-downloads'
+ frame.title='Лисья хитрость'
+ frame.srcdoc=`<!doctype html><script>
+ addEventListener('message',e=>{
+ if(e.source!==parent)return
+ const {html,js,blobs,data}=e.data,refs={}
+ for(const [k,b] of Object.entries(blobs))refs[k]=URL.createObjectURL(b.slice(0,b.size,k.startsWith('mp4')?'video/mp4':'image/webp'))
+ refs.PROFILE=encodeURIComponent(JSON.stringify(data)).replaceAll("'","%27")
+ const render=s=>s.replace(/@@(\\w+)@@/g,(_,k)=>refs[k])
+ document.open();document.write(render(html)+'<script>'+render(js)+'<\\/script></html>');document.close()
+ },{once:true})
+ <\/script>`
+ frame.onload=()=>{if(frame){frame.onload=null;frame.contentWindow.postMessage({html,js,blobs,data:profile.data},'*')}}
+ frame.timer=setTimeout(async()=>{
+ if(!frame)return
+ stop();status('Игра не запустилась')
+ const prev=await store('previous')
+ if(prev&&!(await check(prev)).missing)action(fallback,'Вернуть предыдущую версию',async()=>{await store('active',prev);release=prev;ready()})
+ action(play,'Повторить',run)
+ },15000)
+ $('mia100').hidden=true;document.body.append(frame)
+}
+window.addEventListener('storage',e=>{
+ if(!demo&&e.key==='foxie.mia.active'&&user&&e.newValue!==user){stop();location.reload()}
+})
+async function boot(){
+ if(!('serviceWorker' in navigator))throw Error()
+ await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready
+ db=await new Promise((ok,no)=>{const r=indexedDB.open('mia100',1);r.onupgradeneeded=()=>r.result.createObjectStore('state');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
+ let remote
+ if(demo){user='preview';live=navigator.onLine}
+ else if(embedded){
+ try{remote=await bridge('access');live=true}catch{return status('Подключись к FOXIE','Не удалось подтвердить вход.')}
+ if(!remote?.allowed){localStorage.removeItem('foxie.mia.active');await store('lease',null);return status('Закрытый тест','Для этого аккаунта доступ не открыт.')}
+ user=remote.owner;localStorage.setItem('foxie.mia.active',user);lease={user,until:remote.until};await store('lease',lease)
+ }else{
+ lease=await store('lease')
+ if(navigator.onLine||!lease||lease.user!==localStorage.getItem('foxie.mia.active')||lease.until<=Date.now())return status('Войди через профиль FOXIE','Для игры нужен действующий доступ к тесту.')
+ user=lease.user
+ }
+ profile=await store('p:'+user)||{rev:0,data:{},dirty:false,change:0}
+ if(remote){
+ if(profile.dirty&&remote.rev===profile.rev+1&&profile.sent===remote.last_write){
+   profile.rev=remote.rev;profile.dirty=profile.sentChange!==profile.change;await save()
+  }
+  if(!profile.dirty){profile.rev=remote.rev;profile.data=remote.state;await save()}else await sync()
+ }
+ $('sync').textContent=conflict?'Сохранения расходятся. Обе копии сохранены.':demo?'Локальный тест · данные остаются на устройстве':live?'Прогресс и память Мии привязаны к аккаунту.':'Изменения отправятся при входе через сайт.'
+ release=await store('active')
+ const old=release&&!(await check(release)).missing
+ if(conflict)return status('Прогресс изменён на другом устройстве','Локальная копия сохранена. Обратись к организатору теста.')
+ if(!live)return old?ready():status('Нужно подключение','Установка не завершена.')
+ let m
+ try{m=JSON.parse(new TextDecoder().decode(await download('release.json')))}catch(e){if(old)return ready();throw e}
+ const {total,missing}=await check(m)
+ if(!missing){if(old&&JSON.stringify(release)===JSON.stringify(m))return ready();return install(m)}
+ status(old?'Доступно обновление':'Установка игры',size(missing)+' для загрузки · всего '+size(total),1-missing/total)
+ action(play,old?'Обновить':'Установить игру',()=>install(m))
+ if(old)action(fallback,'Играть пока без обновления',run)
+}
+boot().catch(fail)
+</script></html>
