@@ -36,12 +36,26 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
   }finally{await self.clients.claim();}
 })()));
 
- // Revalidate the site shell while leaving game downloads and user data alone.
+// Use a fresh cache key per document, shared by its preloads and lazy modules.
+// Keep the browser's visible route, session and game storage untouched.
 self.addEventListener('fetch',event=>{
   const req=event.request;
-  if(req.method!=='GET'||req.cache==='only-if-cached'||req.cache==='no-store')return;
+  if(req.method!=='GET'||req.cache==='only-if-cached'||req.headers.has('range'))return;
   const url=new URL(req.url);
   if(url.origin!==self.location.origin||url.pathname.startsWith('/games/'))return;
-  if(req.mode!=='navigate'&&req.destination!=='script'&&req.destination!=='style')return;
-  event.respondWith(fetch(req,{cache:'no-cache'}).catch(()=>fetch(req)));
+  const navigation=req.mode==='navigate' && (url.pathname==='/'||url.pathname==='/index.html');
+  const code=(req.destination==='script'||req.destination==='style') && /\.(?:m?js|css)$/i.test(url.pathname);
+  if(!navigation&&!code)return;
+  // Do not change signed URLs, API calls or files requested by the game.
+  if(code && req.referrer.startsWith(self.location.origin+'/games/'))return;
+  const key=(navigation?event.resultingClientId:event.clientId)||crypto.randomUUID();
+  url.searchParams.set('__foxie_page',key);
+  const headers=new Headers(req.headers);
+  headers.delete('If-None-Match');
+  headers.delete('If-Modified-Since');
+  event.respondWith(fetch(url.href,{
+    method:'GET',mode:'same-origin',credentials:req.credentials,
+    headers,integrity:req.integrity,cache:'no-store',
+    referrerPolicy:req.referrerPolicy,redirect:'error'
+  }));
 });
