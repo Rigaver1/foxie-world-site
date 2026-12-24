@@ -841,6 +841,29 @@ function clearGame100(){
 }
 async function launchMia100(){
  if(!isSignedIn()||gameDialog100)return
+ const githubBuild='94d0e8ae0c94be7b5eff5741f586e5a64ebd880ab36f0a0a98ebd8062b672bca'
+ let deliveryKey
+ async function readGithubPiece(piece,token){
+  if(!Number.isInteger(piece)||piece<0||piece>=99)throw Error()
+  if(!deliveryKey)deliveryKey=request('/rest/v1/rpc/mia_delivery_key',{method:'POST',token,body:{build_id_input:githubBuild}})
+    .then(r=>crypto.subtle.importKey('raw',Uint8Array.from(atob(r.key),c=>c.charCodeAt(0)),'AES-CBC',false,['decrypt']))
+    .catch(e=>{deliveryKey=null;throw e})
+  const key=await deliveryKey
+  const path='/games/mia-pack/102/'+piece+'.bin'
+  for(const base of ['https://raw.githubusercontent.com/Rigaver1/foxie-world-site/ec99b6a8fc181d04a0759745171fea30e0b06606','']){
+   try{
+    const response=await fetch(base+path,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10500)})
+    if(!response.ok)continue
+    const bytes=new Uint8Array(await response.arrayBuffer())
+    const plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-CBC',iv:bytes.slice(0,16)},key,bytes.slice(16)))
+    if(plain.length!==Math.min(393216,38633231-piece*393216))continue
+    let str=''
+    for(let i=0;i<plain.length;i+=16384)str+=String.fromCharCode(...plain.subarray(i,i+16384))
+    return {body:btoa(str)}
+   }catch{}
+  }
+  throw Error('Mia package unavailable')
+ }
  const ownerSession=epoch
  const modal=document.createElement('dialog'),child=document.createElement('iframe')
  const movie=document.querySelector('#foxie-zero-world:not([hidden]) video'),resume=movie&&!movie.paused
@@ -862,6 +885,7 @@ async function launchMia100(){
    const token=current.token
    let data
    if(op==='access')data=await request('/rest/v1/rpc/mia100_access',{token,method:'POST',body:{}})
+   else if(op==='read'&&arg.bid===githubBuild)data=await readGithubPiece(arg.piece,token)
    else if(op==='latest'||op==='read'){
     const body=op==='latest'?{op}:{op,bid:arg.bid,piece:arg.piece}
     data=await request('/rest/v1/rpc/mia_build',{method:'POST',token,body})
