@@ -884,10 +884,12 @@ get('profile').after(miaEntry100)
 const gameStyle101=document.createElement('style')
 gameStyle101.textContent=`
 #zeroMia101{display:none}
-html[data-fox-zero-world] #zeroMia101:not([hidden]){display:flex;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(94px + env(safe-area-inset-bottom));z-index:45;align-items:center;gap:14px;width:max-content;max-width:90vw;border:1px solid #e6b07f9c;background:linear-gradient(120deg,#492038ec,#1b101ee8);backdrop-filter:blur(14px);border-radius:19px;color:#ffe1bf;box-shadow:0 12px 35px #0e051659;padding:12px 18px;font:600 16px system-ui;cursor:pointer}
+html[data-fox-zero-world] #zeroMia101:not([hidden]),html body #zeroMia101:not([hidden]){display:flex;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(94px + env(safe-area-inset-bottom));z-index:45;align-items:center;gap:14px;width:max-content;max-width:90vw;border:1px solid #e6b07f9c;background:linear-gradient(120deg,#492038ec,#1b101ee8);backdrop-filter:blur(14px);border-radius:19px;color:#ffe1bf;box-shadow:0 12px 35px #0e051659;padding:12px 18px;font:600 16px system-ui;cursor:pointer}
 #zeroMia101 small{display:block;color:#ffb6ce;font:600 10px system-ui;letter-spacing:1.6px;text-align:left}
 #zeroMia101 em{font:24px Georgia;color:#ffce96}
-@media(min-width:941px){html[data-fox-zero-world] #zeroMia101:not([hidden]){left:auto;right:4vw;transform:none;bottom:7vh}}
+@media(max-width:940px){html:not([data-fox-zero-world]) body #zeroMia101{display:none!important}}
+@media(min-width:941px){html body #zeroMia101:not([hidden]){display:flex!important;position:fixed!important;left:auto;right:24px;transform:none;bottom:24px;z-index:10001;cursor:pointer;pointer-events:auto}
+html[data-fox-zero-world] #zeroMia101:not([hidden]){left:auto;right:4vw;transform:none;bottom:7vh}}
 .miaGame101[hidden]{display:none!important}
 .miaGame101:not([hidden]){cursor:pointer}
 #miaHub101{background:radial-gradient(ellipse at top right,#613044,#1a111e 72%);color:#fff2e4;width:min(92vw,400px);border:1px solid #e2b48680;border-radius:22px;padding:24px;font:15px/1.5 system-ui}
