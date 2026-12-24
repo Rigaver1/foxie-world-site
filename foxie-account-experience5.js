@@ -833,12 +833,157 @@ signup.addEventListener('submit',async e=>{
   }else notify(err.status===429?'Слишком много попыток. Попробуй чуть позже.':err.status===409?'Этот ник недоступен. Выбери другой.':err.authCode==='weak_password'?'Выбери более надёжный пароль.':'Не удалось подтвердить создание аккаунта. Если уже отправлял запрос, попробуй войти с этим ником.');
  }finally{if(ticket===signupTicket){btn.disabled=false;signupBusy=false;}}
 });
+// Closed alpha. Only this authenticated site context holds the session token.
+let gameDialog100=null
+function clearGame100(){
+ gameDialog100?.close();hub101.close();reset102()
+ try{localStorage.removeItem('foxie.mia.active')}catch{}
+}
+async function launchMia100(){
+ if(!isSignedIn()||gameDialog100)return
+ const ownerSession=epoch
+ const modal=document.createElement('dialog'),child=document.createElement('iframe')
+ const movie=document.querySelector('#foxie-zero-world:not([hidden]) video'),resume=movie&&!movie.paused
+ if(resume)movie.pause()
+ gameDialog100=modal
+ modal.style.cssText='padding:0;border:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:#140b18'
+ child.title='FOXIE · Лисья хитрость'
+ child.style.cssText='width:100%;height:100%;display:block;border:none'
+ child.src='/games/fox-trick/'
+ modal.append(child)
+ const listen=async e=>{
+  if(e.origin!==location.origin||e.source!==child.contentWindow||!e.data||!modal.open)return
+  const {kind,id,op,arg}=e.data
+  if(kind==='closeMia'){modal.close();return}
+  if(kind!=='mia100'||!Number.isSafeInteger(id))return
+  const send=(value,error)=>child.contentWindow?.postMessage({kind:'reply100',id,value,error},location.origin)
+  try{
+   if(!isSignedIn()||ownerSession!==epoch)throw Error()
+   const token=current.token
+   let data
+   if(op==='access')data=await request('/rest/v1/rpc/mia100_access',{token,method:'POST',body:{}})
+   else if(op==='sync')data=await request('/rest/v1/rpc/mia100_sync',{token,method:'POST',body:{account_id:arg.owner,expected_revision:arg.version,payload:arg.state,write_id:arg.write}})
+else throw Error()
+   if(ownerSession!==epoch)throw Error()
+   send(data)
+  }catch{send(null,'unavailable')}
+ }
+ window.addEventListener('message',listen)
+ modal.onclose=()=>{window.removeEventListener('message',listen);modal.remove();gameDialog100=null;if(resume&&movie.isConnected&&!movie.closest("[hidden]"))movie.play().catch(()=>{})}
+ document.body.append(modal);modal.showModal()
+}
+const miaEntry100=document.createElement('button')
+miaEntry100.type='button';miaEntry100.textContent='Игры'
+miaEntry100.onclick=showGames101
+miaEntry100.hidden=true
+get('profile').after(miaEntry100)
+const gameStyle101=document.createElement('style')
+gameStyle101.textContent=`
+#zeroMia101{display:none}
+html[data-fox-zero-world] #zeroMia101:not([hidden]){display:flex;position:fixed;left:50%;transform:translateX(-50%);bottom:calc(94px + env(safe-area-inset-bottom));z-index:45;align-items:center;gap:14px;width:max-content;max-width:90vw;border:1px solid #e6b07f9c;background:linear-gradient(120deg,#492038ec,#1b101ee8);backdrop-filter:blur(14px);border-radius:19px;color:#ffe1bf;box-shadow:0 12px 35px #0e051659;padding:12px 18px;font:600 16px system-ui;cursor:pointer}
+#zeroMia101 small{display:block;color:#ffb6ce;font:600 10px system-ui;letter-spacing:1.6px;text-align:left}
+#zeroMia101 em{font:24px Georgia;color:#ffce96}
+@media(min-width:941px){html[data-fox-zero-world] #zeroMia101:not([hidden]){left:auto;right:4vw;transform:none;bottom:7vh}}
+.miaGame101[hidden]{display:none!important}
+.miaGame101:not([hidden]){cursor:pointer}
+#miaHub101{background:radial-gradient(ellipse at top right,#613044,#1a111e 72%);color:#fff2e4;width:min(92vw,400px);border:1px solid #e2b48680;border-radius:22px;padding:24px;font:15px/1.5 system-ui}
+#miaHub101::backdrop{background:#100815c4;backdrop-filter:blur(6px)}
+#miaHub101 h2{color:#ffdcad;font:32px Georgia;margin:8px 0 20px}
+#miaHub101 small{color:#ffb0ca;letter-spacing:2px}
+#miaHub101 button{border:1px solid #ffe6bc52;cursor:pointer;padding:14px;width:100%;margin-top:10px;border-radius:14px;background:#41253a;color:#fff4ea;font:600 15px system-ui}
+#miaHub101 button:first-of-type{background:linear-gradient(125deg,#ffedc8,#e6a970);color:#341726}
+`
+document.head.append(gameStyle101)
+const zero101=document.createElement('button'),hub101=document.createElement('dialog')
+zero101.id='zeroMia101';zero101.hidden=true;zero101.type='button'
+zero101.innerHTML='<em>✦</em><span><small>ИГРЫ · БЕТА</small>Сыграть с Мией</span><em>›</em>'
+hub101.id='miaHub101'
+hub101.setAttribute('aria-label','Игры FOXIE')
+hub101.innerHTML='<small>FOXIE CLUB　/　БЕТА</small><h2>Игры</h2><strong>Лисья хитрость</strong><p>Пять раундов с Мией. Ищи карту, распознавай блеф и меняйся с ней ролями.</p><button>Сыграть с Мией</button><button>Закрыть</button>'
+document.body.append(zero101,hub101)
+const panel102=document.createElement('details')
+panel102.hidden=true;panel102.id='miaBeta102'
+panel102.innerHTML='<summary>Управление бета-доступом</summary><p>Укажи почту подтверждённого аккаунта FOXIE. Пакет игры передай участнику отдельно.</p><form><input type="email" placeholder="Почта тестера" aria-label="Почта тестера" required maxlength="320"><select aria-label="Срок доступа"><option value="1">На сутки</option><option value="7" selected>На 7 дней</option><option value="30">На 30 дней</option><option value="90">На 90 дней</option></select><button>Выдать доступ</button></form><p role="status"></p><div></div><p>После отзыва сохранённая офлайн-копия может работать до 72 часов.</p>'
+hub101.lastElementChild.before(panel102)
+gameStyle101.textContent+=`
+#miaBeta102{margin-top:16px;border:1px solid #ffcc9a50;border-radius:16px;padding:12px;font:14px/1.45 system-ui;color:#ffebda}
+#miaBeta102[hidden]{display:none!important}
+#miaBeta102 summary{cursor:pointer;color:#ffce9c;font-weight:600}
+#miaBeta102 input,#miaBeta102 select{width:100%;margin-top:6px;border:1px solid #f6bd8855;border-radius:10px;padding:10px;background:#1f1220;color:white;font:16px system-ui}
+#miaBeta102 article{padding:10px 0;border-top:1px solid #ffc1af30;overflow-wrap:anywhere}
+#miaBeta102 article button{padding:8px;font-size:13px;background:#45213a;color:#ffc9d4}
+#miaBeta102 p{font-size:13px;color:#dabecf}
+#miaHub101{max-height:92dvh;overflow:auto;overscroll-behavior:contain}
+`
+const form102=panel102.querySelector('form'),note102=panel102.querySelector('[role=status]'),list102=panel102.querySelector('div')
+let view102=0
+function reset102(){
+ view102++;panel102.hidden=true;panel102.open=false;list102.replaceChildren();form102.reset();note102.textContent=''
+}
+hub101.addEventListener('close',reset102)
+form102.onsubmit=e=>{e.preventDefault();manage102('grant',form102.querySelector('input').value.trim())}
+async function manage102(op='list',mail=''){
+ const version=++view102,account=current,days=Number(form102.querySelector('select').value)
+ if(!isSignedIn())return
+ const lock=v=>panel102.querySelectorAll('button,input,select').forEach(b=>b.disabled=v)
+ lock(true)
+ try{
+ const r=await request('/rest/v1/rpc/mia102_testers',{method:'POST',token:account.token,body:{op,mail,days}})
+ if(version!==view102||account!==current)return
+ if(!r?.owner){reset102();return}
+ panel102.hidden=false
+ if(r.error){note102.textContent=r.error==='owner'?'У владельца уже есть доступ.':'Подтверждённый аккаунт не найден.';return}
+ note102.textContent=(op==='grant'?'Доступ выдан. ':op==='revoke'?'Доступ отозван. ':'')+'Активных тестеров — '+r.players.filter(p=>p.active).length
+ if(op==='grant')form102.querySelector('input').value=''
+ list102.replaceChildren()
+ for(const p of r.players){
+ const row=document.createElement('article'),btn=document.createElement('button')
+ row.textContent=p.mail+' · '+(p.active?'до '+new Date(p.expires).toLocaleString('ru-RU'):'доступ закрыт')
+ btn.type='button';btn.textContent=p.active?'Отозвать доступ':'Выдать снова'
+ btn.onclick=()=>{if(p.active){if(confirm('Закрыть доступ для '+p.mail+'?'))manage102('revoke',p.mail)}else{form102.querySelector('input').value=p.mail;form102.querySelector('input').focus()}}
+ row.append(btn);list102.append(row)
+ }
+ }catch{if(version===view102)note102.textContent='Не удалось проверить доступ. Открой раздел заново.'}
+ finally{if(version===view102)lock(false)}
+}
+
+function showGames101(){
+ if(miaEntry100.hidden||!isSignedIn())return
+ if(!hub101.open){hub101.showModal();manage102()}
+}
+zero101.onclick=launchMia100
+hub101.querySelector('button').onclick=()=>{hub101.close();launchMia100()}
+hub101.lastElementChild.onclick=()=>hub101.close()
+function syncGames101(){
+ zero101.hidden=miaEntry100.hidden
+ if(miaEntry100.hidden&&hub101.open)hub101.close()
+ for(const nav of [document.getElementById('navlinks'),document.querySelector('#fm2-menu .fm2-menu-items'),document.getElementById('foxie-account-profile-tools')]){
+  if(!nav)continue
+  let btn=nav.querySelector('.miaGame101')
+  if(!btn&&!miaEntry100.hidden){
+   btn=document.createElement('button');btn.className='miaGame101';btn.type='button';btn.textContent='Игры'
+   btn.onclick=showGames101;nav.append(btn)
+  }
+  if(btn&&btn.hidden!==miaEntry100.hidden)btn.hidden=miaEntry100.hidden
+ }
+}
+
+let checkedMia100=null
+function eligibility100(signed){
+ if(!signed){checkedMia100=null;miaEntry100.hidden=true;syncGames101();return}
+ if(checkedMia100===current)return
+ const owner=current;checkedMia100=owner
+ request('/rest/v1/rpc/mia100_allowed',{token:owner.token,method:'POST',body:{}}).then(ok=>{
+  if(owner===current)miaEntry100.hidden=ok!==true;syncGames101()
+ }).catch(()=>{if(owner===current){checkedMia100=null;miaEntry100.hidden=true;syncGames101()}})
+}
+
 function paint(msg=''){
  const signed=isSignedIn(), work=mode==='drafts'&&admin();
  const creating=mode==='signup'&&signupsEnabled&&!signed&&!restoring;
  get('title').textContent=work?'Серверные черновики':signed?'Ваш аккаунт FOXIE':creating?'Создай свой аккаунт FOXIE':'Вход в FOXIE';
  signup.hidden=!creating;signupToggle.hidden=!signupsEnabled||signed||restoring||creating;
- login.hidden=signed||restoring||creating;get('actions').hidden=(!signed&&!restoring)||work;get('profile').hidden=!signed;
+ login.hidden=signed||restoring||creating;get('actions').hidden=(!signed&&!restoring)||work;get('profile').hidden=!signed;eligibility100(signed);
  get('studio').hidden=!admin();
  get('drafts').hidden=!work;
  notify(msg||(restoring?'Восстанавливаю вход…':signed?(admin()?'Администратор FOXIE':rolePending?'Вход сохранён. Права Studio ещё проверяются.':'Аккаунт читателя'):creating?'Новый аккаунт понадобится, чтобы сохранять любимое и читать дальше с того же места.' :signupsEnabled?'Войди с ником и паролем. Если аккаунт уже был, можно войти по электронной почте.':'Войди с почтой и паролем или закрой окно, чтобы продолжить как гость.'));
@@ -849,6 +994,7 @@ function goHomeIfAdmin(){
  if(typeof render==='function')render();
 }
 function clear(publish=false){
+ clearGame100();
  closeRecovery();
  clearClubCheck(publish);
  ++epoch;current=null;restoring=false;recoveryPending=false;rolePending=false;
@@ -1243,6 +1389,7 @@ function ensureMenu(container){
  container.append(row);
 }
 function syncEntries(){
+ syncGames101();
  ensureMenu(document.getElementById('navlinks'));
  ensureMenu(document.querySelector('#fm2-menu .fm2-menu-items'));
  const body=document.querySelector('#fox-profile-content');
