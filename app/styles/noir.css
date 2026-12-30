@@ -1,0 +1,27 @@
+:root{--noir-shell-ready:21}
+/* Activated only after the new navigation mounts. Leave Zero and Studio intact. */
+html[data-noir] body>header,html[data-noir] body>nav.fm2-dock,
+html[data-noir] body::before{display:none!important}
+html:root[data-noir],html:root[data-noir] body{background:#000!important}
+html[data-noir] body>main#app,html[data-noir] body>footer{
+ box-sizing:border-box!important;width:var(--noir-width)!important;max-width:none!important;
+ margin-inline:var(--noir-x) 0!important;min-width:0!important;
+}
+html[data-noir] body>main#app{background:#000!important;border-inline:1px solid #2f3336}
+html[data-noir=wide] body>main#app{border-right:0}
+html[data-noir] body>footer{overflow-wrap:anywhere}
+@media(max-width:760px){
+ html[data-noir] body>main#app{padding-top:57px!important;border:0!important}
+ html[data-noir] body>footer{padding-bottom:calc(95px + env(safe-area-inset-bottom))!important}
+}
+html:not([data-noir]) #noir-shell{display:none!important}
+/* The old feed adds a second rail asynchronously. Keep one stable content track. */
+html:root[data-noir] body main#app #lf2:has(.f26-rail),
+html:root[data-noir] body main#app #lf2 .lf-layout{display:block!important}
+html:root[data-noir] body main#app #lf2 .f26-rail{display:none!important}
+html:root[data-noir] body main#app #lf2 .lf-feed-sort{min-height:54px}
+html:root[data-noir] body main#app #lf2 .lf-feed-sort .lf-show-new{white-space:nowrap}
+html:root[data-noir] body main#app #lf2 .lf-feed-sort label{min-width:0}
+html:root[data-noir] body main#app #lf2 .lf-feed-sort select{max-width:100%}
+html:root[data-noir][data-foxie-2026] body main#app::before,
+html:root[data-noir][data-foxie-2026] body::before{display:none!important}
