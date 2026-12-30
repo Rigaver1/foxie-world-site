@@ -1,0 +1,461 @@
+/* Noir 2.1 — keep original controls and permission-dependent media nodes. */
+html[data-noir] {
+ --n-line:1px solid #2f3336;--n-blue:#1d9bf0;--n-muted:#878d93;--n-gold:#f4d396;
+ --n-space:22px;--n-top:0px;--n-font:NoirInter,Arial,sans-serif;
+}
+html:root[data-noir] body main#app :is(#lf2,.ob-gallery){
+ font:15px/1.45 var(--n-font)!important;color:#e7e9ea!important;background:#000!important;
+ width:100%!important;max-width:none!important;margin:0!important;padding:0 0 96px!important;
+ --mn:var(--n-blue)!important;--lf-line:#2f3336;--lf-accent:var(--n-blue)!important
+}
+html:root[data-noir] body main#app:has(#lf2,.ob-gallery){padding-inline:0!important;padding-top:var(--n-top)!important;background:#000!important}
+html:root[data-noir] body main#app #lf2 :is(.lf-feed-toolbar,.lf-main,.lf-stream,.lf-panel,.lf-post){
+ background:#000!important;box-shadow:none!important;border:none!important;border-radius:0!important;
+ margin:0!important;padding:0!important;gap:0!important;width:100%!important;max-width:none!important
+}
+html[data-noir] #lf2 .lf-feed-toolbar{display:block!important;position:relative!important;top:auto!important;overflow:visible!important}
+#lf2 #noir-tools[hidden]{display:none!important}
+#lf2 #noir-tools{padding:14px var(--n-space);border-bottom:var(--n-line)}
+#lf2 #noir-tools h1{font:700 19px var(--n-font)!important}
+#lf2 #noir-tools .mn-week{display:grid!important;margin:12px 0 0!important;min-height:110px!important}
+#lf2 .lf-applied{margin:8px var(--n-space)!important}
+html:root[data-noir] body main#app #lf2 .lf-stream{display:block!important}
+html:root[data-noir] body main#app #lf2 article.lf-post{
+ display:flex!important;flex-direction:column!important;padding:20px var(--n-space) 0!important;
+ border-bottom:var(--n-line)!important;overflow:hidden!important
+}
+html:root[data-noir] body #app #lf2 .lf-post :is(.lf-author,.lf-editorial-head){
+ order:0;min-height:40px!important;margin:0!important;padding:0!important;display:flex!important;
+ border:none!important;background:transparent!important;align-items:center!important;gap:11px!important
+}
+#lf2 .lf-author:not(:has(img))::before,#lf2 .lf-editorial-head::before{
+ content:'';background:#1b1d20 url('../../pwa/fox-white-192.png') center/65% no-repeat;width:40px;height:40px;flex:none;border-radius:50%
+}
+html[data-noir] body #app #lf2 .lf-author>div{display:grid!important;gap:1px!important}
+html[data-noir] #app #lf2 .lf-author b{font:700 15px var(--n-font)!important;color:#f5f5f5!important}
+html[data-noir] #app #lf2 :is(.lf-author small,.lf-editorial-kicker){font:400 13px var(--n-font)!important;color:#989da2!important;letter-spacing:0!important}
+html:root[data-noir] body main#app #lf2 article .lf-copy{display:contents!important}
+html:root[data-noir] body main#app #lf2 article .lf-copy :is(h3,p){
+ order:1;font:400 15px/1.45 var(--n-font)!important;letter-spacing:0!important;margin:10px 0 0!important;color:#e7e9ea!important
+}
+html:root[data-noir] body main#app #lf2 article :is(.lf-media,.pack-feed-cover){
+ order:2;display:block!important;margin:13px 0 0!important;width:100%!important;max-height:645px!important;
+ border-radius:15px!important;overflow:hidden!important;border:var(--n-line)!important;background:#111!important
+}
+html[data-noir] #app #lf2 .lf-post .lf-media img{max-height:645px!important;object-fit:contain!important}
+html:root[data-noir] body main#app #lf2 article .lf-copy>a.lf-btn{order:3;justify-content:start!important;background:#121314!important;border:var(--n-line)!important;color:#fff!important;padding:12px!important;border-radius:12px!important}
+html:root[data-noir] body main#app #lf2 .lf-post .lf-actions{order:4;display:flex!important;min-height:53px!important;align-items:center!important;gap:16px!important;margin:0!important;padding:0!important;border:none!important}
+html:root[data-noir] body main#app #lf2 .lf-post .lf-actions button{background:transparent!important;color:#9da2aa!important;box-shadow:none!important;border:0!important;font-size:14px!important}
+html:root[data-noir] body main#app #lf2 .lf-post .lf-actions button[aria-pressed=true]{color:#f91880!important}
+#lf2 .lf-post .lf-actions svg{width:20px;height:20px}
+#lf2 .lf-post :is(.lf-comments,.lf-engage-post-status,.lf-end){order:5}
+#lf2 .lf-stream .lf-empty{padding-block:30px;text-align:center}
+/* Gallery */
+html:root[data-noir] body main#app .ob-gallery .pack-midnight{
+ margin:14px var(--n-space) 0!important;width:calc(100% - var(--n-space)*2)!important;min-height:168px!important;
+ height:auto!important;aspect-ratio:auto!important;background:#111!important;border:var(--n-line)!important;border-radius:16px!important;overflow:hidden!important
+}
+html:root[data-noir] body main#app .ob-gallery .pack-midnight-art{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important;opacity:.67}
+html:root[data-noir] body main#app .pack-midnight .pack-midnight-copy{position:relative!important;inset:auto!important;margin:0!important;padding:18px!important;gap:7px!important;background:linear-gradient(90deg,#000c,transparent)!important}
+html:root[data-noir] body main#app .pack-midnight .pack-midnight-name{font:700 23px/1.1 var(--n-font)!important;letter-spacing:-.04em!important;overflow-wrap:anywhere}
+html:root[data-noir] body main#app .pack-midnight .pack-midnight-name em{color:var(--n-gold)!important}
+html:root[data-noir] body main#app .pack-midnight :is(.pack-midnight-action,.pack-midnight-text){font-size:13px!important;min-height:0!important;margin:0!important}
+html:root[data-noir] body main#app .pack-midnight .pack-midnight-action{height:34px!important;background:white!important;color:#111!important;padding:0 12px!important}
+html[data-noir] #app .pack-midnight-meta{display:none!important}
+html:root[data-noir] body main#app .ob-gallery .ob-stream{
+ display:grid!important;grid-template-columns:repeat(var(--n-cols,3),minmax(0,1fr))!important;gap:10px!important;margin:0!important;
+ padding:0 var(--n-space)!important
+}
+.ob-stream.ob-two{--n-cols:2}
+html:root[data-noir] body main#app .ob-gallery .ob-stream .fm3-tile{
+ aspect-ratio:.86!important;grid-column:auto!important;grid-row:auto!important;height:auto!important;min-width:0!important;
+ border-radius:14px!important;border:none!important;overflow:hidden!important;background:#121315!important
+}
+html:root[data-noir] body main#app .ob-gallery .fm3-tile .fm3-open{width:100%!important;height:100%!important;border-radius:inherit!important}
+html:root[data-noir] body main#app .ob-gallery .ob-stream .fm3-empty{grid-column:1/-1}
+html[data-noir] .ob-gallery .ob-settings-glass,html[data-noir] #lf2dialog{background:#090909!important;border:var(--n-line)!important;color:#eee!important}
+/* Keep viewer controls in their existing full-screen and gesture layers. */
+html body dialog.fm3-dialog .fm3-viewer,html body dialog.fm3-dialog .fm3-stage{background:#000!important;color:#e7e9ea!important;font-family:NoirInter,Arial,sans-serif!important}
+html body dialog.fm3-dialog .fm3-viewer :is(.fm3-view-head,.fm3-view-info){
+ background:rgba(0,0,0,.91)!important;backdrop-filter:blur(16px);border:1px solid #2f3336!important;border-radius:18px!important;box-shadow:none!important
+}
+html body dialog.fm3-dialog .fm3-viewer :is(.fm3-view-head,.fm3-v-actions) button{border-radius:30px!important;background:#171819!important;color:#e7e9ea!important;border:1px solid #2f3336!important}
+html body dialog.fm3-dialog .fm3-viewer .fm74-kind{color:#f4d396!important;border-color:#f4d39666!important}
+html body dialog.fm3-dialog .fm3-viewer .fm3-film [aria-current=true]{outline:2px solid #1d9bf0;outline-offset:-2px}
+html body dialog.fm3-dialog::backdrop{background:#000e}
+@media(max-width:760px){
+ html[data-noir]{--n-top:57px;--n-space:14px}
+ html:root[data-noir] body main#app .ob-gallery .ob-stream{padding:0!important;gap:3px!important}
+ html:root[data-noir] body main#app .ob-gallery .ob-stream .fm3-tile{border-radius:4px!important;aspect-ratio:.77!important}
+ html:root[data-noir] body main#app #lf2 article.lf-post{padding-top:16px!important}
+}
+@media(prefers-reduced-motion:no-preference){
+ html[data-noir] .ob-gallery .fm3-open:active{transform:scale(.98)}
+ html[data-noir] #lf2 .lf-actions button:active{transform:scale(.93)}
+ html[data-noir] :is(.ob-gallery .fm3-open,#lf2 .lf-actions button){transition:transform .16s ease,color .18s ease}
+}
+html:root[data-noir] body main#app #lf2 .lf-editorial-head{justify-content:flex-start!important}
+
+html:root[data-noir] body main#app#app :where(.noir-ui,.noir-ui *:not(svg,svg *)){all:revert!important;box-sizing:border-box!important;min-width:0!important;color:inherit!important;font:inherit!important;letter-spacing:inherit!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) h1,html:root[data-noir] body main#app#app :where(.noir-ui) h2{margin:0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) button,html:root[data-noir] body main#app#app :where(.noir-ui) input{font:inherit!important;color:inherit!important;background:none!important;border:0!important;text-align:inherit!important;padding:0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) button{cursor:pointer!important;touch-action:manipulation!important;transition:background .16s,color .16s,opacity .18s!important;text-decoration:none!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) button:disabled{opacity:.5!important;cursor:default!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) button:active{opacity:.74!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) button:focus-visible{outline:2px solid var(--blue)!important;outline-offset:1px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) input{padding:12px!important;border:1px solid #536471!important;border-radius:6px!important;max-width:100%!important;width:100%!important;outline:0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) input:focus{border-color:var(--blue)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) svg{display:block!important;flex:none!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;filter:grayscale(1)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) h1,html:root[data-noir] body main#app#app :where(.noir-ui) h2{font-size:20px!important;line-height:24px!important;font-weight:800!important;letter-spacing:-.3px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) h1,html:root[data-noir] body main#app#app :where(.noir-ui) h2,html:root[data-noir] body main#app#app :where(.noir-ui) b{overflow-wrap:anywhere!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) small{font-size:13px!important;line-height:17px!important;color:var(--muted)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .grow{flex:1!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .flex,html:root[data-noir] body main#app#app :where(.noir-ui) .spread,html:root[data-noir] body main#app#app :where(.noir-ui) .headline,html:root[data-noir] body main#app#app :where(.noir-ui) .icon,html:root[data-noir] body main#app#app :where(.noir-ui) .search,html:root[data-noir] body main#app#app :where(.noir-ui) .tab,html:root[data-noir] body main#app#app :where(.noir-ui) .tabs,html:root[data-noir] body main#app#app :where(.noir-ui) .avatar,html:root[data-noir] body main#app#app :where(.noir-ui) .name,html:root[data-noir] body main#app#app :where(.noir-ui) .actions,html:root[data-noir] body main#app#app :where(.noir-ui) .react,html:root[data-noir] body main#app#app :where(.noir-ui) .react span,html:root[data-noir] body main#app#app :where(.noir-ui) .check{display:flex!important;align-items:center!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .flex,html:root[data-noir] body main#app#app :where(.noir-ui) .spread,html:root[data-noir] body main#app#app :where(.noir-ui) .check{gap:12px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .spread,html:root[data-noir] body main#app#app :where(.noir-ui) .actions{justify-content:space-between!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .icon,html:root[data-noir] body main#app#app :where(.noir-ui) .avatar,html:root[data-noir] body main#app#app :where(.noir-ui) .tab,html:root[data-noir] body main#app#app :where(.noir-ui) .react span{justify-content:center!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .tight{gap:6px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .avatar{width:40px!important;height:40px!important;border-radius:50%!important;overflow:hidden!important;flex:none!important;background:#202327!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .avatar img{object-position:center 25%!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .avatar.brand{background:#16181c!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .icon{width:36px!important;height:36px!important;border-radius:999px!important;flex-shrink:0!important;gap:2px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .icon.outline{border:1px solid #536471!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .icon svg{width:20px!important;height:20px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .icon.on svg{fill:currentColor!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .icon.on{color:#f91880!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .search{height:44px!important;background:#000!important;border:var(--line)!important;border-radius:999px!important;gap:8px!important;color:var(--muted)!important;padding:0 15px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .search:focus-within{border-color:var(--blue)!important;color:var(--blue)!important;box-shadow:0 0 0 1px var(--blue)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .search input{padding:0!important;border:0!important;color:var(--fg)!important;height:100%!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .name{font-weight:700!important;gap:3px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .who .name{width:fit-content!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .sticky,html:root[data-noir] body main#app#app :where(.noir-ui) .headline{position:sticky!important;top:0!important;z-index:4!important;background:rgba(0,0,0,.8)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .headline{min-height:53px!important;padding:6px 12px 6px 8px!important;gap:20px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .headline small{display:block!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .headline .link{margin-left:auto!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .tabs{border-bottom:var(--line)!important;overflow:auto!important;scrollbar-width:none!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .tab{height:53px!important;padding:0 16px!important;font-weight:700!important;flex:1!important;color:var(--muted)!important;white-space:nowrap!important;min-width:max-content!important;position:relative!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .tab span{display:grid!important;align-items:center!important;position:relative!important;height:100%!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .tab[aria-pressed=true]{color:var(--fg)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .tab[aria-pressed=true] span:after{content:''!important;position:absolute!important;height:4px!important;bottom:0!important;background:var(--blue)!important;border-radius:99px!important;left:0!important;right:0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .sticky{display:flex!important;align-items:center!important;border-bottom:var(--line)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .sticky .tabs{flex:1!important;border:0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .tools .icon{width:35px!important;height:35px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .author{border-radius:50%!important;flex:none!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .byline .name{flex-shrink:0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .byline .icon{margin-left:auto!important;margin-right:-8px!important;color:var(--muted)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .byline .icon svg{width:17px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions{height:44px!important;margin:0 -8px!important;color:var(--muted)!important;font-size:13px!important;line-height:16px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .react{white-space:nowrap!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .react span{width:34px!important;height:34px!important;border-radius:50%!important;transition:background .18s!important;flex:none!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions .flex{gap:0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .react.heart.done{color:#f91880!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .react.repeat.done{color:#00ba7c!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .react.save.done{color:var(--blue)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .react.done:not(.repeat) svg{fill:currentColor!important;animation:beat .25s both!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .search{margin:12px 16px!important;background:#202327!important;border:1px solid transparent!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .search:focus-within{background:#000!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .people{display:flex!important;gap:12px!important;overflow:auto!important;scrollbar-width:none!important;padding:8px 16px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .person{display:grid!important;justify-items:center!important;gap:4px!important;min-width:58px!important;font-size:13px!important;color:var(--muted)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .person .avatar{width:52px!important;height:52px!important;border:2px solid #000!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .person[aria-pressed=true] .avatar{box-shadow:0 0 0 2px var(--blue)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .person[aria-pressed=true]{color:var(--blue)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .section>.spread,html:root[data-noir] body main#app#app :where(.noir-ui) .page>.spread{padding:12px 16px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .price .check{grid-column:1/-1!important;color:#b8bdc1!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page>.flex{padding-right:16px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) dialog>.spread:first-child{margin-bottom:20px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .drawer>.spread{margin-bottom:8px!important}
+@media (hover:hover){
+html:root[data-noir] body main#app#app :where(.noir-ui) .icon:hover,html:root[data-noir] body main#app#app :where(.noir-ui) .tab:hover{background:#e7e9ea1a!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .react:hover,html:root[data-noir] body main#app#app :where(.noir-ui) .byline .icon:hover{color:var(--blue)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .tools .icon:hover,html:root[data-noir] body main#app#app :where(.noir-ui) .react:hover span,html:root[data-noir] body main#app#app :where(.noir-ui) .byline .icon:hover{background:#1d9bf01c!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .react.heart:hover{color:#f91880!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .react.heart:hover span{background:#f918801c!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .react.repeat:hover{color:#00ba7c!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .react.repeat:hover span{background:#00ba7c1c!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .author:hover{opacity:.85!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .name:hover{text-decoration:underline!important}
+}
+@media (max-width:1275px){
+html:root[data-noir] body main#app#app :where(.noir-ui) .account .grow{display:none!important}
+}
+@media (max-width:1090px){
+html:root[data-noir] body main#app#app :where(.noir-ui) .who .flex{gap:8px!important}
+}
+@media (max-width:600px){
+html:root[data-noir] body main#app#app :where(.noir-ui) .sticky{display:block!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .mobilebar .avatar{width:32px!important;height:32px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .sticky .tab{height:49px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .headline{gap:10px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions{height:42px!important;font-size:12px!important;margin:0 -6px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions .react span{width:28px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .react svg{width:17px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .tab{padding:0 11px!important;font-size:14px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .tools .icon{width:32px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .headline h1{font-size:19px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .headline .link{font-size:14px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions .react.chart{max-width:80px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .stack>.headline{margin:0!important}
+}
+@media (max-width:395px){
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions .react span{width:25px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions .react svg{width:16px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions{font-size:11px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .composer .avatar{width:32px!important;height:32px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .tools .icon{width:28px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .headline h1{font-size:18px!important}
+}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .pages>.spread{padding:10px 0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .stack .search{margin:12px 16px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .stack>.headline{padding:6px 12px 6px 8px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .stack>.tabs{margin-bottom:10px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .stack .people{padding:10px 16px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .stack>.headline+div>.link{align-self:start!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .price .check{align-items:flex-start!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .price .check svg{color:var(--blue)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .grid .stack .flex{gap:6px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .price .check{gap:8px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .price .check svg{margin-top:1px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .stack .search{margin:12px 16px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page.reader .pages>.spread{padding:12px 0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page>.stack>.headline+div>.link{align-self:center!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) h1,html:root[data-noir] body main#app#app :where(.noir-ui) h2{letter-spacing:-.025em!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) h2{font-size:20px!important;line-height:1.26!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) small{line-height:1.45!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .headline{padding:10px 18px 10px 13px!important;gap:14px!important;min-height:63px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .headline,html:root[data-noir] body main#app#app :where(.noir-ui) .sticky,html:root[data-noir] body main#app#app :where(.noir-ui) .catalogTop,html:root[data-noir] body main#app#app :where(.noir-ui) .utils{background:#050506ed!important;backdrop-filter:blur(20px)!important;-webkit-backdrop-filter:blur(20px)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .account .grow{display:block!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .utils{display:flex!important;align-items:center!important;gap:9px!important;height:70px!important;position:sticky!important;top:0!important;z-index:5!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .utils .search{margin:0!important;flex:1!important;background:#141519!important;border-color:#282a30!important;height:40px!important;gap:9px!important;padding-inline:14px!important;font-size:14px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .utils .icon{width:34px!important;height:38px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .utils .icon svg{width:22px!important;height:22px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .alerts,html:root[data-noir] body main#app#app :where(.noir-ui) .cartBtn{position:relative!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .alerts em,html:root[data-noir] body main#app#app :where(.noir-ui) .cartBtn i{position:absolute!important;background:var(--blue)!important;border:2px solid #050506!important;top:4px!important;right:5px!important;width:10px!important;height:10px!important;border-radius:50%!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .cartBtn i{top:-1px!important;right:-2px!important;color:#fff!important;width:18px!important;height:18px!important;font:700 11px/14px NoirInter!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .sticky{height:70px!important;gap:14px!important;padding:0 14px 0 0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .sticky .tab{height:70px!important;font-size:16px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .sticky .tabs{max-width:490px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .sticky .icon{margin-left:auto!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .tab[aria-pressed=true] span:after{height:3px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .tab{height:54px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .tabs{gap:0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .shelf>.spread{padding:0 17px 8px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .shelf>.spread h2{padding:0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .authorLine{display:flex!important;align-items:center!important;gap:11px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .authorLine .icon{margin-left:auto!important;color:var(--muted)!important;margin-right:-8px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .authorLine .icon svg{width:18px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .authorLine .avatar{width:43px!important;height:43px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .authorLine .name{font-size:16px!important;line-height:22px!important;gap:5px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .authorLine small{font-size:13px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .mediaGroup{border:var(--line)!important;border-radius:17px!important;overflow:hidden!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .bundleLine{display:flex!important;align-items:center!important;width:100%!important;gap:12px!important;background:#131416!important;padding:13px 15px!important;border-top:var(--line)!important;transition:background .22s!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .bundleLine .grow>*{display:block!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .bundleLine .grow small{margin-top:2px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .bundleLine strong{font-size:16px!important;white-space:nowrap!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .bundleLine>svg{color:var(--muted)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .layerIcon{display:grid!important;place-items:center!important;width:37px!important;height:37px!important;background:#ffffff0b!important;border:1px solid #ffffff1a!important;border-radius:11px!important;color:#ddd!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions{height:53px!important;margin-inline:-7px!important;color:#9da2aa!important;font-size:14px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions .flex{gap:17px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .react span{width:34px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .react.save{padding-right:7px!important;letter-spacing:-.015em!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .catalogTop{display:flex!important;align-items:center!important;gap:18px!important;position:sticky!important;top:0!important;z-index:5!important;height:70px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .catalogTop h1{font-size:26px!important;letter-spacing:-.04em!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .catalogTop .utils{width:330px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page>.tabs{justify-content:start!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page>.tabs .tab{flex:0 1 auto!important;padding:0 24px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .filterZone{display:flex!important;gap:12px!important;align-items:center!important;padding-top:16px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .filterZone .people{padding:6px 2px!important;gap:10px!important;flex:1!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .filterZone .person{min-width:55px!important;font-size:13px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .filterZone .person .avatar{width:48px!important;height:48px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .filterZone .search,html:root[data-noir] body main#app#app :where(.noir-ui) .page .storeFilters .search{margin:0!important;background:#111215!important;height:40px!important;width:240px!important;font-size:14px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .countsHead{padding:18px 0 12px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .countsHead h2 small{font-weight:400!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .countsHead .glass{background:#24262c!important;color:white!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .charList .who .avatar{height:60px!important;width:60px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .charList .who .name{font-size:17px!important;margin-bottom:3px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .plan .spread{color:#e7e9ef!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .plan .spread svg{color:#a7aab2!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .benefits .check{gap:8px!important;align-items:flex-start!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .benefits .check svg{margin-top:2px!important;color:#a6cfff!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .plan:nth-child(2) .spread svg{color:#58aeff!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .storeFilters .tabs{border:none!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .storeFilters .search{margin-bottom:6px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .artFrame .icon{width:35px!important;height:35px!important;right:10px!important;top:10px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .productCard .spread{margin-top:12px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .productCard .spread b{font-size:17px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .description .avatar{width:32px!important;height:32px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .viewer .bundleLine{border-radius:14px!important}
+@media (hover:hover){
+html:root[data-noir] body main#app#app :where(.noir-ui) .bundleLine:hover{background:#1c1e23!important}
+}
+@media (max-width:1190px){
+html:root[data-noir] body main#app#app :where(.noir-ui) .filterZone .people{gap:6px!important}
+}
+@media (max-width:1060px){
+html:root[data-noir] body main#app#app :where(.noir-ui) .account .grow{display:none!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .filterZone{flex-wrap:wrap!important}
+}
+@media (max-width:915px){
+html:root[data-noir] body main#app#app :where(.noir-ui) .minor .icon{height:42px!important;width:42px!important}
+}
+@media (max-width:760px){
+html:root[data-noir] body main#app#app :where(.noir-ui) .catalogTop>.utils{display:none!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .sticky,html:root[data-noir] body main#app#app :where(.noir-ui) .headline,html:root[data-noir] body main#app#app :where(.noir-ui) .catalogTop{top:57px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .sticky{height:49px!important;padding:0 9px 0 0!important;gap:1px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .sticky .tab,html:root[data-noir] body main#app#app :where(.noir-ui) .tab{height:49px!important;padding:0 11px!important;font-size:14px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .catalogTop{height:53px!important;padding:0 16px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .catalogTop h1{font-size:21px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .headline{min-height:53px!important;padding-block:6px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page>.tabs .tab{flex:1!important;padding:0 11px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .authorLine .avatar{width:39px!important;height:39px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .authorLine .name{font-size:15px!important;line-height:20px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .authorLine small{font-size:12px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions{height:49px!important;font-size:13px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions .react span{width:33px!important;height:40px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions .react svg{width:19px!important;height:19px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions .flex{gap:12px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .bundleLine{padding:11px 12px!important;gap:9px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .layerIcon{width:31px!important;height:31px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .bundleLine b{font-size:14px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .bundleLine small{font-size:12px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .bundleLine strong{font-size:15px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .mediaGroup{border-radius:14px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .filterZone{padding:12px 14px 0!important;gap:6px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .filterZone .people{order:3!important;flex:0 0 100%!important;gap:9px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .filterZone .search{flex:1!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .countsHead{padding:8px 14px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .countsHead h2{font-size:18px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .plan .spread svg{display:none!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page .storeFilters .search{width:100%!important;margin-bottom:0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .productCard .spread{gap:4px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .productCard .spread b{font-size:15px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .artFrame .icon{width:30px!important;height:30px!important;right:5px!important;top:5px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .charList .who .avatar{width:48px!important;height:48px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .charList .who .name{font-size:15px!important}
+}
+@media (max-width:380px){
+html:root[data-noir] body main#app#app :where(.noir-ui) .market .spread{flex-wrap:wrap!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .sticky .tab{font-size:13px!important;padding:0 7px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions .flex{gap:6px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions{font-size:12px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .layerIcon{display:none!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .charList .who .avatar{width:38px!important;height:38px!important}
+}
+html:root[data-noir] body main#app#app :where(.noir-ui) .home>.sticky{display:flex!important;align-items:center!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .home .sticky .tabs{max-width:none!important;min-width:0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .home .sticky .icon{flex:none!important}
+@media (max-width:600px){
+html:root[data-noir] body main#app#app :where(.noir-ui) .home .sticky .tab{padding:0 6px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .home .sticky .icon{width:37px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .home .sticky{padding-right:7px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .studio .headline{gap:4px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .studio .headline h1{font-size:17px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .studio .headline .btn{font-size:13px!important;padding:0 10px!important}
+}
+@media (max-width:358px){
+html:root[data-noir] body main#app#app :where(.noir-ui) .home .sticky .tab{font-size:12px!important;padding:0 4px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .home .sticky{padding-right:3px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .page>.tabs .tab{padding-inline:7px!important;font-size:12px!important}
+}
+html:root[data-noir] body main#app#app :where(.noir-ui) .utils{justify-content:flex-end!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .gallery .catalogTop .utils,html:root[data-noir] body main#app#app :where(.noir-ui) .shop .catalogTop .utils{width:auto!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .bundleLine{background:#000!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .headline,html:root[data-noir] body main#app#app :where(.noir-ui) .sticky,html:root[data-noir] body main#app#app :where(.noir-ui) .catalogTop,html:root[data-noir] body main#app#app :where(.noir-ui) .utils{background:rgba(0,0,0,.84)!important;backdrop-filter:blur(15px)!important;-webkit-backdrop-filter:blur(15px)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .utils .search,html:root[data-noir] body main#app#app :where(.noir-ui) .page .filterZone .search,html:root[data-noir] body main#app#app :where(.noir-ui) .page .storeFilters .search,html:root[data-noir] body main#app#app :where(.noir-ui) .page .search{background:#000!important;border:var(--line)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .search:focus-within{border-color:var(--blue)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .actions,html:root[data-noir] body main#app#app :where(.noir-ui) .authorLine small{color:#858b91!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .layerIcon{background:none!important;border:none!important;color:#b5bbc0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .bundleLine strong{color:var(--fg)!important}
+@media (hover:hover){
+html:root[data-noir] body main#app#app :where(.noir-ui) .bundleLine:hover{background:#0b0b0b!important}
+}
+html:root[data-noir] body main#app#app :where(.noir-ui) .extraFeed .spread{margin-bottom:14px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .pickSide .avatar{width:26px!important;height:26px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .expanded>.spread h2{display:none!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .expanded>.spread:first-child{position:absolute!important;top:15px!important;right:15px!important;z-index:5!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .expanded>.spread .icon{background:#0009!important}
+@media (max-width:440px){
+html:root[data-noir] body main#app#app :where(.noir-ui) .viewer>.stack>.spread{gap:4px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .viewer .avatar{width:30px!important;height:30px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .viewer .icon{width:34px!important}
+}
+html:root[data-noir] body main#app#app :where(.noir-ui) .clubAccents .bundleLine strong{font-size:15px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .clubAccents .bundleLine small{font-size:13px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .clubAccents .bundleLine .grow b{line-height:1.35!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .clubAccents .plan .spread svg{color:var(--foil)!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .mediaGroup .interestOffer{border:0!important;border-top:1px solid #66472b!important;border-radius:0!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .passDialog>.spread:first-child{margin-bottom:10px!important}
+@media (max-width:430px){
+html:root[data-noir] body main#app#app :where(.noir-ui) .clubAccents .bundleLine small{font-size:12px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .clubAccents .bundleLine{gap:7px!important;padding-inline:10px!important}
+html:root[data-noir] body main#app#app :where(.noir-ui) .clubAccents .bundleLine .layerIcon{display:none!important}
+}
+/* Noir catalogue and timeline use the 2.1 header templates. */
+html[data-noir]{--space:22px;--fg:#e7e9ea;--stroke:#2f3336;--line:1px solid var(--stroke);--surface:#000;--blue:#1d9bf0;--muted:#878d93;--hover:#181818;--foil:#f4d396}
+html[data-noir] #app#app .noir-ui{display:block!important;font:15px/1.45 NoirInter,Arial,sans-serif!important;color:#e7e9ea!important}
+html[data-noir] #app#app .noir-ui .page{display:block!important}
+html[data-noir] #app#app .noir-ui .person[aria-pressed=true]{color:var(--blue)!important}
+html[data-noir] #app#app .noir-ui .person[aria-pressed=true] .avatar{outline:2px solid var(--blue)!important}
+html[data-noir] #app#app .noir-ui .person img{filter:none!important}
+html[data-noir] #app#app .noir-ui .person .avatar{overflow:hidden!important}
+html[data-noir] #app#app .noir-ui .person .avatar img{height:100%!important;width:100%!important;object-fit:cover!important;display:block!important}
+html[data-noir] #app#app .noir-ui .grow{flex:1!important}
+html[data-noir] #app#app .noir-ui .filterZone .search button{flex:none!important}
+html[data-noir] #app#app .noir-ui .ob-tabs{width:100%!important}
+html:root[data-noir] body main#app#app .noir-ui .ob-tabs .tab:after{display:none!important}
+html:root[data-noir] body main#app#app .noir-ui .tab:not([aria-pressed=true]) span:after{display:none!important}
+html[data-noir] #app#app .noir-ui .icon svg{fill:none;stroke:currentColor}
+html[data-noir] #app#app .noir-ui .catalogTop .utils{margin-left:auto!important}
+html:root[data-noir] body main#app#app .ob-gallery{padding-left:28px!important}
+html:root[data-noir] body main#app#app .ob-gallery .ob-stream{padding:0!important}
+html:root[data-noir] body main#app#app .ob-gallery .ob-settings-inner{min-height:0}
+html:root[data-noir] body main#app#app .ob-gallery .ob-settings:not([data-open]){display:none!important}
+html:root[data-noir] body main#app#app .ob-gallery .ob-settings[data-open] .ob-settings-inner{display:block!important}
+html[data-noir] .fm3-tile .noir-favorite{
+ position:absolute!important;top:10px!important;right:10px!important;width:34px!important;height:34px!important;
+ display:grid!important;place-items:center!important;padding:0!important;min-height:0!important;min-width:0!important;
+ color:#fff!important;background:#0009!important;backdrop-filter:blur(10px);border:none!important;border-radius:50%!important;font:22px Arial!important;z-index:3
+}
+html[data-noir] .fm3-tile .noir-favorite[aria-pressed=true]{color:#f91880!important}
+html:root[data-noir] body main#app #lf2 .lf-feed-sort{
+ display:block!important;position:relative!important;z-index:10!important;
+ height:0!important;min-height:0!important;margin:0!important;padding:0!important;border:none!important
+}
+html:root[data-noir] body main#app #lf2 .lf-feed-sort>label{display:none!important}
+html:root[data-noir] body main#app #lf2 .lf-feed-sort>span:empty{display:none!important}
+html:root[data-noir] body main#app #lf2 .lf-feed-sort .lf-show-new{
+ position:absolute!important;bottom:7px!important;left:50%!important;transform:translateX(-50%)!important;
+ z-index:12!important;background:#1d9bf0!important;color:#fff!important;font:700 13px var(--n-font)!important;
+ border-radius:30px!important;padding:0 12px!important
+}
+html:root[data-noir] body main#app #lf2 .lf-feed-toolbar{z-index:10!important}
+html:root[data-noir] body main#app #lf2 .lf-feed-sort:has(.lf-show-new){height:0!important}
+html[data-noir] #app#app .lf-post .lf-copy [data-fox-save-kind=feed]{order:4;align-self:end}
+html[data-noir] #app#app .lf-post header{justify-content:flex-start!important}
+html[data-noir] #app#app .lf-post .lf-author .lf-author-name{color:#fff!important}
+html[data-noir] #app#app .lf-post .lf-author small{color:#858b91!important}
+html[data-noir] #app#app .lf-post .lf-editorial-kicker{font-weight:700!important;text-transform:none!important}
+html[data-noir] #app#app .lf-post .lf-author>div{justify-content:start!important}
+@media(max-width:1190px){html:root[data-noir] body main#app#app .ob-gallery{padding-left:20px!important}}
+@media(max-width:760px){
+ html[data-noir]{--space:16px}
+ html:root[data-noir] body main#app#app .ob-gallery{padding-left:0!important}
+ html[data-noir] .fm3-tile .noir-favorite{top:5px!important;right:5px!important;width:28px!important;height:28px!important}
+}
+@media(max-width:380px){html[data-noir]{--space:12px}}
+html[data-noir] #app#app .person .ob-portrait{position:relative!important;display:grid!important;place-items:center!important}
+html[data-noir] #app#app .person .ob-portrait img{position:absolute!important;inset:0!important}
+.noir-title{display:none}
+html:root[data-noir] body dialog.fm3-dialog.fm3-view-dialog.noir-viewer[open]:not(.fm3-clean):not(:fullscreen):not(:has(:fullscreen)){
+ position:fixed!important;inset:0!important;margin:auto!important;width:min(96%,950px)!important;height:fit-content!important;max-height:97dvh!important;overflow:auto!important;box-sizing:border-box!important;padding:clamp(12px,2vw,22px)!important;border-radius:21px!important;border:1px solid #ffffff17!important;background:#101114!important;
+ &::backdrop{background:#000e!important}
+ & :is(.fm3-view-screen,.fm3-viewer,.fm3-stage,.fm3-view-head,.fm3-view-info){position:relative!important;inset:auto!important;width:100%!important;height:auto!important;min-height:0!important;overflow:visible!important;transform:none!important;background:transparent!important;padding:0!important;box-sizing:border-box!important}
+ & .fm3-viewer{display:flex!important;flex-direction:column!important;gap:12px!important}
+ & .fm3-stage{max-height:65dvh!important;background:#000!important;border-radius:14px!important;overflow:hidden!important;flex:none!important}
+ & .fm3-stage img{position:static!important;width:100%!important;height:auto!important;max-height:65dvh!important;object-fit:contain!important}
+ & .fm3-view-head{display:flex!important;gap:8px!important;align-items:center!important}
+ & .noir-title{display:block;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ & .fm3-view-head button:first-of-type,& .fm74-title h2{display:none!important}
+ & .fm3-view-head button{position:static!important}
+}
+html[data-noir] #app #lf2 .lf-author .noir-author-image{width:40px!important;height:40px!important;border-radius:50%!important;object-fit:cover!important;flex:none!important}

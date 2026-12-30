@@ -27,7 +27,9 @@
   const text=a=>[a.title,a.desc,a.hero,...sources(a.heroes),...collection(a),...sources(a.tags)].map(norm).join(' ');
   const release=a=>fx43Date({...a,createdAt:a.releaseAt||a.createdAt})||0;
   const tabs=[['new','Новинки'],['personal','Для вас'],['exclusive','Эксклюзив'],['fav','Избранное']];
-  const heroButtons=()=>galleryHeroes.map(h=>`<button type="button" data-g-action="hero" data-id="${esc(h[0])}" aria-pressed="${state.hero.includes(h[0])}" aria-keyshortcuts="Shift+Enter Shift+Space" title="${esc(h[0])}: удерживай для множественного выбора" style="--ob-hero:${heroColors[heroes.indexOf(h)]}"><span class="ob-portrait"><img data-fui-image="gallery.filter.${h[1].toLowerCase()}" alt="" src="${foxieAppearanceBlank}"><i class="ob-check" aria-hidden="true">✓</i></span><span>${esc(h[0])}</span></button>`).join('');
+  const icon=(name,size=22)=>window.foxNoirView?.ic(name,size)||I(name);
+  const heroButtons=()=>`<button class="person" type="button" data-g-action="all-heroes" aria-pressed="${!state.hero.length}"><span class="avatar ob-portrait">${icon('people',24)}</span>Все</button>`+
+    galleryHeroes.map(h=>`<button class="person" type="button" data-g-action="hero" data-id="${esc(h[0])}" aria-pressed="${state.hero.includes(h[0])}" aria-keyshortcuts="Shift+Enter Shift+Space" title="${esc(h[0])}: удерживай для множественного выбора"><span class="avatar ob-portrait"><span aria-hidden="true">${esc(h[0][0])}</span><img data-fui-image="gallery.filter.${h[1].toLowerCase()}" alt="" src="${foxieAppearanceBlank}"></span>${esc(h[0])}</button>`).join('');
   const currentHeroes=()=>[heroes[0],heroes[1],heroes[3],heroes[2],...heroes.slice(4)].filter(foxShown);
   let galleryHeroes=currentHeroes();
   addEventListener('foxie:roster-updated',()=>{
@@ -114,12 +116,17 @@
       <button type="button" class="fm3-open" aria-label="${esc('Открыть '+a.title+(isBundle?' · комплект':' · '+r.label))}" data-g-action="${isBundle?'bundle':'view'}" data-id="${esc(a.id)}">
       ${src?`<img data-g-poster="${esc(a.id)}" ${isBundle?'data-g-bundle="1"':''} alt="${esc(a.title)}" loading="lazy" decoding="async">`:`<span class="ob-no-preview" role="img" aria-label="Превью недоступно">${I('lock')}</span>`}</button></article>`;
   }
-  function tile(live,i){const html=bareTile(live,i),tools=window.foxieGalleryManage?.tileTools(live)||'';return tools?html.replace(/<\/article>$/u,tools+'</article>'):html;}
+  function tile(live,i){let html=bareTile(live,i);
+    if(live.studioPublicArt&&live.studioArtId&&window.foxieSavedAccount){
+      const id=esc(live.studioArtId),saved=!!window.foxieSavedAccount.has('art',live.studioArtId);
+      html=html.replace('</article>',`<button type="button" class="noir-favorite" aria-label="В избранное" data-g-action="save-art" data-id="${id}" data-fox-save-kind="art" data-fox-save-id="${id}" data-fox-save-small="1" aria-pressed="${saved}">${saved?'♥':'♡'}</button></article>`);
+    }
+    const tools=window.foxieGalleryManage?.tileTools(live)||'';return tools?html.replace(/<\/article>$/u,tools+'</article>'):html;}
   const modes=[['two','Две колонки'],['three','Три колонки']];
   const layoutIcon=n=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">${Array.from({length:n},(_,i)=>`<rect x="${3+i*18/n}" y="4" width="${18/n-2}" height="16" rx="1.5" fill="currentColor"/>`).join('')}</svg>`;
   function settingsMarkup(list){
     const choices=facets([...list,...bundleList()],collection);
-    return `<div id="ob-gallery-settings" class="ob-settings" ${state.settings?'data-open="true"':'inert aria-hidden="true"'}><div class="ob-settings-inner"><form class="ob-settings-glass" data-g-filters><h2>Настройки галереи</h2>
+    return `<div id="ob-gallery-settings" class="ob-settings" ${state.settings?'data-open="true"':'inert aria-hidden="true"'}><div class="ob-settings-inner">${window.foxieGalleryPacks?.galleryBanner?.()||''}<form class="ob-settings-glass" data-g-filters><h2>Настройки галереи</h2>
       ${select('order','Сортировка',[['new','Сначала новые'],['old','Сначала старые'],['title','По названию']])}
       ${select('type','Формат',[['','Все форматы'],['Иллюстрация','Арты'],['GIF','GIF'],['Видео','Видео']])}
       ${select('access','Доступ',[['','Все работы'],['free','Бесплатные'],['paid','Платные'],['club','Клубные'],['owned','Купленные']])}
@@ -130,14 +137,20 @@
   function gallery(){
     rows=result();const list=artList();const src=S.studioDesignSlots?.['gallery.hero'];const banner=foxStudioDesignValid('gallery.hero',src)?src:A.hero;
     return `<div class="fm3-gallery ob-gallery"><div class="ob-banner"><img data-fui-image="gallery.hero" src="${foxieAppearanceBlank}" alt="FOXIE WORLD" decoding="async"></div>
-      ${window.foxieGalleryPacks?.galleryBanner?.()||''}
-      <div class="ob-intro"><h1>Мир в иллюстрациях</h1><p>Любимые героини. Новые образы.</p></div><div data-gallery-manage-mount></div>
-      <form class="ob-search" data-g-search><button type="submit" aria-label="Найти">${I('search')}</button><input type="search" name="query" aria-label="Найти иллюстрацию" placeholder="Найти иллюстрацию" value="${esc(state.q)}" maxlength="120"><button type="button" data-g-action="filters" aria-label="Настройки галереи" aria-controls="ob-gallery-settings" aria-expanded="${state.settings}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5h8m4 0h6M3 12h3m4 0h11M3 19h12m4 0h2M11 3v4M6 10v4M15 17v4"/></svg></button></form>
+      <div class="noir-ui"><div class="page">
+       <div class="ob-intro catalogTop"><h1>Галерея</h1><div data-gallery-manage-mount></div><div class="grow"></div>
+        <div class="utils">${[['search','Поиск'],['bell','Уведомления'],['bag','Корзина']].map(([key,title])=>`<button class="icon" data-g-action="global-${key}" aria-label="${title}">${icon(key)}</button>`).join('')}</div>
+       </div>
+       <div class="ob-tabs tabs" role="group" aria-label="Раздел галереи">${tabs.map(([id,label])=>`<button class="tab" type="button" data-g-action="tab" data-id="${id}" aria-pressed="${state.tab===id}"><span>${label}</span></button>`).join('')}</div>
+       <div class="filterZone">
+        <div class="ob-heroes people flex" role="group" aria-label="Героини. Удерживай портрет для множественного выбора" data-multi="${state.heroMulti}">${heroButtons()}</div>
+        <form class="flex search" data-g-search><button type="submit" aria-label="Найти">${icon('search',21)}</button><input type="search" name="query" aria-label="Поиск иллюстраций" placeholder="Поиск иллюстраций" value="${esc(state.q)}" maxlength="120"></form>
+        <button type="button" class="icon" data-g-action="filters" aria-label="Настройки галереи" aria-controls="ob-gallery-settings" aria-expanded="${state.settings}">${icon('settings')}</button>
+       </div>
+      </div></div>
       ${settingsMarkup(list)}
-      <div class="ob-tabs" role="group" aria-label="Раздел галереи">${tabs.map(([id,label])=>`<button type="button" data-g-action="tab" data-id="${id}" aria-pressed="${state.tab===id}">${label}</button>`).join('')}</div>
-      <div class="ob-heroes" role="group" aria-label="Героини. Удерживай портрет, чтобы выбрать несколько героинь" data-multi="${state.heroMulti}">${heroButtons()}</div>
       <p class="ob-personal-note"${state.tab==='personal'?'':' hidden'}>${personalWeights().some(([,w])=>w>0)?'Подборка по твоим интересам.':'Подборка FOXIE: сначала открытые работы.'}</p>
-      <div class="ob-heading"><h2>Иллюстрации</h2><div class="ob-layout" role="group" aria-label="Вид галереи">${modes.map(([id,label])=>`<button type="button" data-g-action="mode" data-id="${id}" aria-label="${label}" aria-pressed="${state.view===id}">${layoutIcon(id==='two'?2:3)}</button>`).join('')}</div></div>
+      <div class="noir-ui"><div class="spread countsHead"><h2>Иллюстрации <small data-noir-total>${rows.length}</small></h2><div class="flex tight" role="group" aria-label="Вид галереи">${modes.map(([id,label])=>`<button type="button" class="icon ${state.view===id?'glass':''}" data-g-action="mode" data-id="${id}" aria-label="${label}" aria-pressed="${state.view===id}">${icon(id)}</button>`).join('')}</div></div></div>
       <div data-g-stream class="fm3-stream ob-stream ob-${state.view}" aria-label="Работы галереи">${rows.slice(0,shown).map(tile).join('')||galleryEmpty()}</div>
       <div class="fm3-load ob-load"><button type="button" data-g-action="more" ${shown>=rows.length?'hidden':''}>Показать ещё</button><span data-g-end hidden></span></div>${foxClubPremiumCard('gallery')}</div>`;
   }
@@ -188,7 +201,7 @@
       // Preserve common cards and their decoded images; fade only removed and newly inserted cards.
       const positions=new Map([...oldCards].filter(([key,el])=>ids.has(key)).map(([key,el])=>[key,el.getBoundingClientRect()]));
       for(const anim of motion.animations)anim.cancel();motion.animations=[];
-      rows=next;shown=capacity;
+      rows=next;shown=capacity;syncSummary();
       const fragment=document.createDocumentFragment(),incoming=[];
       for(const a of first){
         const key=String(a.id);let el=oldCards.get(key);
@@ -235,13 +248,18 @@
     }
     if(k)[...document.querySelectorAll('[data-g-action]')].find(x=>x.dataset.gAction===k&&x.dataset.id===value)?.focus({preventScroll:true});
   }
+  function syncSummary(){
+    const total=app.querySelector('[data-noir-total]');
+    if(total)total.textContent=String(rows.length);
+    app.querySelector('[data-g-action=all-heroes]')?.setAttribute('aria-pressed',String(!state.hero.length));
+  }
   function switchTab(id,button){
     state.tab=id;state.access='';state.order='new';
     const page=button.closest('.ob-gallery'),feed=page?.querySelector('[data-g-stream]');
     const more=page?.querySelector('[data-g-action=more]'),note=page?.querySelector('.ob-personal-note');
     if(!feed||!more||!note){update(button);return;}
     cancelHeroMotion();
-    shown=bat;rows=result();
+    shown=bat;rows=result();syncSummary();
     // Only the results depend on the tab. Keep the decoded banner and portraits mounted.
     feed.innerHTML=rows.slice(0,shown).map(tile).join('')||galleryEmpty();
     more.hidden=shown>=rows.length;
@@ -338,7 +356,7 @@
       const screen=document.createElement('div');screen.className='fm3-view-screen';el.replaceChildren(screen);
     }
     el.showModal();
-    if(kind==='view'&&button instanceof HTMLElement&&navigator.userActivation?.isActive&&
+    if(!document.documentElement.dataset.noir&&kind==='view'&&button instanceof HTMLElement&&navigator.userActivation?.isActive&&
        document.documentElement.dataset.foxMobile2==='phone'&&!document.fullscreenElement){
       const screen=el.firstElementChild;
       if(screen?.requestFullscreen)void screen.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
@@ -449,6 +467,15 @@
   function applyClean(animate=false,fromTouch=false){
     if(!session||!overlay?.open)return;
     const stage=overlay.querySelector('.fm3-stage');
+    const modal=!!(stage?.querySelector('img,[data-pack-photo]')&&!stage.querySelector('video,.fm3-lock')&&document.documentElement.dataset.noir);
+    overlay.classList.toggle('noir-viewer',modal);
+    const header=overlay.querySelector('.fm3-view-head');
+    if(modal&&header&&!header.querySelector('.noir-title')){
+      const title=document.createElement('strong');
+      title.className='noir-title';
+      title.textContent=overlay.querySelector('#fm3-dialog-title')?.textContent||'';
+      header.prepend(title);
+    }
     if(session.clean&&overlay.contains(document.activeElement)&&document.activeElement!==stage){
       if(fromTouch)document.activeElement?.blur();else stage?.focus({preventScroll:true});
     }
@@ -557,10 +584,15 @@
     const b=e.target.closest('.fm3-gallery [data-g-action], .fm3-dialog [data-g-action]');
     if(!b||(!active()&&!(overlay?.open&&overlay.contains(b)&&['dismiss','fullscreen'].includes(b.dataset.gAction))))return;
     const {gAction:k,id}=b.dataset;
+    if(k==='global-search')return go('search');
+    if(k==='global-bell')return notifications();
+    if(k==='global-bag')return go('cart');
+    if(k==='save-art')return window.foxieSavedAccount?.toggle('art',id,b);
     if(k==='mode'&&modes.some(m=>m[0]===id)){state.view=id;try{localStorage.setItem('foxie-gallery-columns',id)}catch{}update(b,true);}
     else if(k==='tab'&&tabs.some(t=>t[0]===id))switchTab(id,b);
     else if(k==='bundle'){go('product-'+id);}
     else if(k==='reset-settings'){const f=b.closest('form');for(const name of ['type','access','collection','tag'])f.elements[name].value='';f.elements.order.value='new';}
+    else if(k==='all-heroes'){if(state.hero.length){setSingleHero('');update(b,true);}}
     else if(k==='hero'){switchHero(id,e.shiftKey||e.ctrlKey||e.metaKey);}
     else if(k==='collection'){state[k]=state[k]===id?'':id;update(b);}
     else if(k==='filters')toggleSettings();
@@ -664,7 +696,7 @@
       const ids=result().filter(a=>!bundle(a)&&!isPack(a)).map(a=>a.id);
       if(!ids.includes(session.id))ids.unshift(session.id);
       if(ids.length!==session.queue.length||ids.some((id,i)=>id!==session.queue[i])){session.queue=ids;draw();}
-      rows=result();
+      rows=result();syncSummary();
       return;
     }
     update(null,true);

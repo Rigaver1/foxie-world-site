@@ -12,7 +12,7 @@
     "./app/styles/manga.css?v=routes1"
   ],
   "characters": [
-    "./app/pages/characters.js?v=stableFeed2",
+    "./app/pages/characters.js?v=stableFeedNoir21b",
     "./app/styles/characters.css?v=routes1"
   ],
   "search": [
@@ -39,35 +39,35 @@
     "./foxie-studio-news.css?v=1",
     "./foxie-studio-shell.css?v=3",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=stableFeed2",
-    "./foxie-video.js?v=stableFeed2"
+    "./foxie-gallery-packs.js?v=noir21b",
+    "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "home": [
     "./app/pages/home.js?v=routes1",
-    "./foxie-living-feed-experience5.js?v=stableFeed2",
+    "./foxie-living-feed-experience5.js?v=stableFeedNoir21b",
     "./app/styles/home.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=stableFeed2",
-    "./foxie-video.js?v=stableFeed2"
+    "./foxie-gallery-packs.js?v=noir21b",
+    "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "gallery": [
-    "./app/pages/gallery.js?v=stableFeed2",
+    "./app/pages/gallery.js?v=noir21b",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=stableFeed2",
-    "./foxie-video.js?v=stableFeed2"
+    "./foxie-gallery-packs.js?v=noir21b",
+    "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "club": [
     "./app/pages/club.js?v=steady1",
     "./app/styles/club.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=stableFeed2",
-    "./foxie-video.js?v=stableFeed2"
+    "./foxie-gallery-packs.js?v=noir21b",
+    "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "feed": [
-    "./app/pages/feed.js?v=stableFeed3",
-    "./app/pages/feed-midnight.js?v=stableFeed2",
-    "./foxie-living-feed-experience5.js?v=stableFeed2",
-    "./app/styles/feed.css?v=stableFeed2",
+    "./app/pages/feed.js?v=noir21b",
+    "./app/pages/feed-midnight.js?v=noir21b",
+    "./foxie-living-feed-experience5.js?v=stableFeedNoir21b",
+    "./app/styles/feed.css?v=stableFeedNoir21b",
     "./app/styles/timeline.css?v=stableFeed3"
   ],
   "manage": [
