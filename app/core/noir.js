@@ -598,7 +598,7 @@ refresh();
 // Keep server media, locks and engagement controls mounted while grouping text.
 function syncTimeline(){
  const stream=document.querySelector('#lf2 .lf-stream');
- if(!stream){offer.remove();return}
+ if(!stream||route()!=='feed'||!root.hasAttribute('data-noir')){offer.remove();return}
  for(const post of stream.querySelectorAll(':scope > article.lf-post:not(.lf-type-manga):not(.noir-tweet)')){
   const copy=post.querySelector(':scope > .lf-copy');
   const media=post.querySelector(':scope > .lf-media,:scope > .pack-feed-cover,:scope > .lf-collection-grid');
@@ -631,6 +631,7 @@ function syncTimeline(){
 const smallRail=matchMedia('(max-width:915px)');
 const offer=document.createElement('aside');
 offer.setAttribute('aria-label','Foxy Club');
+offer.setAttribute('data-noir-feed-offer','');
 const offerRoot=offer.attachShadow({mode:'open'});
 offerRoot.innerHTML='<style>'+styles+':host{display:block;position:relative;inset:auto;z-index:auto;pointer-events:auto;width:100%;height:auto}</style><div class="clubAccents color"><div class="mobileOffer"></div></div>';
 const offerBox=offerRoot.querySelector('.mobileOffer');
@@ -643,6 +644,7 @@ const appNode=document.getElementById('app');
 if(appNode)new MutationObserver(syncTimeline).observe(appNode,{childList:true,subtree:true});
 new MutationObserver(()=>{offerDirty=true;syncTimeline()}).observe($('#membership'),{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','src']});
 smallRail.addEventListener('change',syncTimeline);
+for(const event of ['foxie:feed-layout','hashchange','pageshow'])addEventListener(event,syncTimeline);
 syncTimeline();
 
 })();
