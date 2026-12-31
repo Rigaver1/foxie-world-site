@@ -57,7 +57,7 @@ function royalePage(mobile=false){
  const verify=label=>`<button class="nc-link" data-fc-check>${label}</button>`;
  return `<div class="${mobile?'fc2':'fc'} royale-host nc-shell"><div class="royale fc26 nc-club" aria-label="Foxy Club">
  <div class="nc-title"><h1>Foxy Club</h1></div><div class="nc-page">
- <section class="nc-hero"><img src="${fcImages[0]}" alt=""><div><h2>${window.foxNoirView?.ic('crown',28)||I('crown')} Foxy Club</h2><p>От ${money(foxClubPlans[0].price)} за 30 дней через VK Donut. Наборы магазина продаются отдельно.</p>
+ <section class="nc-hero"><img src="./assets/noir/club-cover.webp" alt=""><div><h2>${window.foxNoirView?.ic('crown',28)||I('crown')} Foxy Club</h2><p>От ${money(foxClubPlans[0].price)} за 30 дней через VK Donut. Наборы магазина продаются отдельно.</p>
  ${active?'<a class="nc-btn nc-gold" href="#club-member">Мой уровень · '+fcNames[level]+'</a>':'<button class="nc-btn nc-gold" data-roy="pick" data-key="BASIC">Посмотреть состав</button>'}</div></section>
  <section id="fxPlans" tabindex="-1"><div class="nc-spread nc-block"><h2>Уровни подписки</h2><button class="nc-link" data-fc-compare>Сравнить</button></div>${royalePlans()}${royaleCompare(route()==='club-compare')}
  <div class="nc-access">${verify('Уже есть подписка в VK Donut?')}</div></section>

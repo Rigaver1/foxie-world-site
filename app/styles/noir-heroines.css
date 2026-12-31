@@ -38,3 +38,5 @@ html[data-noir],html[data-noir] body{overflow-x:clip!important}
  html[data-noir] body>main#app,html[data-noir] body>footer{width:100%!important;max-width:100vw!important;margin-inline:0!important}
  html[data-noir] body main#app .ob-gallery{width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:clip!important}
 }
+/* Last cascade in 2.1 uses true black cards. */
+html:root[data-noir] body main#app#app .nh-roster .who{background:#000!important;background-image:none!important;box-shadow:none!important;border-radius:16px!important}

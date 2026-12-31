@@ -126,7 +126,7 @@
   const layoutIcon=n=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">${Array.from({length:n},(_,i)=>`<rect x="${3+i*18/n}" y="4" width="${18/n-2}" height="16" rx="1.5" fill="currentColor"/>`).join('')}</svg>`;
   function settingsMarkup(list){
     const choices=facets([...list,...bundleList()],collection);
-    return `<div id="ob-gallery-settings" class="ob-settings" ${state.settings?'data-open="true"':'inert aria-hidden="true"'}><div class="ob-settings-inner">${window.foxieGalleryPacks?.galleryBanner?.()||''}<form class="ob-settings-glass" data-g-filters><h2>Настройки галереи</h2>
+    return `<div id="ob-gallery-settings" class="ob-settings" ${state.settings?'data-open="true"':'inert aria-hidden="true"'}><div class="ob-settings-inner"><form class="ob-settings-glass" data-g-filters><h2>Настройки галереи</h2>
       ${select('order','Сортировка',[['new','Сначала новые'],['old','Сначала старые'],['title','По названию']])}
       ${select('type','Формат',[['','Все форматы'],['Иллюстрация','Арты'],['GIF','GIF'],['Видео','Видео']])}
       ${select('access','Доступ',[['','Все работы'],['free','Бесплатные'],['paid','Платные'],['club','Клубные'],['owned','Купленные']])}
@@ -137,7 +137,7 @@
   function gallery(){
     rows=result();const list=artList();const src=S.studioDesignSlots?.['gallery.hero'];const banner=foxStudioDesignValid('gallery.hero',src)?src:A.hero;
     return `<div class="fm3-gallery ob-gallery"><div class="ob-banner"><img data-fui-image="gallery.hero" src="${foxieAppearanceBlank}" alt="FOXIE WORLD" decoding="async"></div>
-      <div class="noir-ui"><div class="page">
+      ${window.foxieGalleryPacks?.galleryBanner?.()||''}<div class="noir-ui"><div class="page">
        <div class="ob-intro catalogTop"><h1>Галерея</h1><div data-gallery-manage-mount></div><div class="grow"></div>
         <div class="utils">${[['search','Поиск'],['bell','Уведомления'],['bag','Корзина']].map(([key,title])=>`<button class="icon" data-g-action="global-${key}" aria-label="${title}">${icon(key)}</button>`).join('')}</div>
        </div>
@@ -585,7 +585,7 @@
     if(!b||(!active()&&!(overlay?.open&&overlay.contains(b)&&['dismiss','fullscreen'].includes(b.dataset.gAction))))return;
     const {gAction:k,id}=b.dataset;
     if(k==='global-search')return go('search');
-    if(k==='global-bell')return notifications();
+    if(k==='global-bell')return go('info-notifications');
     if(k==='global-bag')return go('cart');
     if(k==='save-art')return window.foxieSavedAccount?.toggle('art',id,b);
     if(k==='mode'&&modes.some(m=>m[0]===id)){state.view=id;try{localStorage.setItem('foxie-gallery-columns',id)}catch{}update(b,true);}

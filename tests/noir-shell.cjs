@@ -40,15 +40,15 @@ const origin='https://miafan.ru',root=path.resolve(__dirname,'..');
    await page.locator('#noir-shell .fold').waitFor({state:'detached'});
    await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
    await page.locator('#noir-shell #mobileHead [data-a=menu]').click();
-   await page.locator('#fm2-menu[open]').waitFor();
+   await page.locator('#noir-shell #noir-menu[open]').waitFor();
    await page.keyboard.press('Escape');
-   await page.locator('#fm2-menu[open]').waitFor({state:'detached'});
+   await page.locator('#noir-shell #noir-menu[open]').waitFor({state:'detached'});
   }
  }
  await link('menu',false).click();
- await page.locator('#f26-menu[open]').waitFor();
+ await page.locator('#noir-shell #noir-menu[open]').waitFor();
  await page.keyboard.press('Escape');
- await page.locator('#f26-menu[open]').waitFor({state:'detached'});
+ await page.locator('#noir-shell #noir-menu[open]').waitFor({state:'detached'});
  await link('home',false).click();
  await page.waitForURL('**/#feed');
  await page.locator('#lf2').waitFor();
@@ -62,6 +62,23 @@ const origin='https://miafan.ru',root=path.resolve(__dirname,'..');
  await page.goBack();
  await page.waitForURL('**/#gallery');
  await page.locator('#noir-shell .left [data-a=gallery][aria-current]').waitFor();
+ // Exercise every drawer action via visible controls (never set hash to fake the click).
+ for(const width of [390,1366]){
+  await page.setViewportSize({width,height:844});
+  const open=()=>page.locator('#noir-shell '+(width<=760?'#mobileHead':'.left')+' [data-a=menu]').click();
+  const drawer=page.locator('#noir-shell #noir-menu');
+  await open();await drawer.waitFor();await shot('Drawer-'+width);
+  assert.equal(await drawer.locator('[data-a=studio]').isVisible(),false);
+  await page.keyboard.press('Escape');
+  for(const name of ['profile','characters','profile-library','profile-favorites','profile-reading','info-notifications','profile-settings','info-about','info-support','info-rules','info-privacy']){
+   await open();await drawer.locator('[data-a="'+name+'"]').click();
+   await page.waitForURL('**/#'+name);await drawer.waitFor({state:'hidden'});
+   await page.waitForFunction(()=>document.querySelector('#app')?.innerText.trim().length>0);
+   assert.equal(await page.locator('html').getAttribute('data-noir')!==null,true);
+   console.log('PASS menu',width,name);
+  }
+  await open();await drawer.locator('[data-a=close-menu]').click();await drawer.waitFor({state:'hidden'});
+ }
  await page.route('**/app/styles/noir.css*',r=>r.abort());
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('body>header').waitFor();
