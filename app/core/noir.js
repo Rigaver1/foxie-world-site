@@ -360,7 +360,7 @@ const $=selector=>shadow.querySelector(selector);
 const menu=[
  ['home','Лента','home'],['gallery','Галерея','gallery'],['manga','Манга','book'],['characters','Героини','people'],
  ['club','Foxy Club','crown'],['shop','Магазин','cart'],['profile-library','Библиотека','library'],
- ['profile-favorites','Избранное','save'],['games','Игры','feed'],['studio','FOXIE Studio','studio'],['menu','Ещё','dots']
+ ['profile-favorites','Избранное','save'],['studio','FOXIE Studio','studio'],['menu','Ещё','dots']
 ];
 const utilities=`<button class="icon" data-a="search" aria-label="Поиск">${ic('search')}</button>
  <button class="icon" data-a="notifications" aria-label="Уведомления">${ic('bell')}</button>
@@ -407,7 +407,7 @@ function measure(){
  root.style.setProperty('--noir-x',x+'px');
 }
 // These controls are owned by the account module, including the second Studio role check.
-const entries={games:'#navlinks .miaGame101:not([hidden])',studio:'#navlinks [data-foxie-account-entry="studio"]:not([hidden])'};
+const entries={studio:'#navlinks [data-foxie-account-entry="studio"]:not([hidden])'};
 function syncEntries(){
  for(const [key,selector] of Object.entries(entries)){
   const source=document.querySelector(selector);
@@ -439,7 +439,7 @@ function updateRail(){
   samples.replaceChildren();
   for(const hero of rows){
    const button=document.createElement('button'),img=new Image(),label=document.createElement('span');
-   button.dataset.a='club';img.src=roster.image(hero.portrait||hero.avatar);img.alt='';label.textContent=hero.name;
+   button.dataset.a='hero-'+hero.id;img.src=roster.image(hero.portrait||hero.avatar);img.alt='';label.textContent=hero.name;
    button.append(img,label);samples.append(button);
   }
   samples.hidden=!rows.length;
@@ -486,7 +486,7 @@ function refresh(){
  const active=/^(post-|feed)/.test(key)?'home':/^(gallery|art-|video-|collection-)/.test(key)?'gallery':
   /^(shop|cart|product-|fox-order)/.test(key)?'shop':/^(characters|hero-)/.test(key)?'characters':
   key.startsWith('club')?'club':key;
- const wide=['gallery','characters','club','shop','profile-library'].includes(active);
+ const wide=!key.startsWith('hero-')&&['gallery','characters','club','shop','profile-library'].includes(active);
  frame.classList.toggle('wideMode',wide);frame.classList.toggle('catalog',key==='gallery'||!wide);
  for(const el of shadow.querySelectorAll('.navItem,.account')){
   const selected=el.dataset.a===active;

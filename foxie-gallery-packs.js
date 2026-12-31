@@ -383,7 +383,7 @@ function sync(){
   const h=shell.querySelector('h1');if(h)h.after(bar);else shell.prepend(bar);
  }
  if(r==='club'||r==='club-compare'){refresh();return;}
- if(r==='gallery'||r==='feed'){root.querySelector('[data-pack-route]')?.remove();if(!cache||!stamp)refresh();return;}
+ if(r==='gallery'||r==='feed'||r.startsWith('hero-')){root.querySelector('[data-pack-route]')?.remove();if(!cache||!stamp)refresh();return;}
  if(r!=='home'){root.querySelector('[data-pack-route]')?.remove();return;}
  if(!cache){refresh();return;}
  const old=root.querySelector('[data-pack-route]'),mark=r+':'+stamp;
@@ -524,6 +524,7 @@ function refresh(force=false){
   if(!changed)for(const item of next)paintFeedHeart(item.id,item);
   if(changed&&['gallery','club','club-compare'].includes(route()))window.fm2Gallery?.refreshStudio?.();
   if(changed&&route()==='feed')window.foxieLivingFeed?.serverRefresh?.();
+  if(changed&&route().startsWith('hero-'))window.foxNoirHeroes?.refresh();
  }).catch(()=>{
   clearTimeout(retryTimer);
   if(failures<2&&navigator.onLine)retryTimer=setTimeout(()=>{

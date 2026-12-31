@@ -12,7 +12,8 @@
     "./app/styles/manga.css?v=routes1"
   ],
   "characters": [
-    "./app/pages/characters.js?v=stableFeedNoir21b",
+    "./app/pages/characters.js?v=noir21c",
+    "./app/pages/noir-heroines.js?v=noir21c",
     "./app/styles/characters.css?v=routes1"
   ],
   "search": [
@@ -39,34 +40,34 @@
     "./foxie-studio-news.css?v=1",
     "./foxie-studio-shell.css?v=3",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=noir21b",
+    "./foxie-gallery-packs.js?v=noir21c",
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "home": [
     "./app/pages/home.js?v=routes1",
-    "./foxie-living-feed-experience5.js?v=stableFeedNoir21b",
+    "./foxie-living-feed-experience5.js?v=noir21c",
     "./app/styles/home.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=noir21b",
+    "./foxie-gallery-packs.js?v=noir21c",
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "gallery": [
     "./app/pages/gallery.js?v=noir21b",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=noir21b",
+    "./foxie-gallery-packs.js?v=noir21c",
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "club": [
     "./app/pages/club.js?v=steady1",
     "./app/styles/club.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=noir21b",
+    "./foxie-gallery-packs.js?v=noir21c",
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "feed": [
     "./app/pages/feed.js?v=noir21b",
     "./app/pages/feed-midnight.js?v=noir21b",
-    "./foxie-living-feed-experience5.js?v=stableFeedNoir21b",
+    "./foxie-living-feed-experience5.js?v=noir21c",
     "./app/styles/feed.css?v=stableFeedNoir21b",
     "./app/styles/timeline.css?v=stableFeed3"
   ],
@@ -84,7 +85,7 @@
     if (key === 'admin') return ['studio'];
     if (key === 'feed' || key.startsWith('post-')) return ['gallery','feed'];
     if (/^(gallery|art-|studio-art-|collection-|video-)/.test(key)) return ['gallery'];
-    if (/^(characters|hero-)/.test(key)) return ['gallery','characters'];
+    if (/^(characters|hero-)/.test(key)) return ['gallery','feed','characters'];
     if (/^(shop|cart|product-|fox-order)/.test(key)) return ['shop'];
     if (/^(chapter-|series-|manga|kiri)/.test(key)) return ['manga'];
     if (/^club(?:-|$)/.test(key)) return ['gallery','club'];
