@@ -476,3 +476,38 @@ html:root[data-noir] body main#app#app .ob-gallery .fm3-tile .pack-gallery-label
  html:root[data-noir] body main#app#app .ob-gallery>.pack-midnight{width:calc(100% - 32px)!important;margin:12px 16px 0!important}
 }
 @media(max-width:380px){html:root[data-noir] body main#app#app #lf2 article.lf-post{padding-inline:12px!important}}
+
+/* Noir 2.1 timeline. Preserve server-owned media and interaction states. */
+html:root[data-noir] body main#app#app #lf2 article.noir-tweet{
+ --avatar:43px;--row:53px;--copy-top:12px;--copy-bottom:14px;--leading:1.45;
+ gap:0!important;padding:20px var(--n-space) 1px!important;
+}
+html:root[data-noir] body main#app#app #lf2 article.noir-tweet :is(.lf-author,.lf-editorial-head){
+ min-height:44px!important;gap:11px!important;
+}
+html:root[data-noir] body main#app#app #lf2 .noir-tweet .lf-author .noir-author-image{
+ width:var(--avatar)!important;height:var(--avatar)!important;flex:none!important;
+}
+html:root[data-noir] body main#app#app #lf2 .noir-tweet .lf-author b{font-size:16px!important;line-height:22px!important}
+html:root[data-noir] body main#app#app #lf2 .noir-tweet .noir-caption{
+ order:1!important;margin:var(--copy-top) 0 var(--copy-bottom)!important;overflow-wrap:anywhere;text-align:left;
+}
+html:root[data-noir] body main#app#app #lf2 .noir-caption :is(h3,p){
+ font:400 15px/var(--leading) var(--n-font)!important;margin:0!important;padding:0!important;letter-spacing:normal!important;color:#e7e9ea!important;white-space:pre-line;
+}
+html:root[data-noir] body main#app#app #lf2 .noir-tweet>:is(.lf-media,.pack-feed-cover,.lf-collection-grid){
+ order:2!important;margin:0!important;border-radius:17px!important;box-sizing:border-box!important;
+}
+html:root[data-noir] body main#app#app #lf2 .noir-tweet .lf-actions{
+ min-height:var(--row)!important;align-items:center!important;gap:8px!important;flex-wrap:wrap!important;
+}
+#lf2 .noir-tweet .lf-engage-comments[aria-label] .lf-engage-label{display:none!important}
+@media(max-width:600px){
+ html:root[data-noir] body main#app#app #lf2 article.noir-tweet{
+  --n-space:16px;--avatar:39px;--row:49px;--copy-top:10px;--copy-bottom:12px;--leading:21px;padding:16px var(--n-space) 0!important;
+ }
+ html:root[data-noir] body main#app#app #lf2 article.noir-tweet :is(.lf-author,.lf-editorial-head){min-height:42px!important}
+ html:root[data-noir] body main#app#app #lf2 .noir-tweet .lf-author b{font-size:15px!important;line-height:20px!important}
+ html:root[data-noir] body main#app#app #lf2 .noir-tweet .lf-author small{font-size:12px!important}
+}
+@media(max-width:380px){html:root[data-noir] body main#app#app #lf2 article.noir-tweet{--n-space:12px}}

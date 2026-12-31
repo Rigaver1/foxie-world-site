@@ -65,7 +65,7 @@
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "feed": [
-    "./app/pages/feed.js?v=noir21b",
+    "./app/pages/feed.js?v=noir21feed3",
     "./app/pages/feed-midnight.js?v=noir21b",
     "./foxie-living-feed-experience5.js?v=noir21c",
     "./app/styles/feed.css?v=stableFeedNoir21b",

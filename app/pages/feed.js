@@ -247,7 +247,10 @@ function syncStream(reveal=false){
   node.remove();
   changed=true;
  }
- let at=stream.firstElementChild;
+ // Inline Noir decorations are not feed records. Keep them out of the
+ // reconciliation cursor, so existing posts stay mounted during refresh.
+ const skipDecoration=node=>node?.matches('[data-noir-feed-offer]')?node.nextElementSibling:node;
+ let at=skipDecoration(stream.firstElementChild);
  for(const item of visible){
   const old=prev.get(item.id),before=rendered.get(item.id),html=renderCard(item);
   let node=old;
@@ -257,19 +260,23 @@ function syncStream(reveal=false){
    const next=t.content.firstElementChild;
    if(!old||!item.galleryPack||!updateReaction(old,before,next)){
     node=next;
-    if(old===at)at=at.nextElementSibling;
+    if(old===at)at=skipDecoration(at.nextElementSibling);
     old?.remove();
     changed=true;
    }
   }
   if(!node)continue;
   if(node!==at){stream.insertBefore(node,at);changed=true;}
-  at=node.nextElementSibling;
+  at=skipDecoration(node.nextElementSibling);
  }
  if(!visible.length){
+  stream.querySelector(':scope > [data-noir-feed-offer]')?.remove();
   const empty=emptyStream();
   if(!!empty!==!!stream.firstElementChild)stream.innerHTML=empty;
  }
+ // Place the decorative card before measuring the scroll anchor, not in
+ // a later MutationObserver tick that could move the reading position.
+ window.dispatchEvent(new Event('foxie:feed-layout'));
  const footer=root().querySelector('.lf-end'),next=end();
  if(footerMarkup!==next){footerMarkup=next;footer.innerHTML=next;changed=true;}
  if(changed)connect();
