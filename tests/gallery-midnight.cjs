@@ -36,12 +36,12 @@ async function check(browser,width){
  });
  await page.goto(origin+'/#gallery',{waitUntil:'domcontentloaded'});
  const hero=page.locator('.pack-midnight');
- await page.locator('[data-g-action=filters]').click();await hero.waitFor();
+ await hero.waitFor();
  await page.waitForSelector('#foxie-startup',{state:'hidden',timeout:15000});
  assert.equal(await hero.count(),1);
  assert.equal(await hero.getAttribute('data-popen'),latest.id);
  assert.match(await hero.innerText(),/19 артов · 2 видео/);
- assert(await hero.evaluate(e=>e.closest('.ob-settings-inner')!==null&&e.getBoundingClientRect().right<=innerWidth));
+ assert(await hero.evaluate(e=>e.nextElementSibling.matches('.ob-intro')&&e.getBoundingClientRect().right<=innerWidth));
  await hero.click();
  await page.waitForSelector('.fm3-collection-view[open] .fm3-stage img');
  assert.equal(opened,latest.id);

@@ -13,14 +13,14 @@ function foxSearchPage() {
  const app=document.getElementById('app'), isSearch=()=>location.hash==='#search';
  if(!app)return;
  const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i, CURSOR=/^[\w-]{1,160}$/;
- const labels={hero:'Героини',art:'Иллюстрации',set:'Наборы',news:'Публикации'};
+ const labels={hero:'Героини',art:'Иллюстрации',set:'Коллекции'};
  const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
  const clean=(v,max=200)=>typeof v==='string'?v.trim().slice(0,max):'';
  const normalize=v=>clean(v,1400).toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/\s+/g,' ');
  const dateOK=v=>Number.isFinite(Date.parse(v))&&Date.parse(v)<=Date.now();
  const make=(key,kind,name,text,target)=>({key,kind,name,text,target});
  const heroineNames=Object.fromEntries(heroes.map(h=>[h[1],h[0]]));
- const local=()=>foxShownHeroes.map(h=>make('hero:'+h[1],'hero',h[0],FoxRoster.rows.find(r=>r.id===h[1])?.bio||'', 'hero-'+h[1]));
+ const local=heroes.map((h,i)=>make('hero:'+h[1],'hero',h[0],foxHeroTraits[i]?.[0]||'','hero-'+h[1]));
  const server=()=>window.foxieStudioPublic;
  const base='https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-studio-art/';
  const manga=()=>window.foxieMangaPublic;
@@ -30,10 +30,6 @@ function foxSearchPage() {
   if(!UUID.test(key||'')||!dateOK(row.publishedAt)||!name)return null;
   const heroines=(Array.isArray(row.heroIds)?row.heroIds:[]).slice(0,8).map(k=>heroineNames[k]||'');
   return make('art:'+key.toLowerCase(),'art',name,[...heroines,clean(row.body,900)].filter(Boolean).join(' · '),'studio-art-'+key.toLowerCase());
- }
- function news(row){
-  if(row?.type!=='news'||!UUID.test(row.feedId||'')||!dateOK(row.publishedAt)||!clean(row.title,120))return null;
-  return make('news:'+row.feedId,'news',clean(row.title,120),clean(row.body,900),'feed');
  }
  function chapter(row){
   const c=window.foxieMangaPublication?.chapter(row);
@@ -54,7 +50,7 @@ function foxSearchPage() {
    if(!response.ok)throw Error('collections');return response.json();
   }),collection),
   art:model(c=>server()?.active()?server().list('gallery',c):null,art),
-  feedArt:model(c=>server()?.active()?server().livingFeed(c):null,row=>row.type==='news'?news(row):art(row)),
+  feedArt:model(c=>server()?.active()?server().livingFeed(c):null,art),
 
   // Only live server sets; no demo products or collections enter the results.
   set:model(c=>server()?.shopSetsActive?.()?fetch(base+'shop/sets'+(c?'?'+new URLSearchParams({after:c}):''),{
@@ -63,7 +59,7 @@ function foxSearchPage() {
  };
  const remoteKeys=Object.keys(sources);
  let value='', filter='all', resultLimit=30, topStamp='', mount=null, pendingEntry=false, reader=null, poll=0;
- const activeKeys=()=>filter==='all'?remoteKeys:['art','news'].includes(filter)?(filter==='art'?['art','feedArt']:['feedArt']):filter==='set'?['set','packs']:remoteKeys.includes(filter)?[filter]:[];
+ const activeKeys=()=>filter==='all'?remoteKeys:filter==='art'?['art','feedArt']:filter==='set'?['set','packs']:remoteKeys.includes(filter)?[filter]:[];
  const clearCache=s=>{++s.version;s.rows.clear();s.cursor=null;s.seen.clear();s.phase='idle';s.last=0;};
  function loaderKeys(force=false){
   if(!isSearch()||!normalize(value)||!cfg())return;
@@ -108,7 +104,7 @@ function foxSearchPage() {
  }
  function resultList(){
   const q=normalize(value), tokens=q.split(' ').filter(Boolean);
-  const known=new Map(local().map(x=>[x.key,x]));
+  const known=new Map((matchMedia("(min-width:941px)").matches?[]:local).map(x=>[x.key,x]));
   for(const key of remoteKeys)for(const x of sources[key].rows.values())if(!known.has(x.key))known.set(x.key,x);
   return [...known.values()]
    .filter(x=>filter==='all'||x.kind===filter)
@@ -133,11 +129,7 @@ function foxSearchPage() {
   result.replaceChildren();
   if(!query){
    result.setAttribute('aria-busy','false');
-   if(filter==='all'||filter==='hero'){
-    const block=node('section',null,'nc-search-heroes');block.append(node('h2','Героини FOXIE'));
-    for(const x of local()){const a=node('a',x.name,'nc-search-hero');a.href='#'+x.target;block.append(a);}
-    result.append(block);
-   }else result.append(node('p','Введи название или имя героини.','empty'));
+   result.append(node('p','Введи название иллюстрации, главы или имя героини.','empty'));
    if(recent.length){
     const box=node('section',null,'fxs-recent');box.append(node('h2','Недавние запросы'));
     recent.forEach(q=>box.append(button(q,()=>{mount.input.value=q;apply(q);mount.input.focus();})));
@@ -153,12 +145,12 @@ function foxSearchPage() {
   if(rows.length){
    const list=node('ul',null,'fxs-results');
    for(const x of rows.slice(0,resultLimit)){
-    const li=node('li'), hit=node(['chapter','news'].includes(x.kind)?'button':'a',null,'fxs-hit');
+    const li=node('li'), hit=node(x.kind==='chapter'?'button':'a',null,'fxs-hit');
     if(x.packId){hit.href='/?collection='+x.packId+'#gallery';hit.dataset.popen=x.packId;}
     else if(hit instanceof HTMLAnchorElement)hit.href='#'+x.target;else hit.type='button';
     hit.dataset.foxSearchFocus=x.key;
     hit.append(node('strong',x.name),node('small',x.packId?'Коллекция галереи':x.kind==='set'?'Набор магазина':labels[x.kind]+(x.kind==='chapter'?' · '+x.text:'')));
-    hit.addEventListener('click',()=>{foxSearchRemember(value);if(x.kind==='chapter')openReader(x.target,hit);if(x.kind==='news')window.foxNoirView?.openPublishedPost(x.key.slice(5));});
+    hit.addEventListener('click',()=>{foxSearchRemember(value);if(x.kind==='chapter')openReader(x.target,hit);});
     li.append(hit);list.append(li);
    }
    result.append(list);
@@ -203,22 +195,28 @@ function foxSearchPage() {
   const host=app.querySelector('[data-fox-public-search]');if(!host||host===mount?.host)return;
   const form=node('form',null,'fxs-form'), input=node('input');input.id='fox-search';input.maxLength=100;input.type='search';input.autocomplete='off';input.placeholder='Героиня, история или иллюстрация';input.value=value;
   input.setAttribute('aria-label','Поиск FOXIE');
-  const tabs=node('div',null,'nc-tabs nc-search-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Раздел поиска');
-  for(const [key,label] of [['all','Все'],...Object.entries(labels)]){
-   const b=button(label,()=>{filter=key;resultLimit=30;for(const el of tabs.children)el.setAttribute('aria-pressed',String(el===b));apply(input.value);});b.setAttribute('aria-pressed',String(key===filter));tabs.append(b);
-  }
-  const submit=node('button','Найти','fxs-button');submit.type='submit';form.append(input,submit);
+  const select=node('select');select.setAttribute('aria-label','Раздел поиска');
+  for(const [key,label] of [['all','Все'],...Object.entries(labels)]){const opt=node('option',label);opt.value=key;if(key==='hero')opt.hidden=matchMedia('(min-width:941px)').matches;select.append(opt);}
+  if(filter==='hero'&&matchMedia('(min-width:941px)').matches)filter='all';
+  select.value=filter;
+  const submit=node('button','Найти','fxs-button');submit.type='submit';form.append(input,select,submit);
   const result=node('div',null,'fxs-content');
-  const head=node('header',null,'nc-title nc-personal-title');head.append(button('←',closeSearch,'back'),node('h1','Поиск'));
-  host.append(head,form,tabs,result);
-  mount={host,form,input,result};topStamp='';
+  host.append(button('← Назад',closeSearch,'back'),form,result);
+  mount={host,form,input,select,result};topStamp='';
   input.addEventListener('input',()=>apply(input.value));
+  select.addEventListener('change',()=>{filter=select.value;resultLimit=30;apply(input.value);});
   form.addEventListener('submit',e=>{e.preventDefault();foxSearchRemember(input.value);apply(input.value);});
   input.focus({preventScroll:true});apply(value);
  }
- addEventListener('foxie:roster-updated',()=>{topStamp='';draw();});
+ matchMedia('(min-width:941px)').addEventListener('change',()=>{
+   if(!isSearch())return;
+   const opt=app.querySelector('.fxs-form option[value=hero]');
+   if(opt)opt.hidden=matchMedia('(min-width:941px)').matches;
+   if(opt?.hidden&&filter==='hero'){filter='all';opt.parentElement.value='all';}
+   draw();
+ });
  const oldPage=foxSearchPage;foxSearchPage=function(){
-  return location.origin==='https://miafan.ru'?'<section class="fxs-search nc-search-page" data-fox-public-search></section>':oldPage();
+  return location.origin==='https://miafan.ru'?page('Найди что-то своё','Героини, иллюстрации, манга и коллекции FOXIE.','<section class="fxs-search" data-fox-public-search></section>'):oldPage();
  };
  document.addEventListener('click',e=>{
   if(!isSearch()&&e.target.closest('body > header [data-icon=search]'))pendingEntry=true;

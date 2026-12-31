@@ -33,7 +33,7 @@ function mount(){
    const mn=midnightFeed(labels);
    feed.classList.add('mn');
    feed.style.setProperty('--mn',mn.tone);
-   bar.querySelector('#noir-tools').insertAdjacentHTML('beforeend',mn.banner);
+   bar.insertAdjacentHTML('beforebegin',mn.banner);
    bar.querySelector('.lf-feed-toolbar-top').insertAdjacentHTML('afterend',mn.strip);
    const active=bar.querySelector('.mn-strip [aria-pressed=true]');
    if(active)active.parentElement.scrollLeft=active.offsetLeft-active.parentElement.offsetLeft-50;

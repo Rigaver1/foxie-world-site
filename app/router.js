@@ -4,7 +4,7 @@
   'use strict';
   const pages = {
   "shop": [
-    "./app/pages/shop.js?v=noir21d",
+    "./app/pages/shop.js?v=routes1",
     "./app/styles/shop.css?v=routes1"
   ],
   "manga": [
@@ -12,18 +12,17 @@
     "./app/styles/manga.css?v=routes1"
   ],
   "characters": [
-    "./app/pages/characters.js?v=noir21c",
-    "./app/pages/noir-heroines.js?v=noir21c",
+    "./app/pages/characters.js?v=stableFeed2",
     "./app/styles/characters.css?v=routes1"
   ],
   "search": [
-    "./app/pages/search.js?v=noir21e"
+    "./app/pages/search.js?v=desk2"
   ],
   "info": [
-    "./app/pages/info.js?v=noir21e"
+    "./app/pages/info.js?v=routes1"
   ],
   "profile": [
-    "./app/pages/profile.js?v=noir21e",
+    "./app/pages/profile.js?v=routes1",
     "./app/styles/profile.css?v=routes1"
   ],
   "studio": [
@@ -40,35 +39,35 @@
     "./foxie-studio-news.css?v=1",
     "./foxie-studio-shell.css?v=3",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=noir21c",
-    "./foxie-video.js?v=stableFeedNoir21b"
+    "./foxie-gallery-packs.js?v=stableFeed2",
+    "./foxie-video.js?v=stableFeed2"
   ],
   "home": [
     "./app/pages/home.js?v=routes1",
-    "./foxie-living-feed-experience5.js?v=noir21c",
+    "./foxie-living-feed-experience5.js?v=stableFeed2",
     "./app/styles/home.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=noir21c",
-    "./foxie-video.js?v=stableFeedNoir21b"
+    "./foxie-gallery-packs.js?v=stableFeed2",
+    "./foxie-video.js?v=stableFeed2"
   ],
   "gallery": [
-    "./app/pages/gallery.js?v=noir21b",
+    "./app/pages/gallery.js?v=stableFeed2",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=noir21c",
-    "./foxie-video.js?v=stableFeedNoir21b"
+    "./foxie-gallery-packs.js?v=stableFeed2",
+    "./foxie-video.js?v=stableFeed2"
   ],
   "club": [
-    "./app/pages/club.js?v=noir21d",
+    "./app/pages/club.js?v=steady1",
     "./app/styles/club.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=noir21c",
-    "./foxie-video.js?v=stableFeedNoir21b"
+    "./foxie-gallery-packs.js?v=stableFeed2",
+    "./foxie-video.js?v=stableFeed2"
   ],
   "feed": [
-    "./app/pages/feed.js?v=noir21b",
-    "./app/pages/feed-midnight.js?v=noir21b",
-    "./foxie-living-feed-experience5.js?v=noir21c",
-    "./app/styles/feed.css?v=stableFeedNoir21b",
+    "./app/pages/feed.js?v=stableFeed3",
+    "./app/pages/feed-midnight.js?v=stableFeed2",
+    "./foxie-living-feed-experience5.js?v=stableFeed2",
+    "./app/styles/feed.css?v=stableFeed2",
     "./app/styles/timeline.css?v=stableFeed3"
   ],
   "manage": [
@@ -85,7 +84,7 @@
     if (key === 'admin') return ['studio'];
     if (key === 'feed' || key.startsWith('post-')) return ['gallery','feed'];
     if (/^(gallery|art-|studio-art-|collection-|video-)/.test(key)) return ['gallery'];
-    if (/^(characters|hero-)/.test(key)) return ['gallery','feed','characters'];
+    if (/^(characters|hero-)/.test(key)) return ['gallery','characters'];
     if (/^(shop|cart|product-|fox-order)/.test(key)) return ['shop'];
     if (/^(chapter-|series-|manga|kiri)/.test(key)) return ['manga'];
     if (/^club(?:-|$)/.test(key)) return ['gallery','club'];

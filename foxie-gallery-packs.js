@@ -383,7 +383,7 @@ function sync(){
   const h=shell.querySelector('h1');if(h)h.after(bar);else shell.prepend(bar);
  }
  if(r==='club'||r==='club-compare'){refresh();return;}
- if(r==='gallery'||r==='feed'||r.startsWith('hero-')){root.querySelector('[data-pack-route]')?.remove();if(!cache||!stamp)refresh();return;}
+ if(r==='gallery'||r==='feed'){root.querySelector('[data-pack-route]')?.remove();if(!cache||!stamp)refresh();return;}
  if(r!=='home'){root.querySelector('[data-pack-route]')?.remove();return;}
  if(!cache){refresh();return;}
  const old=root.querySelector('[data-pack-route]'),mark=r+':'+stamp;
@@ -482,12 +482,12 @@ function galleryBanner(){
  return `<a class="pack-midnight" href="${esc(packLink(id))}" data-popen="${id}" data-length="${size}" aria-label="Смотреть коллекцию «${esc(name)}»">
   ${art?`<img class="pack-midnight-art" data-pack-img alt="" decoding="async" fetchpriority="high" src="${safePath(art.path)}" style="--pack-x:${position(art.x)}%;${crop}" ${soft?'data-soft':''}>`:''}
   <span class="pack-midnight-copy">
-   <span class="pack-midnight-kicker">Новая коллекция</span>
+   <span class="pack-midnight-kicker">Новая коллекция · Midnight</span>
    <span class="pack-midnight-name">${words.length?esc(words.join(' '))+' ':''}<em>${esc(last)}</em></span>
    <span class="pack-midnight-text">${esc(copy)}</span>
    <span class="pack-midnight-action">Смотреть коллекцию <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg></span>
   </span>
-  <span class="pack-midnight-meta">FOXIE STUDIO</span>
+  <span class="pack-midnight-meta">FOXIE STUDIO / MIDNIGHT</span>
  </a>`;
 }
 window.foxieGalleryPacks=Object.freeze({
@@ -497,7 +497,7 @@ window.foxieGalleryPacks=Object.freeze({
   publishedAt:Date.parse(p.publishedAt)||0,heroes:(p.heroes??[]).map(h=>heroNames[h]).filter(Boolean),collection:p.title,
   access:p.hasClub&&!p.hasFree?'club':'free',hasClub:!!p.hasClub,hasFree:!!p.hasFree,poster:p.covers.gallery,count:p.count,videoCount:p.videoCount}));},
  feedRecords(){return (cache??[]).map(p=>({id:'pack-'+p.id,packId:p.id,galleryPack:true,serverKind:'art',serverFeed:true,type:'Иллюстрации',title:p.title,desc:p.description,
-  publishedAt:Date.parse(p.publishedAt)||0,heroes:(p.heroes??[]).map(h=>heroNames[h]).filter(Boolean),teamPost:true,hasClub:!!p.hasClub,likes:p.likes,liked:p.liked,poster:p.covers.feed,count:p.count,videoCount:p.videoCount}));},
+  publishedAt:Date.parse(p.publishedAt)||0,heroes:(p.heroes??[]).map(h=>heroNames[h]).filter(Boolean),teamPost:true,likes:p.likes,liked:p.liked,poster:p.covers.feed,count:p.count,videoCount:p.videoCount}));},
  feedTile(a){if(a.foxVideo)return window.foxieVideo?.standaloneTile(a,'feed')||'';return `<article class="lf-post lf-type-collection" data-lf-post="${esc(a.id)}"><header class="lf-editorial-head"><span class="lf-editorial-kicker">Коллекция</span></header><a class="foxpack pack-feed-cover" data-popen="${a.packId}" href="${esc(packLink(a.packId))}" aria-label="${esc('Открыть коллекцию «'+a.title+'»')}">${(window.foxieVideo?.coverForPack(a.packId)||cover(a.poster))}${collectionBadge(a)}</a><div class="lf-copy">${packHeart(a)}<h3>${esc(a.title)}</h3>${a.desc?`<p>${esc(a.desc)}</p>`:''}<a class="lf-btn" data-popen="${a.packId}" href="${esc(packLink(a.packId))}">Открыть коллекцию →</a></div></article>`;},
  openGalleryPack(trigger,id,focus){
   if(route()!=='gallery'||account()?.isAdmin()!==true||!root.contains(trigger)||!idOK(id)||dialog.open||viewer?.open)return false;
@@ -524,7 +524,6 @@ function refresh(force=false){
   if(!changed)for(const item of next)paintFeedHeart(item.id,item);
   if(changed&&['gallery','club','club-compare'].includes(route()))window.fm2Gallery?.refreshStudio?.();
   if(changed&&route()==='feed')window.foxieLivingFeed?.serverRefresh?.();
-  if(changed&&route().startsWith('hero-'))window.foxNoirHeroes?.refresh();
  }).catch(()=>{
   clearTimeout(retryTimer);
   if(failures<2&&navigator.onLine)retryTimer=setTimeout(()=>{

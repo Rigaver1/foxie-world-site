@@ -16,7 +16,7 @@ function model(raw){
  const common={id:raw.feedId,date,title:raw.title,heroes:heroIds(raw),kind:t};
  if(t==='art'&&id.test(raw.artId||'')){
   const locked=['club','paid'].includes(raw.access),club=tier[raw.clubTier]||'';
-  return {...common,heroes:[...new Set([...common.heroes,...(Object.hasOwn(FoxRoster.names,raw.author)?[raw.author]:[])])],key:'studio-'+raw.artId,href:'#studio-art-'+raw.artId,locked,club,
+  return {...common,key:'studio-'+raw.artId,href:'#studio-art-'+raw.artId,locked,club,
     cover:base+'artworks/'+raw.artId+(locked?'/teaser':'/preview'),
     label:locked?(club?'🔒 FOXIE CLUB · '+club:'🔒 Платный арт'):'Иллюстрация'};
  }
@@ -116,7 +116,7 @@ async function load(force=false){
   linksUnavailable=links===null;
   state='ready';checked=Date.now();
  }catch{state='error';}
- finally{job=null;redraw();dispatchEvent(new Event('foxie:hero-content-ready'));if(dirty){dirty=false;void load(true);}}
+ finally{job=null;redraw();if(dirty){dirty=false;void load(true);}}
 }
 function list(k,h){
  const selection=rows.filter(r=>h?relatedTo(r,h):r.heroes.length>0&&heroes.some(a=>relatedTo(r,a)));
@@ -240,7 +240,7 @@ async function readShop(cursor){
 }
 function slot(k,h){return `<div data-hero-live="${k}" data-hero-person="${h?.[1]||''}">${contents(k,h)}</div>`;}
 function count(k,h){return `<span data-hero-live="count-${k}" data-hero-person="${h[1]}">${state==='ready'?list(k,h).length:'…'}</span>`;}
-window.foxieHeroContent=Object.freeze({slot,count,relatedPosts:h=>list('updates',h).map(x=>x.id)});
+window.foxieHeroContent=Object.freeze({slot,count});
 document.addEventListener('click',e=>{
  const target=e.target.closest('[data-hero-item],[data-hero-retry]');
  if(!target||!related()||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;

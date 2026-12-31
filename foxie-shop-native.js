@@ -45,7 +45,6 @@
  function card(i,draft=false){
   const href='#product-'+esc(i.id), tag=draft?'div':'a';
   const link=draft?'':' href="'+href+'"';
-  if(!draft)return '<article class="fm5-card maison-card nc-product-card" data-fox-shop-account data-cart-revision="'+esc(i.revision||'')+'"><div class="nc-art-frame"><a class="fm5-cover" href="'+href+'" aria-label="Открыть '+esc(i.title)+'">'+(photo(i,i.title)||'<span class="fx5-set-cover-fallback" aria-hidden="true">'+esc(type(i))+'</span>')+'</a>'+action('♡','wish',i.id,'aria-label="Сохранить набор" aria-pressed="false"')+'<span class="nc-pill">'+i.items.length+'</span></div><a class="fm5-card-body" href="'+href+'"><h3>'+esc(i.title)+'</h3><small>'+esc(type(i))+' · '+i.items.length+'</small></a><div class="nc-spread nc-price"><b>'+cost(i)+'</b>'+action('В корзину','cart',i.id,'aria-pressed="false"')+'</div><span class="nc-account-note" role="status"></span></article>';
   return '<article class="fm5-card maison-card"><'+tag+' class="fm5-cover"'+link+(draft?'':' aria-label="Открыть '+esc(i.title)+'"')+'>'+(photo(i,i.title)||'<span class="fx5-set-cover-fallback" aria-hidden="true">'+esc(type(i))+'</span>')+'</'+tag+'><'+tag+' class="fm5-card-body"'+link+'><span class="maison-edition">КОЛЛЕКЦИОННОЕ ИЗДАНИЕ</span><h3>'+esc(i.title)+'</h3><small>'+esc(type(i))+'</small><small class="fx5-item-count">Материалов: '+i.items.length+'</small><strong>'+cost(i)+'</strong></'+tag+'></article>';
  }
  let saved={items:[],status:'initial',cursor:null,seen:new Set()};
@@ -75,7 +74,7 @@
  }
  function resetSaved(){
   saved={items:[],status:'initial',cursor:null,seen:new Set()};
-  if(w.location?.hash==='#shop'&&w.document?.querySelector('[data-m5=quick][data-id=wish][aria-pressed=true]'))repaint();
+  if(w.location?.hash==='#shop')repaint();
  }
  function results({filters:f={},quick='all',heroes=[],showAll=false}={}){
   const wish=quick==='wish'||f.access==='Избранное';
@@ -88,7 +87,7 @@
    if(f.category&&f.category!=='Все'&&f.category!=='Коллекции'&&!(f.category==='Манга'&&i.kind==='manga')&&!(['Арты','Иллюстрации'].includes(f.category)&&i.kind==='art'))return false;
    if(f.price==='До 500 ₽'&&i.priceMinor>50000||f.price==='Дороже 500 ₽'&&i.priceMinor<=50000)return false;
    if((heroes.length||f.hero&&f.hero!=='Все')&&!([...(i.heroines||[])].some(h=>heroes.length?heroes.includes(h):h===f.hero)))return false;
-   if(q&&!norm([i.title,i.description,...(i.heroines||[]),...i.items.map(name)].join(' ')).includes(q))return false;
+   if(q&&!norm([i.title,i.description,...i.items.map(name)].join(' ')).includes(q))return false;
    return true;
   });
   if(!wish&&['Купленные','Клубные'].includes(f.access))return status('Аккаунт и права покупок для новых наборов ещё не подключены.');
@@ -154,7 +153,7 @@
   const field=b.dataset.foxNative==='wish'?'favorite':'cart';
   const notice=group.querySelector('[role="status"]');
   const before=state.get(group);
-  if(!before){syncOne(group,true);return;}
+  if(!before){sync(true);return;}
   const key={}; reads.delete(group);serial.set(group,key);group.setAttribute('aria-busy','true');
   if(notice)notice.textContent='Сохраняем…';
   try{
@@ -174,7 +173,7 @@
     if(e.code==='SET_CHANGED')refreshMessage={id,text:'Состав или цена изменились. Проверь набор и добавь его заново.'};
     data()?.detail(id,true);
    }
-   else if(e.code!=='SESSION_REQUIRED')syncOne(group,true,true);
+   else if(e.code!=='SESSION_REQUIRED')sync(true,true);
   }finally{if(serial.get(group)===key){serial.delete(group);group.removeAttribute('aria-busy');}}
  }
  const panels=new WeakMap();
@@ -182,7 +181,7 @@
   const a=w.foxieAccount;
   let p=panels.get(host);
   if(!p||!more){p={rows:new Map(),cursor:null,seen:new Set(),busy:false};panels.set(host,p);}
-  const paint=(body)=>{if(host.isConnected&&panels.get(host)===p)host.innerHTML=body;};
+  const paint=(body)=>{if(host.isConnected&&panels.get(host)===p)host.innerHTML='<h2>Корзина магазина</h2>'+body;};
   if(!a?.isSignedIn()){paint(status('Войди, чтобы увидеть свою корзину.')+action('Войти','account-login'));return;}
   if(p.busy)return;
   p.busy=true;
@@ -206,7 +205,7 @@
    showCount(p.cursor?(all.length?all.length+'+':0):all.length);
    const total=!p.cursor&&all.length&&all.every(x=>!['changed','unavailable'].includes(x.status)&&Number.isSafeInteger(x.priceMinor)&&x.priceMinor>0)
      ?all.reduce((sum,x)=>sum+x.priceMinor,0):null;
-   paint('<div class="nc-cart-lines">'+content()+(p.cursor?action('Загрузить ещё','more-cart'):'')+'</div>'+(Number.isSafeInteger(total)?'<aside class="nc-receipt"><h2>Итого</h2><p class="fx5-cart-total"><strong>'+cost({priceMinor:total})+'</strong></p><p>Оплата пока недоступна.</p>'+home+'</aside>':''));
+   paint(content()+(Number.isSafeInteger(total)?'<p class="fx5-cart-total">Стоимость наборов: <strong>'+cost({priceMinor:total})+'</strong></p>':'')+(p.cursor?action('Загрузить ещё','more-cart'):''));
   }catch{paint((more?content():'')+status('Не удалось загрузить корзину.')+action('Повторить',more?'more-cart':'load-cart'));}
   finally{p.busy=false;}
  }
@@ -245,9 +244,10 @@
   }
  });
  const seen=new WeakSet();
- function syncOne(group,force=false,keepNotice=false){
+ function sync(force=false,keepNotice=false){
+  const group=w.document?.querySelector('[data-fox-shop-account]');
   const id=group?.querySelector('[data-fox-native="cart"]')?.dataset.id;
-  if(!id||seen.has(group)&&!force||serial.has(group)&&!force)return;
+  if(!id||seen.has(group)&&!force)return;
   seen.add(group);
   const a=w.foxieAccount;
   state.delete(group);reads.delete(group);
@@ -266,9 +266,6 @@
   }).catch(()=>{
    if(group.isConnected&&reads.get(group)===key&&notice)notice.textContent='Не удалось загрузить состояние. Нажмите ещё раз.';
   });
- }
- function sync(force=false,keepNotice=false){
-  for(const group of w.document?.querySelectorAll('[data-fox-shop-account]')||[])syncOne(group,force,keepNotice);
  }
  if(w.document?.querySelector&&w.MutationObserver){
   const seenCarts=new WeakSet();

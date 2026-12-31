@@ -5,9 +5,9 @@ const UUID=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
 const heroNames=window.FoxRoster?.names||Object.freeze({MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна',AYAME:'Аяме',ALICE:'Элис',SI:'Сион'});
 const CURSOR=/^[A-Za-z0-9_-]{1,160}$/;
 let entries=new Map(),cursor=null,visited=new Set(),pending=null,revision=0,error='',inFeed=false, originArt='',originScroll=0;
-const here=()=>location.hash==='#feed'||/^#hero-(?:MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI|H[0-9A-F]{12})$/.test(location.hash);
+const here=()=>location.hash==='#feed';
 const api=()=>window.foxieStudioPublic;
-const refresh=()=>{window.foxieLivingFeed?.serverRefresh();window.foxNoirHeroes?.refresh();};
+const refresh=()=>window.foxieLivingFeed?.serverRefresh();
 const text=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const engagement=new Map(), engageBusy=new Set(), engageVersion=new Map(), summaryAsked=new Set(), commentRetries=new Map();
 let engageDialog=null,engagePost='',engageTrigger=null,engagePage=null,engageSeen=new Set(),engageReadBusy=false,engagePostBusy=false,engageRead=0,engageAccount=0,engageOpening=0;
@@ -503,19 +503,6 @@ function lockedFeedMedia(post){
    </span>`}
  </span>`;
 }
-function noirAuthorImage(post){
- if(!document.documentElement.dataset.noir||post.authorRole!=='heroine')return '';
- const roster=window.FoxRoster;
- const hero=roster?.rows?.find(row=>row.visible!==false&&row.name===post.author);
- const file=hero?.avatar||hero?.portrait;
- const src=file&&roster.image(file);
- return src?`<img class="noir-author-image" alt="" src="${text(src)}">`:'';
-}
-function noirAuthorName(p){
- const name=text(p.author==='FOXIE Studio'?'Команда FOXIE':p.author);
- const hero=window.FoxRoster?.rows.find(r=>r.visible!==false&&r.name===p.author);
- return hero&&p.authorRole==='heroine'?`<a class="noir-author-link" href="#hero-${text(hero.id)}">${name}</a>`:name;
-}
 function renderCard(post){
  const p=entries.get(post.id);
  if(!p||p!==post)return '';
@@ -534,7 +521,7 @@ function renderCard(post){
   const day=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'long',day:'numeric'}).format(p.publishedAt);
   const image=p.coverArtId?api().previewURL(p.coverArtId):'';
   return `<article class="lf-post lf-type-news" data-lf-post="${p.id}" data-studio-feed-id="${p.id}">
-   <header class="lf-author">${noirAuthorImage(p)}<div><b>${noirAuthorName(p)}</b><small>${text(day)} · Новость</small></div></header>
+   <header class="lf-author"><div><b>${text(p.author==='FOXIE Studio'?'Команда FOXIE':p.author)}</b><small>${text(day)} · Новость</small></div></header>
    ${image?`<div class="lf-media"><a class="lf-image" href="#studio-art-${p.coverArtId}" aria-label="Открыть арт обложки"><img src="${text(image)}" alt="" loading="lazy" decoding="async"></a></div>`:''}
    <div class="lf-copy"><h3>${text(p.title)}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${text(p.desc)}</p>${actionMarkup(p.id)}</div>
   </article>`;
@@ -544,7 +531,7 @@ function renderCard(post){
  const art='#studio-art-'+p.artId;
  const day=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'long',day:'numeric'}).format(p.publishedAt);
  return `<article class="lf-post lf-type-art lf-studio-art" data-lf-post="${p.id}" data-studio-feed-id="${p.id}" data-studio-art-id="${p.artId}">
-   <header class="lf-author">${noirAuthorImage(p)}<div><b>${noirAuthorName(p)}</b><small>${text(day)} · Иллюстрация</small></div></header>
+   <header class="lf-author"><div><b>${text(p.author==='FOXIE Studio'?'Команда FOXIE':p.author)}</b><small>${text(day)} · Иллюстрация</small></div></header>
    <div class="lf-media"><a class="lf-image${p.locked?' lf-locked-link':''}" href="${art}" aria-label="${p.locked&&p.clubTier?'Открыть '+lockTeaserTiers[p.clubTier].label+': ':p.locked?'Подробнее: ':'Открыть арт: '}${text(p.title)}${p.locked?(p.clubTier?' · FOXIE CLUB '+lockTeaserTiers[p.clubTier].label:' · Платный арт'):''}">
      ${p.locked?lockedFeedMedia(p):`<img src="${text(src)}" alt="${text(p.title)}" width="${p.width}" height="${p.height}" loading="lazy" decoding="async">`}
    </a></div>
@@ -584,7 +571,7 @@ document.addEventListener('click',event=>{
   if(entry?.chapterId===card?.dataset.mangaChapter)window.foxieMangaCatalog?.open(entry.chapterId,chapter);
   return;
  }
- const link=event.target.closest('#lf2 [data-studio-art-id] a:not(.noir-author-link)');
+ const link=event.target.closest('#lf2 [data-studio-art-id] a');
  if(!link)return;
  const id=link.closest('[data-studio-art-id]').dataset.studioArtId;
  if(!UUID.test(id))return;
