@@ -418,7 +418,7 @@ shadow.innerHTML=`<style>${styles}</style><div class="frame clubAccents color">
  <button class="passFace" data-a="club"><div class="passHeader"><div><h2>${ic('crown',21)} Foxy Club</h2><div class="cardTier"></div><strong></strong></div>${cardArt(1)}</div></button>
  <div class="samples"></div>${b('Что входит в подписку','club','btn champagne')}
  </section>
- <section class="box shelf"><div class="spread"><h2>В магазине</h2>${b('Все наборы','shop','link')}</div><div id="shopItems"></div></section>
+ <section class="box shelf" hidden><div class="spread"><h2>В магазине</h2>${b('Все наборы','shop','link')}</div><div id="shopItems"></div></section>
  ${fine()}</div></aside>
  <button id="createMobile" aria-label="Создать публикацию" data-a="draft"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H7a4 4 0 0 0-4 4v9a4 4 0 0 0 4 4h9a4 4 0 0 0 4-4v-3M9 15l1-4 8-8a2.1 2.1 0 0 1 3 3l-8 8z"/></svg></button>
  <nav id="dock" aria-label="Быстрый доступ">${[0,1,4,2,5].map(i=>navigation(menu[i],null,true)).join('')}</nav></div>
@@ -477,10 +477,11 @@ if(legacy){
 syncEntries();
 let shelfKey='',sampleKey='';
 function updateRail(){
- if(!['feed','profile','search'].includes(route())||matchMedia('(max-width:915px)').matches)return;
+ const compact=matchMedia('(max-width:915px)').matches;
+  if(compact&&route()!=='feed')return;
  const roster=window.FoxRoster;
  const rows=(roster?.rows||[]).filter(row=>row.visible!==false&&(row.portrait||row.avatar)).slice(0,3);
- const key=JSON.stringify(rows.map(r=>[r.name,r.portrait,r.avatar]));
+ const key=JSON.stringify(rows.map(r=>[r.id,r.name,r.portrait,r.avatar]));
  if(key!==sampleKey){
   sampleKey=key;
   const samples=$('.samples');
@@ -488,15 +489,18 @@ function updateRail(){
   for(const hero of rows){
    const button=document.createElement('button'),img=new Image(),label=document.createElement('span');
    button.dataset.a='hero-'+hero.id;img.src=roster.image(hero.portrait||hero.avatar);img.alt='';label.textContent=hero.name;
-   button.append(img,label);samples.append(button);
+   const sample=document.createElement('span');
+   sample.className='sample';sample.style.setProperty('--crop','50% 20%');
+   sample.append(img,label);button.append(sample);samples.append(button);
   }
   samples.hidden=!rows.length;
  }
+ if(compact)return;
  const list=window.foxieShopBundleData?.list()?.items?.filter(x=>x.kind==='art').slice(0,3)||[];
  const next=JSON.stringify(list);
  if(shelfKey===next)return;
  shelfKey=next;
- const target=$('#shopItems');target.replaceChildren();
+ const target=$('#shopItems');target.closest('.shelf').hidden=!list.length;target.replaceChildren();
  for(const product of list){
   const row=document.createElement('button'),info=document.createElement('span'),title=document.createElement('b'),price=document.createElement('b');
   row.className='item';row.dataset.a='product-'+product.id;
