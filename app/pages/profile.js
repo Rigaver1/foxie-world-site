@@ -48,7 +48,7 @@ function foxProfileDesktopPage(){
 /* Profile presentation for phone/tablet; uses the original profile, licence and backup repositories. */
 (() => {
 'use strict';
-const active=()=>matchMedia('(max-width:940px)').matches;
+const active=()=>true;
 const tabs=[['overview','Обзор'],['library','Библиотека'],['favorites','Избранное'],['heroes','Мои героини'],['orders','Мои покупки'],['settings','Настройки аккаунта'],['reading','Читаю'],['history','История чтения'],['saved','Сохранённые публикации']];
 const isRoute=r=>r==='profile'||tabs.slice(1).some(([id])=>r==='profile-'+id);
 const pane=r=>r==='profile'?'overview':r.slice(8);
@@ -154,16 +154,21 @@ function renderPage(r){
   default:body=resume(h,data)+overviewExtras(club)+(h.length?historyBlocks(h):'');
  }
  if(current==='overview'){
-   const qi=(id,label,icon)=>`<a href="#profile-${id}">${icon5(icon)}<span>${label}</span></a>`;
-   const ri=(id,label,icon)=>`<a href="#profile-${id}">${icon5(icon)}<span>${label}</span>${icon5('chevron')}</a>`;
-   return `<section class="fp pw-profile fx5-profile" data-pw-pane="overview" data-pw-tier="${foxPrivateTier()}"><div class="fx5-profile-shell">
-     <header class="fx5-profile-head"><div class="fx5-avatar">${icon5('user')}<img class="pw-avatar-img" alt="" hidden></div><div><h1>Твой мир FOXIE</h1><p>Личный кабинет</p>${({basic:'BASIC',premium:'PREMIUM',vip:'VIP'})[foxPrivateTier()]?'<span class="fx5-profile-tier">FOXIE CLUB · '+({basic:'BASIC',premium:'PREMIUM',vip:'VIP'})[foxPrivateTier()]+'</span>':''}</div><a href="#profile-settings" aria-label="Настройки аккаунта">${icon5('settings')}</a></header>
-     <nav class="fx5-profile-quick" aria-label="Быстрый доступ">${qi('library','Библиотека','library')}${qi('favorites','Избранное','heart')}${qi('reading','Читаю','book')}</nav>
-     <a class="fx5-profile-club" href="#${foxPrivateTier()==='free'?'club':'club-member'}">${icon5('crown')}<span><strong>FOXIE CLUB</strong><small>Твоя подписка и клубные материалы</small></span>${icon5('chevron')}</a>
-     <nav class="fx5-profile-links" aria-label="Разделы личного кабинета">${ri('heroes','Мои героини','heart')}${ri('saved','Сохранённые публикации','bookmark')}${ri('history','История чтения','history')}${ri('orders','Мои покупки','bag')}<button type="button" data-fp="notices">${icon5('bell')}<span>Уведомления</span>${icon5('chevron')}</button>${ri('settings','Настройки аккаунта','settings')}</nav>
+   const item=(title,desc,href,icon)=>`<a class="nc-profile-item" href="#${href}">${icon5(icon)}<span><b>${title}</b>${desc?`<small>${desc}</small>`:''}</span>${icon5('chevron')}</a>`;
+   const tier=foxPrivateTier();
+   return `<section class="fp pw-profile fx5-profile nc-profile" data-pw-pane="overview" data-pw-tier="${tier}"><div class="nc-profile-content">
+     <header class="nc-title nc-spread"><a href="#feed" aria-label="Назад">←</a><h1>Мой профиль</h1><a href="#profile-settings" aria-label="Настройки аккаунта">${icon5('settings')}</a></header>
+     <div class="nc-profile-cover"></div>
+     <div class="fx5-profile-head nc-profile-head"><div class="fx5-avatar">${icon5('user')}<img class="pw-avatar-img" alt="" hidden></div><a class="nc-btn" href="#profile-settings">Изменить профиль</a><div class="nc-profile-name"><h1>Читатель FOXIE</h1></div></div>
+     ${item('Foxy Club',tier==='free'?'Подписка от '+money(foxClubPlans[0].price)+' за 30 дней':tier.toUpperCase(),tier==='free'?'club':'club-member','crown')}
+     ${item('Мои героини','Подписки','profile-heroes','heart')}
+     <nav class="nc-profile-menu" aria-label="Разделы личного кабинета">
+     ${item('Библиотека','','profile-library','library')}${item('Избранное','','profile-favorites','heart')}${item('Продолжить чтение','','profile-reading','book')}
+     <button class="nc-profile-item" type="button" data-fp="notices">${icon5('bell')}<span>Уведомления</span>${icon5('chevron')}</button>${item('Настройки','','profile-settings','settings')}${item('Поддержка','','info-support','chat')}
+     </nav>
      <div id="fp-body"></div></div></section>`;
  }
- return `<section class="fp pw-profile fx5-profile fx5-profile-sub" data-pw-tier="${foxPrivateTier()}" data-pw-pane="${current}"><header class="fx5-profile-subhead"><a href="#profile">← Профиль</a><h1>${tabs.find(([id])=>id===current)?.[1]||'Твой мир FOXIE'}</h1></header><div class="fp-content"><div id="fp-body">${body}</div></div></section>`;
+ return `<section class="fp pw-profile fx5-profile fx5-profile-sub nc-profile-sub" data-pw-tier="${foxPrivateTier()}" data-pw-pane="${current}"><header class="fx5-profile-subhead"><a href="#profile">← Профиль</a><h1>${tabs.find(([id])=>id===current)?.[1]||'Твой мир FOXIE'}</h1></header><div class="fp-content"><div id="fp-body">${body}</div></div></section>`;
 
 }
 function openChapter(c,anchor,mark){

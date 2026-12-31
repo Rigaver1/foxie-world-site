@@ -4,7 +4,7 @@
   'use strict';
   const pages = {
   "shop": [
-    "./app/pages/shop.js?v=routes1",
+    "./app/pages/shop.js?v=noir21d",
     "./app/styles/shop.css?v=routes1"
   ],
   "manga": [
@@ -23,7 +23,7 @@
     "./app/pages/info.js?v=routes1"
   ],
   "profile": [
-    "./app/pages/profile.js?v=routes1",
+    "./app/pages/profile.js?v=noir21d",
     "./app/styles/profile.css?v=routes1"
   ],
   "studio": [
@@ -58,7 +58,7 @@
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "club": [
-    "./app/pages/club.js?v=steady1",
+    "./app/pages/club.js?v=noir21d",
     "./app/styles/club.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
     "./foxie-gallery-packs.js?v=noir21c",

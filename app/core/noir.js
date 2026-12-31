@@ -351,7 +351,7 @@ header,#mobileHead,#rail,#dock,#createMobile{pointer-events:auto}
 @media(max-width:760px){.frame .minor{display:none!important}}
 `;
 // Static icon and heading templates shared by the public page renderers.
-window.foxNoirView=Object.freeze({ic,mark,ib});
+window.foxNoirView=Object.freeze({ic,mark,ib,cardArt});
 const root=document.documentElement;
 const host=document.createElement('div');
 host.id='noir-shell';
