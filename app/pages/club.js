@@ -56,7 +56,7 @@ function royalePage(mobile=false){
  const active=clubActive(),level=Math.max(0,foxClubPlans.findIndex(p=>p.id===S.clubTier));
  const verify=label=>`<button class="nc-link" data-fc-check>${label}</button>`;
  return `<div class="${mobile?'fc2':'fc'} royale-host nc-shell"><div class="royale fc26 nc-club" aria-label="Foxy Club">
- <div class="nc-title"><h1>Foxy Club</h1></div><div class="nc-page">
+ <div class="nc-title"><h1>Foxy Club</h1><div class="nc-utilities"><form data-nc-search>${window.foxNoirView?.ic('search',18)||''}<input type="search" placeholder="Поиск по FOXIE" aria-label="Поиск по FOXIE"></form><button aria-label="Уведомления" data-nc-go="notifications">${window.foxNoirView?.ic('bell',22)||I('bell')}</button><button aria-label="Корзина" data-nc-go="cart">${window.foxNoirView?.ic('bag',22)||I('cart')}</button></div></div><div class="nc-page">
  <section class="nc-hero"><img src="./assets/noir/club-cover.webp" alt=""><div><h2>${window.foxNoirView?.ic('crown',28)||I('crown')} Foxy Club</h2><p>От ${money(foxClubPlans[0].price)} за 30 дней через VK Donut. Наборы магазина продаются отдельно.</p>
  ${active?'<a class="nc-btn nc-gold" href="#club-member">Мой уровень · '+fcNames[level]+'</a>':'<button class="nc-btn nc-gold" data-roy="pick" data-key="BASIC">Посмотреть состав</button>'}</div></section>
  <section id="fxPlans" tabindex="-1"><div class="nc-spread nc-block"><h2>Уровни подписки</h2><button class="nc-link" data-fc-compare>Сравнить</button></div>${royalePlans()}${royaleCompare(route()==='club-compare')}
@@ -418,13 +418,19 @@ window.fm5Club={active,isRoute,openMember:index=>{if(!Number.isInteger(index)||i
 ;
 
 ;(()=>{
+function previewList(level){
+ const rows=window.fm2Gallery?.clubPreviews?.(level)||[];
+ return rows.length?'<div class="nc-preview-list">'+rows.map(row=>'<figure><img loading="lazy" src="'+esc(row.src)+'" alt=""><figcaption>'+esc(row.title||fcNames[row.tier-1])+'</figcaption></figure>').join('')+'</div>':'';
+}
 const original=foxClubOfferDetail;
 foxClubOfferDetail=function(plan){
- const rank=foxClubPlans.indexOf(plan);
- return `<div class="nc-offer"><div class="nc-pass"><span class="nc-card-art">${window.foxNoirView?.cardArt(rank+1)||I('crown')}</span><div><h3>${fcNames[rank]} · ${money(plan.price)}</h3><span>Доступ на 30 дней</span></div></div>
- <div class="nc-switch">${foxClubPlans.map((p,i)=>`<button data-nc-tier="${p.id}" aria-pressed="${p===plan}"><b>${fcNames[i]}</b><span>${money(p.price)}</span></button>`).join('')}</div>${original(plan)}</div>`;
+ const rank=foxClubPlans.findIndex(p=>p.id===plan.id);
+ return `<div class="nc-offer"><div class="nc-pass"><button type="button" class="nc-card-art" data-nc-enlarge aria-label="Рассмотреть клубную карту" aria-expanded="false">${window.foxNoirView?.cardArt(rank+1)||I('crown')}</button><div><h3>${fcNames[rank]} · ${money(plan.price)}</h3><span>Доступ на 30 дней</span></div></div>
+ <div class="nc-switch">${foxClubPlans.map((p,i)=>`<button data-nc-tier="${p.id}" aria-pressed="${p.id===plan.id}"><b>${fcNames[i]}</b><span>${money(p.price)}</span></button>`).join('')}</div>${previewList(rank+1)}${original(plan)}</div>`;
 };
 document.addEventListener('click',e=>{
+ const card=e.target.closest('[data-nc-enlarge]');
+ if(card){card.setAttribute('aria-expanded',String(card.getAttribute('aria-expanded')!=='true'));return;}
  const b=e.target.closest('[data-nc-tier]'),host=b?.closest('[data-roy-plan]');
  if(!host)return;const p=foxClubPlans.find(x=>x.id===b.dataset.ncTier);if(!p||host.dataset.royPlan===p.id)return;
  const offer=host.querySelector('.nc-offer');if(!offer)return;

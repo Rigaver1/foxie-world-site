@@ -52,13 +52,13 @@
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "gallery": [
-    "./app/pages/gallery.js?v=noir21pixel1",
+    "./app/pages/gallery.js?v=noir21club6",
     "./foxie-gallery-packs.css?v=feedMedia1",
     "./foxie-gallery-packs.js?v=noir21c",
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "club": [
-    "./app/pages/club.js?v=noir21pixel1",
+    "./app/pages/club.js?v=noir21club6",
     "./app/styles/club.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
     "./foxie-gallery-packs.js?v=noir21c",

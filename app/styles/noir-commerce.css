@@ -209,3 +209,74 @@ html:root[data-noir] body main#app#app .nc-profile-sub[data-pw-pane=library] .fo
 html:root[data-noir] body main#app#app .nc-club .nc-hero:before{background:linear-gradient(90deg,#090912ef,#090912a8 42%,transparent 81%)!important}
 html:root[data-noir] body main#app#app .nc-club .nc-hero>img{width:85%!important;left:15%!important;object-position:68% 47%!important}
 html:root[data-noir][data-noir-mono] body main#app#app .nc-profile .nc-profile-cover{filter:grayscale(1)!important}
+
+/* Noir 2.1: isolate the Club catalog from the older Royale grid. */
+@media(min-width:761px){
+ html:root[data-noir] body main#app#app .nc-club .nc-title{height:70px!important}
+ html:root[data-noir] body main#app#app .nc-club .nc-title h1{font-size:26px!important}
+}
+html:root[data-noir] body main#app#app .nc-club{display:block!important;gap:0!important;overflow:visible!important}
+html:root[data-noir] body main#app#app .nc-club .nc-title{display:flex!important;justify-content:space-between!important;padding:0!important;min-height:0!important;position:sticky!important;top:0!important;z-index:5!important;background:#000e!important;backdrop-filter:blur(15px)}
+html:root[data-noir] body main#app#app .nc-club .nc-title h1{font-weight:700!important;letter-spacing:-.04em!important}
+html:root[data-noir] body main#app#app .nc-club .nc-page{padding-top:16px!important}
+html:root[data-noir] body main#app#app .nc-club .nc-utilities,html:root[data-noir] body main#app#app .nc-club .nc-utilities form,html:root[data-noir] body main#app#app .nc-club .nc-utilities button{display:flex!important;align-items:center!important;gap:9px!important}
+html:root[data-noir] body main#app#app .nc-club .nc-utilities{width:min(330px,58%)}
+html:root[data-noir] body main#app#app .nc-club .nc-utilities form{min-width:0;flex:1;background:#000;border:1px solid #2f3336;border-radius:30px;padding:0 14px;height:40px;color:#878d93}
+html:root[data-noir] body main#app#app .nc-club .nc-utilities input,html:root[data-noir] body main#app#app .nc-club .nc-utilities button,html:root[data-noir] body main#app#app .nc-club .nc-block .nc-link,html:root[data-noir] body main#app#app .nc-club .nc-access .nc-link{min-height:0!important;padding:0!important;background:none!important;border:none!important;box-shadow:none!important}
+html:root[data-noir] body main#app#app .nc-club .nc-utilities input{min-width:0!important;width:100%!important;font:14px NoirInter,Arial,sans-serif!important;color:#fff!important}
+html:root[data-noir] body main#app#app .nc-club .nc-utilities button{width:38px!important;height:40px!important;justify-content:center!important;color:white!important}
+html:root[data-noir] body main#app#app .nc-club .nc-utilities form:focus-within{border-color:#1d9bf0}
+html:root[data-noir] body main#app#app .nc-club .nc-block .nc-link,html:root[data-noir] body main#app#app .nc-club .nc-access .nc-link{height:auto!important;line-height:20px!important}
+html:root[data-noir] body main#app#app .nc-club .nc-samples{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px!important;grid-auto-rows:auto!important}
+html:root[data-noir] body main#app#app .nc-club .nc-samples>button{width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;max-width:none!important;aspect-ratio:.86!important;border-radius:14px!important;display:block!important}
+html:root[data-noir] body main#app#app .nc-club .nc-samples>button img{position:absolute!important;inset:0!important;object-position:center 20%!important}
+html:root[data-noir] body main#app#app .nc-club .nc-samples>p{grid-column:1/-1}
+html:root[data-noir] body main#app#app .nc-club .nc-samples>button b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html:root[data-noir] body main#app#app .nc-club .nc-plan .nc-btn{min-height:43px!important}
+html:root[data-noir] body main#app#app .nc-club .roy-compare:not([open]){display:none!important}
+html:root[data-noir] body main#app#app .nc-club .nc-hero:before{background:linear-gradient(90deg,#090912fa,#090912ae 40%,transparent 77%)!important}
+@media(min-width:681px){html:root[data-noir] body main#app#app .nc-club .nc-hero>img{width:100%!important;left:0!important;object-position:70% 48%!important}}
+@media(max-width:1190px){html:root[data-noir] body main#app#app .nc-club .nc-plan{padding:16px!important}}
+@media(min-width:761px) and (max-width:915px){
+ html:root[data-noir] body main#app#app .nc-club .nc-pricing{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ html:root[data-noir] body main#app#app .nc-club .nc-plan{display:flex!important;gap:17px!important;padding:14px!important}
+ html:root[data-noir] body main#app#app .nc-club .nc-plan strong{font-size:22px!important}html:root[data-noir] body main#app#app .nc-club .nc-plan small{display:block!important}
+ html:root[data-noir] body main#app#app .nc-club .nc-hero{height:262px!important}html:root[data-noir] body main#app#app .nc-club .nc-hero>div{padding:32px 38px!important;gap:15px!important}
+ html:root[data-noir] body main#app#app .nc-club .nc-hero h2{font-size:37px!important}html:root[data-noir] body main#app#app .nc-club .nc-hero p{font-size:16px!important;max-width:345px!important}
+}
+@media(max-width:760px){
+ html:root[data-noir] body main#app#app .nc-club .nc-title{height:53px!important;top:57px!important}html:root[data-noir] body main#app#app .nc-club .nc-utilities{display:none!important}
+ html:root[data-noir] body main#app#app .nc-club .nc-page{padding-top:8px!important}html:root[data-noir] body main#app#app .nc-club .nc-block{padding-top:20px!important}
+ html:root[data-noir] body main#app#app .nc-club .nc-pricing{gap:11px!important}html:root[data-noir] body main#app#app .nc-club .nc-plan{gap:12px!important}html:root[data-noir] body main#app#app .nc-club .nc-plan .nc-spread svg{display:none!important}
+ html:root[data-noir] body main#app#app .nc-club .nc-benefits{gap:5px!important}html:root[data-noir] body main#app#app .nc-club .nc-plan h3{font-size:19px!important}
+ html:root[data-noir] body main#app#app .nc-club .nc-hero h2{font-size:25px!important;gap:7px!important}html:root[data-noir] body main#app#app .nc-club .nc-hero>div{padding:16px!important}
+ html:root[data-noir] body main#app#app .nc-club .nc-hero .nc-btn{min-height:34px!important;font-size:13px!important}
+ html:root[data-noir] body main#app#app .nc-club .nc-samples{gap:3px!important}html:root[data-noir] body main#app#app .nc-club .nc-samples>button{aspect-ratio:.77!important;border-radius:4px!important}
+ html:root[data-noir] body main#app#app .nc-club .nc-samples>button span,html:root[data-noir] body main#app#app .nc-club .nc-samples>button b{left:3px!important;right:3px!important;padding:3px!important;font-size:10px!important}
+}
+@media(max-width:680px){
+ html:root[data-noir] body main#app#app .nc-club .nc-hero:before{background:linear-gradient(90deg,#090912ef,#090912a8 42%,transparent 81%)!important}
+ html:root[data-noir] body main#app#app .nc-club .nc-hero p{max-width:57%!important;color:white!important;text-shadow:0 1px 5px #000}
+}
+@media(max-width:380px){html:root[data-noir] body main#app#app .nc-club .nc-hero h2{font-size:22px!important}html:root[data-noir] body main#app#app .nc-club .nc-hero>div{padding:12px!important}}
+@media(max-width:358px){html:root[data-noir] body main#app#app .nc-club .nc-plan{padding:12px!important}html:root[data-noir] body main#app#app .nc-club .nc-plan h3,html:root[data-noir] body main#app#app .nc-club .nc-plan strong{font-size:17px!important}}
+/* Keep both VK action hosts and their existing visibility state. */
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer){box-sizing:border-box!important;width:min(94%,490px)!important;max-width:94vw!important;min-width:0!important;height:auto!important;max-height:94dvh!important;overflow-y:auto!important;overscroll-behavior:contain;background:#0d0e0f!important;border:1px solid #514332!important;border-radius:20px!important;padding:18px 20px!important;color:#e7e9ea!important}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) :is(#modalContent,.roy-window-shell,.roy-window-main,.roy-sheet-body,.roy-sheet-content,[data-roy-plan]){box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-width:0!important;padding:0!important;margin:0!important;background:none!important;border:0!important;min-height:0!important;height:auto!important;overflow:visible!important}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .roy-window-shell{display:block!important}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) :is(.roy-window-visual,.roy-window-topline){display:none!important}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) :is(#fox-dialog-heading,#fc2-dialog-title,[data-roy-plan]>h2){font:700 21px/1.3 NoirInter,Arial,sans-serif!important;color:white!important;letter-spacing:-.03em!important;margin:0 0 10px!important;padding:0 36px 0 0!important}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .nc-offer{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:13px!important}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .nc-switch{margin:0!important}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .nc-switch button{display:grid!important;justify-items:center!important;align-content:center!important;background:#171819!important;color:#fff!important;border:1px solid #313336!important;border-radius:12px!important;padding:10px 1px!important;gap:3px!important}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .nc-switch button[aria-pressed=true]{border-color:#e3bc76!important;background:#282116!important;color:#f4d396!important}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .nc-card-art{display:block!important;min-width:0!important;min-height:0!important;padding:0!important;border:none!important;background:none!important;width:60px!important;cursor:zoom-in}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .nc-card-art[aria-expanded=true]{width:min(48%,160px)!important;cursor:zoom-out}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .nc-card-art .cardFoil{width:100%!important}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .nc-preview-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) figure{margin:0!important;min-width:0}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) figure img{display:block!important;position:static!important;width:100%!important;height:auto!important;aspect-ratio:1.25;object-fit:cover!important;border-radius:9px!important}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) figcaption{font:12px/1.25 NoirInter,Arial,sans-serif;text-align:center;margin-top:5px;overflow-wrap:anywhere}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .fcIncluded p{color:#b4b6bb!important;font:14px/1.45 NoirInter,Arial,sans-serif!important}
+html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .fox-club-detail-actions button:not([hidden]):not(:disabled){background:linear-gradient(110deg,#f5d399,#ffe4b2)!important;color:#241708!important;border:0!important;min-height:44px!important;width:100%!important;border-radius:30px!important;font:700 15px NoirInter,Arial,sans-serif!important}
+@media(max-width:430px){html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer){padding:13px!important;max-height:95dvh!important}html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .nc-offer{gap:11px!important}html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .nc-pass{padding:9px 14px!important;gap:14px!important}html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .nc-card-art:not([aria-expanded=true]){width:49px!important}html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) .nc-pass h3{font-size:21px!important}html:root[data-noir] body :is(#dialog#dialog,#foxieRoyalSheet#foxieRoyalSheet):has(.nc-offer) figure img{aspect-ratio:1}}
