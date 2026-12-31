@@ -612,6 +612,7 @@ function syncTimeline(){
   const caption=document.createElement('div');
   caption.className='noir-caption';
   caption.append(...lines);
+  caption.hidden=!caption.textContent.replace(/[\s\u200B\u3164\u2800]/g,'');
   post.insertBefore(caption,media||copy);
   post.classList.add('noir-tweet');
  }

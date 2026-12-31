@@ -514,7 +514,7 @@ html:root[data-noir] body main#app#app #lf2 .noir-tweet .lf-actions{
 
 /* Keep the server controls in their own row after the caption and artwork. */
 html:root[data-noir] body main#app#app #lf2 article.lf-post.noir-tweet>.lf-copy{
- order:3!important;display:flex!important;align-items:center!important;flex-wrap:wrap!important;
+ order:3!important;display:flex!important;flex-direction:row!important;align-items:center!important;flex-wrap:wrap!important;
  width:100%!important;min-width:0!important;gap:0 6px!important;padding:0!important;margin:0!important;
  background:none!important;border:0!important;box-shadow:none!important;min-height:var(--row)!important;
 }
@@ -541,4 +541,10 @@ html:root[data-noir] body main#app#app #lf2 article.noir-tweet.lf-studio-art>.lf
 @media(max-width:380px){
  html:root[data-noir] body main#app#app #lf2 article.noir-tweet{--reaction-gap:6px}
  html:root[data-noir] body main#app#app #lf2 article.noir-tweet .noir-caption :is(h3,p){font-size:14px!important}
+}
+
+html:root[data-noir] body main#app#app #lf2 article.noir-tweet>.noir-caption[hidden]{display:none!important}
+html:root[data-noir] body main#app#app #lf2 article.noir-tweet>.noir-caption[hidden]+.lf-media{margin-top:var(--copy-top)!important}
+@media(max-width:420px){
+ html:root[data-noir] body main#app#app #lf2 article.noir-tweet>.lf-copy>.lf-actions{flex-basis:0!important;gap:4px!important}
 }
