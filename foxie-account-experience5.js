@@ -1693,6 +1693,23 @@ function paint(){
  if(pane==='settings'&&!content.querySelector('[data-profile-inline-settings]')){
   const host=make('section');host.className='bodybox panel foxie-inline-identity';host.dataset.profileInlineSettings='1';
   content.replaceChildren(host);open(host);
+  if(profile.classList.contains('nc-profile-sub')){
+   const settings=window.foxNoirView;
+   if(settings?.appearance){
+    const appearance=make('section');appearance.className='nc-settings-links nc-appearance';appearance.append(make('h2','Оформление'));
+    for(const [key,text] of [['color','Цветные иллюстрации'],['still','Отключить анимации']]){
+     const label=make('label',text),input=make('input');input.type='checkbox';input.checked=settings.appearance()[key];input.dataset.ncAppearance=key;
+     input.addEventListener('change',()=>settings.setAppearance(key,input.checked));label.append(input);appearance.append(label);
+    }
+    content.prepend(appearance);
+   }
+   const links=make('section');links.className='nc-settings-links';links.append(make('h2','Аккаунт'));
+   const entry=(label,href)=>{const a=make('a',label);a.href=href;a.className='nc-settings-row';return a;};
+   const login=button('Управление аккаунтом',e=>account().openLogin(e.currentTarget));login.className='nc-settings-row';
+   links.append(login,entry('Конфиденциальность','#info-privacy'),entry('Поддержка','#info-support'));
+   links.append(entry('Уведомления','#info-notifications'));
+   content.append(links);
+  }
  }
  for(const x of profile.querySelectorAll('button,a')){
   const name=x.textContent.trim().replace(/\s+/g,' ');
@@ -1727,7 +1744,7 @@ async function catalogPages(read){
 function mountLibrary(section){
  if(ownLibrary.has(section))return;
  ownLibrary.add(section);
- const title=make('h2','Моя библиотека'), status=make('p','Загружаю доступные материалы…');
+ const title=make('h2','Мои наборы'), status=make('p','Загружаю доступные материалы…');
  status.setAttribute('role','status');
  const output=make('div');output.className='fox-profile-library-live';
  section.replaceChildren(title,status,output);
@@ -1760,9 +1777,12 @@ function mountLibrary(section){
     const a=make('a',action);a.className='btn outline';a.href=href;block.append(a);output.append(block);
    }
    status.textContent='Оплаченных покупок пока нет: оплата не запущена.';
-   group('Манга',chapters.map(x=>entry(x.title,'#manga-chapter-'+x.chapterId,!x.minimumTier?'Бесплатная глава':x.minimumTier<=Number(libraryTier.value||0)?'Доступна по подписке':'Бесплатный фрагмент')),feed.status==='fulfilled'?'Доступных глав пока нет.':'Не удалось загрузить главы.','Вся Манга →','#manga');
+   const browse=make('a','Выбрать набор');browse.className='btn outline';browse.href='#shop';output.append(browse);
+   const reading=make('div');reading.append(make('h3','Продолжить чтение'));
+   const history=make('a','История чтения');history.href='#profile-reading';history.className='btn outline';reading.append(history);output.append(reading);
+   group('Доступные главы',chapters.map(x=>entry(x.title,'#manga-chapter-'+x.chapterId,!x.minimumTier?'Бесплатная глава':x.minimumTier<=Number(libraryTier.value||0)?'Доступна по подписке':'Бесплатный фрагмент')),feed.status==='fulfilled'?'Доступных глав пока нет.':'Не удалось загрузить главы.','Вся Манга →','#manga');
    const clubEmpty=libraryTier.status==='rejected'?'Не удалось проверить клубный доступ.':libraryTier.value===0?'Активного клубного тарифа нет.':art.status==='rejected'?'Не удалось загрузить клубные арты.':'На твоём тарифе пока нет опубликованных артов.';
-   group('FOXIE CLUB',club.map(x=>entry(x.title,'#studio-art-'+x.artId,['','Basic','Premium','VIP'][x.clubTier])),clubEmpty,'Открыть FOXIE CLUB →','#club');
+   group('Клубный доступ',club.map(x=>entry(x.title,'#studio-art-'+x.artId,['','Basic','Premium','VIP'][x.clubTier])),clubEmpty,'Открыть FOXIE CLUB →','#club');
    if(feed.status==='rejected'||libraryTier.status==='rejected'||art.status==='rejected')output.append(button('Обновить',()=>void load()));
   }catch{if(current(t)){status.textContent='Не удалось загрузить библиотеку.';output.replaceChildren(button('Повторить',()=>void load()));}}
  }
@@ -1787,7 +1807,8 @@ function open(host){
  const save=make('button','Сохранить');save.type='submit';save.className='btn';
  let changed,submitting=false,lifetime=0,hasCard=false,version=0;
  const live=()=>host.isConnected&&host.contains(form)&&here()&&account()?.isSignedIn();
- const setPic=()=>{pic.src=(changed===undefined?card?.avatar:changed)||foxProfileAvatarFallback();};
+ const setPic=()=>{const src=(changed===undefined?card?.avatar:changed)||foxProfileAvatarFallback();pic.hidden=!src;if(src)pic.src=src;else pic.removeAttribute('src');};
+ pic.addEventListener('error',()=>{pic.hidden=true;});
  const reset=button('Стандартный аватар',()=>{++lifetime;changed=null;setPic();save.disabled=false;setText(status,'Изменение применится после сохранения.');});
  form.append(label('Имя',name),pic,label('Новый аватар',avatar),reset,status,save);
  host.replaceChildren(title,form);edit={host,refresh:null};
@@ -2112,7 +2133,7 @@ function mount(){
    const old=head.closest('section');if(old)old.hidden=true;
   }
  }
- const savedOnly=location.hash==='#profile-saved',artOnly=location.hash==='#profile-favorites'&&!!app.querySelector('.fx5-profile');
+ const savedOnly=location.hash==='#profile-saved',artOnly=location.hash==='#profile-favorites'&&!!app.querySelector('.fx5-profile:not(.nc-profile-sub)');
  if(!savedOnly)panel.append(section('art'));
  if(!artOnly)panel.append(section('feed'));
  body.prepend(panel);

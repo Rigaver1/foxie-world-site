@@ -52,6 +52,7 @@ const active=()=>true;
 const tabs=[['overview','Обзор'],['library','Библиотека'],['favorites','Избранное'],['heroes','Мои героини'],['orders','Мои покупки'],['settings','Настройки аккаунта'],['reading','Читаю'],['history','История чтения'],['saved','Сохранённые публикации']];
 const isRoute=r=>r==='profile'||tabs.slice(1).some(([id])=>r==='profile-'+id);
 const pane=r=>r==='profile'?'overview':r.slice(8);
+let ncFavoriteTab='art';
 const base={query:'',kind:'all',hero:'all',right:'all'}, filters={...base};
 const key='foxie-mobile-profile-filters';
 const choices={kind:foxProfileFilterChoices.kind,right:foxProfileFilterChoices.right,get hero(){return foxProfileFilterChoices.hero;}};
@@ -135,7 +136,7 @@ function overviewExtras(club){
  return foxPrivateShortcuts(true)+foxPrivateClub()+panel('На этом устройстве','<div class="fp-shortcuts">'+link('Резервная копия','profile-settings')+link('FOXIE Studio','admin')+'</div>');
 }
 function icon5(key){
- const paths={user:'<circle cx="12" cy="8" r="3.3"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/>',library:'<rect x="3" y="3" width="4" height="18" rx="1"/><rect x="8" y="3" width="4" height="18" rx="1"/><path d="m13 5 4-2 6 16-4 2z"/>',book:'<path d="M12 5c-3-2-6-3-10-2v16c4-1 7 0 10 2 3-2 6-3 10-2V3c-4-1-7 0-10 2v16"/>',heart:'<path d="M12 21S2 15 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 7-10 13-10 13Z"/>',crown:'<path d="m2 6 5 4 5-7 5 7 5-4-2.5 12h-15zM5 22h14"/>',bookmark:'<path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-5-7 5z"/>',history:'<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7m2-4v5l4 2"/>',bag:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/>',bell:'<path d="M10 21a2 2 0 0 0 4 0M3 18h18c-2-2-2-5-2-8A7 7 0 0 0 5 10c0 3 0 6-2 8Z"/>',settings:'<path d="m10 3-.8 2.4-2.5 1.4-2.5-.5-2 3.4 1.7 1.9v2.8l-1.7 1.9 2 3.4 2.5-.5 2.5 1.4.8 2.4h4l.8-2.4 2.5-1.4 2.5.5 2-3.4-1.7-1.9v-2.8l1.7-1.9-2-3.4-2.5.5-2.5-1.4L14 3Z" transform="translate(0 -1)"/><circle cx="12" cy="12" r="3"/>',chevron:'<path d="m9 6 6 6-6 6"/>'};
+ const paths={chat:'<path d="M21 11a8 8 0 0 1-8 8H5l1-5a8 8 0 1 1 15-3Z"/>',user:'<circle cx="12" cy="8" r="3.3"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/>',library:'<rect x="3" y="3" width="4" height="18" rx="1"/><rect x="8" y="3" width="4" height="18" rx="1"/><path d="m13 5 4-2 6 16-4 2z"/>',book:'<path d="M12 5c-3-2-6-3-10-2v16c4-1 7 0 10 2 3-2 6-3 10-2V3c-4-1-7 0-10 2v16"/>',heart:'<path d="M12 21S2 15 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 7-10 13-10 13Z"/>',crown:'<path d="m2 6 5 4 5-7 5 7 5-4-2.5 12h-15zM5 22h14"/>',bookmark:'<path d="M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-5-7 5z"/>',history:'<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7m2-4v5l4 2"/>',bag:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/>',bell:'<path d="M10 21a2 2 0 0 0 4 0M3 18h18c-2-2-2-5-2-8A7 7 0 0 0 5 10c0 3 0 6-2 8Z"/>',settings:'<path d="m10 3-.8 2.4-2.5 1.4-2.5-.5-2 3.4 1.7 1.9v2.8l-1.7 1.9 2 3.4 2.5-.5 2.5 1.4.8 2.4h4l.8-2.4 2.5-1.4 2.5.5 2-3.4-1.7-1.9v-2.8l1.7-1.9-2-3.4-2.5.5-2.5-1.4L14 3Z" transform="translate(0 -1)"/><circle cx="12" cy="12" r="3"/>',chevron:'<path d="m9 6 6 6-6 6"/>'};
  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[key]||''}</svg>`;
 }
 function renderPage(r){
@@ -168,7 +169,9 @@ function renderPage(r){
      </nav>
      <div id="fp-body"></div></div></section>`;
  }
- return `<section class="fp pw-profile fx5-profile fx5-profile-sub nc-profile-sub" data-pw-tier="${foxPrivateTier()}" data-pw-pane="${current}"><header class="fx5-profile-subhead"><a href="#profile">← Профиль</a><h1>${tabs.find(([id])=>id===current)?.[1]||'Твой мир FOXIE'}</h1></header><div class="fp-content"><div id="fp-body">${body}</div></div></section>`;
+ const title=({library:'Библиотека',favorites:'Избранное',reading:'Продолжить чтение',settings:'Настройки',heroes:'Мои героини',saved:'Закладки'})[current]||tabs.find(([id])=>id===current)?.[1]||'Твой мир FOXIE';
+ const favTabs=current==='favorites'?'<div class="nc-tabs nc-fav-tabs" role="group" aria-label="Избранное">'+[['art','Иллюстрации'],['feed','Публикации'],['set','Наборы']].map(([id,label])=>`<button type="button" data-nc-fav-tab="${id}" aria-pressed="${ncFavoriteTab===id}">${label}</button>`).join('')+'</div>':'';
+ return `<section class="fp pw-profile fx5-profile fx5-profile-sub nc-profile-sub" data-pw-tier="${foxPrivateTier()}" data-pw-pane="${current}" data-nc-fav="${ncFavoriteTab}"><header class="nc-title nc-personal-title"><a href="#profile" aria-label="Назад в профиль">←</a><h1>${title}</h1></header>${favTabs}<div class="fp-content"><div id="fp-body">${body}</div></div></section>`;
 
 }
 function openChapter(c,anchor,mark){
@@ -192,11 +195,13 @@ document.addEventListener('change',e=>{
  if(route()==='profile-settings'&&t.matches('.fp-upload [name=backup]'))importData(t);
 });
 document.addEventListener('click',e=>{
+ const tab=e.target.closest('[data-nc-fav-tab]');
+ if(tab){const root=tab.closest('.nc-profile-sub');ncFavoriteTab=tab.dataset.ncFavTab;root.dataset.ncFav=ncFavoriteTab;for(const b of root.querySelectorAll('[data-nc-fav-tab]'))b.setAttribute('aria-pressed',String(b===tab));return;}
  const b=e.target.closest('.fp button[data-fp]');
  if(!b||!active()||!isRoute(route()))return;
  const {fp,id}=b.dataset;
  if(fp==='edit'){b.focus({preventScroll:true});foxProfileEdit();}
- if(fp==='notices')notifications();
+ if(fp==='notices')go('info-notifications');
  if(fp==='export')exportData();
  if(fp==='reset')rerenderFilters(true);
  if(['item','chapter','mark'].includes(fp)){

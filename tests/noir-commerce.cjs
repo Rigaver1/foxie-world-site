@@ -6,7 +6,7 @@ const sets=[1,2,3].map(n=>({id:id(n),kind:'art',title:'Набор '+n,descriptio
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/tmp/chromium',args:['--no-sandbox']});
 try{for(const width of [390,1366]){
  const p=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block'}),errors=[],writes=[],accountRows=new Map(sets.map(x=>[x.id,{id:x.id,title:x.title,priceMinor:x.priceMinor,cartRevision:null,favorite:false,status:'available'}]));
- p.setDefaultTimeout(20000);p.on('pageerror',e=>errors.push(e.message));
+ p.setDefaultTimeout(20000);p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>localStorage.setItem('foxie.install.hint.v1','1'));
  await p.route('**/*',r=>{const u=new URL(r.request().url()),s=u.pathname,f=path.resolve(root,s.slice(1)||'index.html');
  if(u.origin===origin&&f.startsWith(root+path.sep)&&fs.existsSync(f)&&fs.statSync(f).isFile())return r.fulfill({path:f});
  if(r.request().method()==='POST')writes.push(s);
@@ -14,6 +14,11 @@ try{for(const width of [390,1366]){
  if(s.endsWith('/auth/v1/token'))return json({access_token:'test-only',refresh_token:'test-refresh',expires_in:3600});
  if(s.endsWith('/foxie_studio_admins'))return json([]);
  if(s.endsWith('/rpc/foxie_profile_card'))return json({name:'Тестовый читатель',avatar:null,version:1});
+ if(s.endsWith('/rpc/foxie_reader_hero_preferences'))return json({follow:['MIA'],favorite:[]});
+ if(s.endsWith('/rpc/foxie_saved_materials_ids'))return json({art:[id(40)],feed:[id(41)]});
+ if(s.endsWith('/rpc/foxie_saved_materials_list')){const k=r.request().postDataJSON().p_kind;return json({items:[k==='art'?{id:id(40),contentId:id(40),media:'art',title:'Сохранённый арт',coverId:id(40),coverKind:'preview'}:{id:id(41),contentId:id(41),media:'news',title:'Сохранённая публикация',body:'Тестовый текст'}],nextCursor:null});}
+ if(s.endsWith('/club/membership'))return json({tier:0});
+
  if(s.endsWith('/shop/account/favorites'))return json({items:sets.filter(x=>accountRows.get(x.id).favorite),nextCursor:null});
  if(s.endsWith('/shop/account'))return json({items:[...accountRows.values()],nextCursor:null});
  if(s.match(/\/shop\/account\/[0-9a-f-]{36}$/)){
@@ -27,7 +32,8 @@ try{for(const width of [390,1366]){
  if(s.endsWith('/studio-art-health'))return json({enabled:true,version:1,news:true,shopSets:true});
  if(s.endsWith('/shop/sets'))return json({items:sets,nextCursor:null});
  if(s.match(/\/shop\/sets\/[0-9a-f-]{36}$/))return json({item:sets.find(x=>s.endsWith(x.id))});
- if(s.endsWith('/gallery')||s.endsWith('/living-feed')||s.endsWith('/foxie-gallery-packs/list')||s.endsWith('/foxie-video-public/list'))return json({items:[],nextCursor:null});
+ if(s.endsWith('/living-feed'))return json({items:[{type:'news',feedId:id(60),newsId:id(61),title:'Новость Мии',body:'Тестовая новость',author:'MIA',heroIds:['MIA'],publishedAt:new Date(Date.now()-10000).toISOString()}],nextCursor:null});
+ if(s.endsWith('/gallery')||s.endsWith('/foxie-gallery-packs/list')||s.endsWith('/foxie-video-public/list'))return json({items:[],nextCursor:null});
  if(s.endsWith('/cover')||s.endsWith('/preview')||s.endsWith('/teaser'))return r.fulfill({path:'assets/heroines/ayame.webp',headers:{'access-control-allow-origin':origin}});
  return r.abort();});
  const $=s=>p.locator(s),shot=async name=>{if(process.env.NOIR_SHOTS)await p.screenshot({path:process.env.NOIR_SHOTS+'/'+name+'-'+width+'.png'})};
@@ -61,10 +67,13 @@ try{for(const width of [390,1366]){
  await p.evaluate(()=>location.hash='profile');
  await $('.pw-profile[data-commercial-session=guest] .foxie-profile-gate').waitFor();
  assert(!await $('.nc-profile-content').isVisible());
+ await p.evaluate(()=>location.hash='profile-favorites');
+ await $('.nc-profile-sub .foxie-profile-gate').waitFor();
+ assert(!await $('.nc-fav-tabs').isVisible());
  assert(!writes.some(x=>x.includes('shop-account')||x.includes('vk-donut')));
  // Restore a synthetic reader session. Every response is still intercepted.
  await p.evaluate(()=>{const suffix=window.foxieAuthConfig?'.'+new URL(window.foxieAuthConfig.url).hostname:'';sessionStorage.setItem('foxie.auth.tab.v1'+suffix,'fixture-refresh');localStorage.removeItem('foxie.auth.browser.v1'+suffix);});
- await p.reload({waitUntil:'domcontentloaded'});
+ await p.evaluate(()=>location.hash='profile');await p.reload({waitUntil:'domcontentloaded'});
  await p.waitForFunction(()=>window.foxieAccount?.isSignedIn());
  await $('.nc-profile[data-commercial-session=member] .nc-profile-name h1').waitFor();
  await p.waitForFunction(()=>document.querySelector('.nc-profile-name h1')?.textContent==='Тестовый читатель');
@@ -87,6 +96,58 @@ try{for(const width of [390,1366]){
  await $('[data-fox-native=remove-cart]').click();
  await p.waitForFunction(()=>document.querySelector('[data-fox-shop-cart]')?.textContent.includes('Корзина пуста'));
  assert.equal(accountRows.get(id(2)).cartRevision,null);
+ await p.evaluate(()=>location.hash='profile-favorites');
+ await $('[data-fox-saved-section=art] .fox-saved-row').waitFor();
+ assert(await $('[data-fox-saved-section=art]').isVisible());
+ assert(!await $('[data-fox-saved-section=feed]').isVisible());
+ await $('[data-nc-fav-tab=feed]').click();
+ await $('[data-fox-saved-section=feed] .fox-saved-row').waitFor();
+ assert(!await $('[data-fox-saved-section=art]').isVisible());
+ assert(await $('[data-fox-saved-section=feed]').innerText().then(x=>x.includes('Сохранённая публикация')));
+ await $('[data-nc-fav-tab=set]').click();
+ await $('[data-profile-store-favorites] .nc-product-card').waitFor();
+ assert(await $('[data-profile-store-favorites]').innerText().then(x=>x.includes('Набор 3')));
+ await shot('Favorites');
+ await p.evaluate(()=>location.hash='profile-settings');
+ await $('[data-profile-inline-settings] form').waitFor();
+ await p.waitForFunction(()=>document.querySelector('[data-profile-inline-settings] input')?.value==='Тестовый читатель');
+ assert(await $('.nc-settings-links').first().isVisible());
+ await $('[data-nc-appearance=color]').uncheck();
+ assert.equal(await p.evaluate(()=>document.documentElement.hasAttribute('data-noir-mono')),true);
+ await $('[data-nc-appearance=color]').check();
+ await $('[data-nc-appearance=still]').check();
+ assert.equal(await p.evaluate(()=>document.documentElement.hasAttribute('data-noir-still')),true);
+ await $('[data-nc-appearance=still]').uncheck();
+ await shot('Settings');
+ await p.evaluate(()=>location.hash='profile-library');
+ await $('.fox-profile-library-live').waitFor();
+ await p.waitForFunction(()=>document.querySelector('.fox-profile-library-live')?.innerText.includes('Выбрать набор'));
+ await shot('Library');
+ await p.evaluate(()=>location.hash='search');
+ await $('.nc-search-hero').first().waitFor();
+ await $('.nc-search-tabs button').filter({hasText:'Героини'}).click();
+ await $('#fox-search').fill('Мия');
+ await $('.fxs-hit').filter({hasText:'Мия'}).first().waitFor();
+ await $('.nc-search-tabs button').filter({hasText:'Наборы'}).click();
+ await $('#fox-search').fill('Набор 3');
+ await $('.fxs-hit').filter({hasText:'Набор 3'}).waitFor();
+ await shot('Search');
+ await $('.nc-search-tabs button').filter({hasText:'Публикации'}).click();
+ await $('#fox-search').fill('Новость Мии');
+ await $('.fxs-hit').filter({hasText:'Новость Мии'}).waitFor();
+ await p.evaluate(()=>location.hash='info-notifications');
+ await $('.nc-notice-row').filter({hasText:'Новость Мии'}).waitFor();
+ await $('[data-nc-notice-tab=follow]').click();
+ assert(await $('.nc-notice-row').filter({hasText:'Новость Мии'}).isVisible());
+ await $('[data-nc-notice-tab=club]').click();
+ assert.equal(await $('.nc-notice-row').count(),0);
+ await $('[data-nc-notice-tab=all]').click();
+ await shot('Notifications');
+ await $('.nc-notice-row').filter({hasText:'Новость Мии'}).click();
+ await p.waitForFunction(()=>location.hash==='#feed'&&document.querySelector('[data-studio-feed-id="00000000-0000-4000-8000-000000000060"]'));
+ await p.evaluate(()=>location.hash='info-support');
+ await $('.nc-info-page').waitFor();
+ assert(await $('.nc-info-page textarea').isVisible());
  assert.deepEqual(errors,[]);
  console.log('PASS commerce' ,width);await p.close();
 }}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1;});

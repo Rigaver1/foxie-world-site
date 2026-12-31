@@ -17,13 +17,13 @@
     "./app/styles/characters.css?v=routes1"
   ],
   "search": [
-    "./app/pages/search.js?v=desk2"
+    "./app/pages/search.js?v=noir21e"
   ],
   "info": [
-    "./app/pages/info.js?v=routes1"
+    "./app/pages/info.js?v=noir21e"
   ],
   "profile": [
-    "./app/pages/profile.js?v=noir21d",
+    "./app/pages/profile.js?v=noir21e",
     "./app/styles/profile.css?v=routes1"
   ],
   "studio": [
