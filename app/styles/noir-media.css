@@ -459,3 +459,20 @@ html:root[data-noir] body dialog.fm3-dialog.fm3-view-dialog.noir-viewer[open]:no
  & .fm3-view-head button{position:static!important}
 }
 html[data-noir] #app #lf2 .lf-author .noir-author-image{width:40px!important;height:40px!important;border-radius:50%!important;object-fit:cover!important;flex:none!important}
+
+/* Match the reference geometry, without changing access or requesting an original. */
+html:root[data-noir] body main#app#app #lf2 article.lf-post{background:#000!important;background-image:none!important;box-shadow:none!important}
+html:root[data-noir] body main#app#app #lf2 article.lf-post::before,html:root[data-noir] body main#app#app #lf2 article.lf-post::after{display:none!important}
+html:root[data-noir] body main#app#app #lf2 .lf-post .lf-editorial-head{padding:0!important;min-height:43px!important;justify-content:flex-start!important}
+html:root[data-noir] body main#app#app #lf2 .lf-post .lf-copy :is(h3,p){margin:12px 0 0!important;line-height:1.45!important}
+html:root[data-noir] body main#app#app #lf2 article.lf-post>.pack-feed-cover{max-height:645px!important}
+html:root[data-noir] body main#app#app #lf2 .pack-feed-cover .pack-cover img{max-height:645px!important;object-fit:contain!important}
+html:root[data-noir] body main#app#app .ob-gallery>.pack-midnight{display:block!important;position:relative!important;width:100%!important;margin:16px 0 0!important;min-height:168px!important}
+html:root[data-noir] body main#app#app .ob-gallery .fm3-tile .pack-gallery-label{padding:22px 10px 8px!important;background:linear-gradient(transparent,#000b)!important;font:600 13px/1.3 var(--n-font)!important}
+@media(max-width:760px){
+ html:root[data-noir] body main#app#app #lf2 article.lf-post{padding:16px 16px 0!important}
+ html:root[data-noir] body main#app#app #lf2 .lf-post .lf-editorial-head{min-height:39px!important}
+ html:root[data-noir] body main#app#app #lf2 .lf-post .lf-copy :is(h3,p){margin:10px 0 0!important;line-height:21px!important}
+ html:root[data-noir] body main#app#app .ob-gallery>.pack-midnight{width:calc(100% - 32px)!important;margin:12px 16px 0!important}
+}
+@media(max-width:380px){html:root[data-noir] body main#app#app #lf2 article.lf-post{padding-inline:12px!important}}

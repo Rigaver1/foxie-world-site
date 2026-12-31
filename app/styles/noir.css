@@ -25,3 +25,19 @@ html:root[data-noir] body main#app #lf2 .lf-feed-sort label{min-width:0}
 html:root[data-noir] body main#app #lf2 .lf-feed-sort select{max-width:100%}
 html:root[data-noir][data-foxie-2026] body main#app::before,
 html:root[data-noir][data-foxie-2026] body::before{display:none!important}
+
+/* Noir has the template's rail footer and drawer links, not a second legacy footer. */
+html:root[data-noir] body>footer{display:none!important}
+html:root[data-noir],html:root[data-noir] body{min-height:100dvh;background:#000!important;background-image:none!important}
+html:root[data-noir] body>main#app{min-height:100dvh!important;box-shadow:none!important;background-image:none!important}
+@media(max-width:760px){html:root[data-noir] body>main#app{padding-bottom:calc(145px + env(safe-area-inset-bottom))!important}}
+/* Old route-specific scenery had ID specificity and painted over Noir. */
+html:root[data-noir][data-foxie-2026] body:has(#app #lf2),
+html:root[data-noir][data-foxie-2026][data-fox-mobile2][data-fox-wall] body{background:#000!important;background-image:none!important}
+html:root[data-noir][data-foxie-2026] body:has(#app #lf2)::before,
+html:root[data-noir][data-foxie-2026] body:has(#app #lf2)::after,
+html:root[data-noir][data-foxie-2026][data-fox-mobile2][data-fox-wall] body::before{display:none!important}
+html:root[data-noir][data-foxie-2026] body #app:has(#lf2),
+html:root[data-noir][data-foxie-2026] body #app #lf2,
+html:root[data-noir][data-foxie-2026] body #app #lf2 .lf-layout{background:#000!important;background-image:none!important}
+html:root[data-noir] body #app #lf2.mn::before{display:none!important;content:none!important}

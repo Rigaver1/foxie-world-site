@@ -347,6 +347,14 @@ dialog.viewer.expanded{width:100%;height:100dvh;max-width:none;max-height:none;p
 header,#mobileHead,#rail,#dock,#createMobile{pointer-events:auto}
 [hidden]{display:none!important}
 .frame.editing :is(#dock,#createMobile){display:none}
+/* The original Noir account drawer must not proxy a hidden legacy menu. */
+#noir-menu{pointer-events:auto;color:var(--fg);background:#000;border:1px solid #2f3336;position:fixed;inset:0 auto 0 max(15px,calc((100vw - 1265px)/2));margin:auto 0;width:min(330px,calc(100vw - 30px));max-height:88dvh;overflow:auto;overscroll-behavior:contain;padding:16px;border-radius:16px;box-shadow:0 0 15px #ffffff28;font:15px/20px Arial,sans-serif}
+#noir-menu::backdrop{background:#5b708366}
+#noir-menu .spread{margin-bottom:8px}#noir-menu h2{font-size:20px;margin:0}#noir-menu .stack{display:grid;gap:6px}
+#noir-menu .menuGrid{display:grid;gap:0}#noir-menu .item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px;background:none;border:0;border-bottom:1px solid #2f3336;color:inherit;min-height:45px}#noir-menu .menuGrid .item{border:0;gap:18px;font-size:17px;font-weight:700}#noir-menu .item:hover{background:#ffffff08}
+#noir-menu .item svg{flex:none}#noir-menu .item .avatar{width:44px;height:44px;flex:none}#noir-menu .item small{display:block;color:#858b91}#noir-menu .fine{padding:10px 0 0}
+@media(max-width:760px){#noir-menu{inset:0 auto 0 0;width:min(330px,88vw);height:100dvh;max-height:100dvh;margin:0;border-radius:0;padding-top:max(16px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}}
+
 .frame:not(.catalog) .minor{display:flex}
 @media(max-width:760px){.frame .minor{display:none!important}}
 `;
@@ -397,7 +405,7 @@ const utilities=`<button class="icon" data-a="search" aria-label="Поиск">${
  <button class="icon" data-a="notifications" aria-label="Уведомления">${ic('bell')}</button>
  <button class="icon cartBtn" data-a="cart" aria-label="Корзина">${ic('bag')}<i hidden></i></button>`;
 const avatar=`<span class="avatar">${ic('user')}</span>`;
-const fine=()=>`<div class="fine">${[['about','О проекте'],['support','Поддержка'],['rules','Правила'],['privacy','Конфиденциальность']].map(([r,n])=>b(n,r,'')).join('')}<span>© FOXIE Studio</span></div>`;
+const fine=()=>`<div class="fine">${[['info-about','О проекте'],['info-support','Поддержка'],['info-rules','Правила'],['info-privacy','Конфиденциальность']].map(([r,n])=>b(n,r,'')).join('')}<span>© FOXIE Studio</span></div>`;
 shadow.innerHTML=`<style>${styles}</style><div class="frame clubAccents color">
  <header><div class="left">${brandWord}<nav aria-label="Разделы">${menu.map((item,j)=>([4,6].includes(j)?'<hr>':'')+navigation(item)).join('')}</nav>
  <div class="minor">${utilities}</div>
@@ -413,7 +421,15 @@ shadow.innerHTML=`<style>${styles}</style><div class="frame clubAccents color">
  <section class="box shelf"><div class="spread"><h2>В магазине</h2>${b('Все наборы','shop','link')}</div><div id="shopItems"></div></section>
  ${fine()}</div></aside>
  <button id="createMobile" aria-label="Создать публикацию" data-a="draft"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H7a4 4 0 0 0-4 4v9a4 4 0 0 0 4 4h9a4 4 0 0 0 4-4v-3M9 15l1-4 8-8a2.1 2.1 0 0 1 3 3l-8 8z"/></svg></button>
- <nav id="dock" aria-label="Быстрый доступ">${[0,1,4,2,5].map(i=>navigation(menu[i],null,true)).join('')}</nav></div>`;
+ <nav id="dock" aria-label="Быстрый доступ">${[0,1,4,2,5].map(i=>navigation(menu[i],null,true)).join('')}</nav></div>
+ <dialog id="noir-menu" class="drawer" aria-labelledby="noir-menu-title"><div class="spread"><h2 id="noir-menu-title">Мой профиль</h2>${ib('x','Закрыть','close-menu','glass')}</div><div class="stack"><button class="item drawer-account" data-a="profile">${avatar}<span class="grow"><b>Мой профиль</b><small></small></span>${ic('next',16)}</button><div class="menuGrid">${[['characters','Героини','people'],['profile-library','Библиотека','library'],['profile-favorites','Избранное','heart'],['profile-reading','Продолжить чтение','book'],['info-notifications','Уведомления','bell'],['profile-settings','Настройки','settings'],['studio','FOXIE Studio','studio']].map(([r,n,k])=>b(n,r,'item',k)).join('')}</div>${fine()}</div></dialog>`;
+const drawer=$('#noir-menu');let drawerOpener;
+function openDrawer(button){
+ syncEntries();account();drawerOpener=button;button?.setAttribute('aria-expanded','true');if(!drawer.open)drawer.showModal();drawer.scrollTop=0;
+}
+drawer.addEventListener('close',()=>{drawerOpener?.setAttribute('aria-expanded','false');drawerOpener?.focus({preventScroll:true});drawerOpener=null;});
+drawer.addEventListener('click',e=>{if(e.target!==drawer)return;const r=drawer.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)drawer.close();});
+for(const el of shadow.querySelectorAll('[data-a=menu]')){el.setAttribute('aria-haspopup','dialog');el.setAttribute('aria-expanded','false');el.setAttribute('aria-controls','noir-menu');}
 $('#sideSearch').onsubmit=e=>{
  e.preventDefault();
  const q=$('#sideSearch input').value.trim();
@@ -443,7 +459,7 @@ const entries={studio:'#navlinks [data-foxie-account-entry="studio"]:not([hidden
 function syncEntries(){
  for(const [key,selector] of Object.entries(entries)){
   const source=document.querySelector(selector);
-  $('.left [data-a="'+key+'"]').hidden=!source||source.disabled;
+  for(const item of shadow.querySelectorAll('[data-a="'+key+'"]'))item.hidden=!source||source.disabled;
  }
  const source=document.querySelector('body>header .fp-head-avatar:not(.f26-unavailable)');
  for(const slot of shadow.querySelectorAll('.avatar')){
@@ -493,7 +509,7 @@ function account(){
  const api=window.foxieAccount;
  const tier=api?.clubCurrent?.();
  const signed=api?.isSignedIn?.();
- $('.account small').textContent=signed?(['','Basic','Premium','VIP'][tier]||'Личный кабинет'):'Войти';
+ for(const slot of shadow.querySelectorAll('.account small,.drawer-account small'))slot.textContent=signed?(['','Basic','Premium','VIP'][tier]||'Личный кабинет'):'Войти';
  const club=$('#membership');
  const plan=typeof foxClubPlans==='undefined'?null:foxClubPlans[0];
  club.hidden=!plan||!!signed&&(tier==null||Number(tier)===3);
@@ -511,11 +527,12 @@ function account(){
  }
 }
 function refresh(){
+ if(drawer.open)drawer.close();
  const key=route();
- if(!/^(feed$|post-|gallery$|art-|video-|collection-|characters(?:-|$)|hero-|club(?:-|$)|shop$|cart$|product-|fox-order|profile(?:-|$)|search$|info-)/.test(key)){
+ if(!/^(feed$|post-|gallery$|art-|studio-art-|video-|collection-|characters(?:-|$)|hero-|club(?:-|$)|shop$|cart$|product-|fox-order|profile(?:-|$)|search$|info-)/.test(key)){
   root.removeAttribute('data-noir');return;
  }
- const active=/^(post-|feed)/.test(key)?'home':/^(gallery|art-|video-|collection-)/.test(key)?'gallery':
+ const active=/^(post-|feed)/.test(key)?'home':/^(gallery|art-|studio-art-|video-|collection-)/.test(key)?'gallery':
   /^(shop|cart|product-|fox-order)/.test(key)?'shop':/^(characters|hero-)/.test(key)?'characters':
   key.startsWith('club')?'club':key;
  const wide=!key.startsWith('hero-')&&['gallery','characters','club','shop','profile-library'].includes(active);
@@ -532,6 +549,9 @@ shadow.addEventListener('click',event=>{
  const button=event.target.closest('button[data-a]');
  if(!button)return;
  const key=button.dataset.a;
+ if(key==='close-menu'){drawer.close();return;}
+ if(key==='menu'){openDrawer(button);return;}
+ if(drawer.open)drawer.close();
  if(Object.prototype.hasOwnProperty.call(entries,key))return document.querySelector(entries[key])?.click();
  if(key==='manga')return toast('Манга пока в разработке');
  if(key==='draft'){
@@ -539,20 +559,12 @@ shadow.addEventListener('click',event=>{
   if(studio)return studio.click();
   return toast('Публикации доступны редакторам FOXIE Studio');
  }
- if(key==='menu'){
-  const trigger=document.querySelector(matchMedia('(max-width:940px)').matches?'.fm2-dock button':'#navlinks .f26-more');
-  if(trigger){
-   trigger.click();
-   document.querySelector('#fm2-menu[open],#f26-menu[open]')?.addEventListener('close',()=>button.focus({preventScroll:true}),{once:true});
-   return;
-  }
-  return go('profile');
- }
  if(key==='notifications')return go('info-notifications');
  go(key==='home'?'feed':key);
 });
 let prev=0,dist=0;
 function fold(on){
+ on=on&&!!dock.querySelector('.navItem.active');
  frame.classList.toggle('fold',on);
  dock.querySelectorAll('button').forEach(el=>el.inert=on&&!el.classList.contains('active'));
 }

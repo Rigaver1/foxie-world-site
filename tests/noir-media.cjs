@@ -42,7 +42,11 @@ async function run(browser,width){
  await page.goto(origin+'/#feed',{waitUntil:'domcontentloaded'});
  await $('.lf-stream .lf-type-collection').first().waitFor();
  await $('#foxie-startup').waitFor({state:'hidden'});
- await page.waitForTimeout(500);await shot('Feed');
+ await page.waitForTimeout(500);
+ assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(0, 0, 0)');
+ assert.equal(await page.locator('body').evaluate(e=>getComputedStyle(e,'::before').display),'none');
+ assert.equal(await page.locator('#lf2').evaluate(e=>getComputedStyle(e,'::before').display),'none');
+ await shot('Feed');
  await $('.noir-toggle').click();
  await $('#noir-tools .mn-strip').waitFor();
  await $('.noir-toggle').click();

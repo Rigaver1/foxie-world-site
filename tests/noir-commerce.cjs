@@ -77,6 +77,8 @@ try{for(const width of [390,1366]){
  await p.waitForFunction(()=>window.foxieAccount?.isSignedIn());
  await $('.nc-profile[data-commercial-session=member] .nc-profile-name h1').waitFor();
  await p.waitForFunction(()=>document.querySelector('.nc-profile-name h1')?.textContent==='Тестовый читатель');
+ const positions=await $('.nc-profile-menu .nc-profile-item').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().top));
+ assert(positions.length>=6&&positions.every((y,i)=>i===0||y>positions[i-1]+10),'profile menu must be vertical and all rows reachable');
  await shot('Profile');
  await p.evaluate(()=>location.hash='shop');
  await $('.nc-product-card').first().waitFor();
