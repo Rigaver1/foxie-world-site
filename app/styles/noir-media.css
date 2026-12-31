@@ -39,10 +39,10 @@ html:root[data-noir] body main#app #lf2 article .lf-copy :is(h3,p){
  order:1;font:400 15px/1.45 var(--n-font)!important;letter-spacing:0!important;margin:10px 0 0!important;color:#e7e9ea!important
 }
 html:root[data-noir] body main#app #lf2 article :is(.lf-media,.pack-feed-cover){
- order:2;display:block!important;margin:13px 0 0!important;width:100%!important;max-height:645px!important;
+ order:2;display:block!important;margin:13px 0 0!important;width:100%!important;max-height:none!important;
  border-radius:15px!important;overflow:hidden!important;border:var(--n-line)!important;background:#111!important
 }
-html[data-noir] #app #lf2 .lf-post .lf-media img{max-height:645px!important;object-fit:contain!important}
+html[data-noir] #app #lf2 .lf-post .lf-media img{max-height:none!important;object-fit:contain!important}
 html:root[data-noir] body main#app #lf2 article .lf-copy>a.lf-btn{order:3;justify-content:start!important;background:#121314!important;border:var(--n-line)!important;color:#fff!important;padding:12px!important;border-radius:12px!important}
 html:root[data-noir] body main#app #lf2 .lf-post .lf-actions{order:4;display:flex!important;min-height:53px!important;align-items:center!important;gap:16px!important;margin:0!important;padding:0!important;border:none!important}
 html:root[data-noir] body main#app #lf2 .lf-post .lf-actions button{background:transparent!important;color:#9da2aa!important;box-shadow:none!important;border:0!important;font-size:14px!important}
@@ -465,8 +465,8 @@ html:root[data-noir] body main#app#app #lf2 article.lf-post{background:#000!impo
 html:root[data-noir] body main#app#app #lf2 article.lf-post::before,html:root[data-noir] body main#app#app #lf2 article.lf-post::after{display:none!important}
 html:root[data-noir] body main#app#app #lf2 .lf-post .lf-editorial-head{padding:0!important;min-height:43px!important;justify-content:flex-start!important}
 html:root[data-noir] body main#app#app #lf2 .lf-post .lf-copy :is(h3,p){margin:12px 0 0!important;line-height:1.45!important}
-html:root[data-noir] body main#app#app #lf2 article.lf-post>.pack-feed-cover{max-height:645px!important}
-html:root[data-noir] body main#app#app #lf2 .pack-feed-cover .pack-cover img{max-height:645px!important;object-fit:contain!important}
+html:root[data-noir] body main#app#app #lf2 article.lf-post>.pack-feed-cover{max-height:none!important}
+html:root[data-noir] body main#app#app #lf2 .pack-feed-cover .pack-cover img{max-height:none!important;object-fit:contain!important}
 html:root[data-noir] body main#app#app .ob-gallery>.pack-midnight{display:block!important;position:relative!important;width:100%!important;margin:16px 0 0!important;min-height:168px!important}
 html:root[data-noir] body main#app#app .ob-gallery .fm3-tile .pack-gallery-label{padding:22px 10px 8px!important;background:linear-gradient(transparent,#000b)!important;font:600 13px/1.3 var(--n-font)!important}
 @media(max-width:760px){
@@ -531,7 +531,7 @@ html:root[data-noir] body main#app#app #lf2 article.noir-tweet>.lf-copy>[data-fo
 html:root[data-noir] body main#app#app #lf2 article.noir-tweet>.lf-copy>:is(.lf-engage-post-status,.lf-comments){flex-basis:100%!important}
 html:root[data-noir] body main#app#app #lf2 article.noir-tweet .lf-author:not(:has(img))::before{width:var(--avatar)!important;height:var(--avatar)!important}
 html:root[data-noir] body main#app#app #lf2 article.noir-tweet.lf-studio-art>.lf-media>a.lf-image:not(.lf-locked-link)>img{
- object-fit:cover!important;object-position:center 20%!important;width:100%!important;height:auto!important;display:block!important;max-height:645px!important
+ object-fit:contain!important;object-position:center!important;width:100%!important;height:auto!important;display:block!important;max-height:none!important
 }
 @media(max-width:760px){
  html:root[data-noir] body main#app#app #lf2 article.noir-tweet{--reaction-gap:12px}
@@ -547,4 +547,22 @@ html:root[data-noir] body main#app#app #lf2 article.noir-tweet>.noir-caption[hid
 html:root[data-noir] body main#app#app #lf2 article.noir-tweet>.noir-caption[hidden]+.lf-media{margin-top:var(--copy-top)!important}
 @media(max-width:420px){
  html:root[data-noir] body main#app#app #lf2 article.noir-tweet>.lf-copy>.lf-actions{flex-basis:0!important;gap:4px!important}
+}
+
+/* Size each timeline card from its own media. Preserve locked overlays and player visibility. */
+html:root[data-noir] body main#app#app #lf2 article.lf-post>:is(.lf-media,.pack-feed-cover),
+html:root[data-noir] body main#app#app #lf2 article.lf-post>.lf-media>.lf-image,
+html:root[data-noir] body main#app#app #lf2 article.lf-post>.pack-feed-cover .pack-cover{
+ height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;flex:none!important
+}
+html:root[data-noir] body main#app#app #lf2 article.lf-post>.lf-media>.lf-image:not(.lf-locked-link)>img:not([hidden]),
+html:root[data-noir] body main#app#app #lf2 article.lf-post>.lf-media>video:not([hidden]),
+html:root[data-noir] body main#app#app #lf2 article.lf-post>.pack-feed-cover .pack-cover>:is(img,video):not([hidden]){
+ width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;object-fit:contain!important;object-position:center!important
+}
+html:root[data-noir] body main#app#app #lf2 article.lf-post>.lf-media>.lf-image:not(.lf-locked-link)>img:not([hidden]){
+ display:block!important;aspect-ratio:revert!important
+}
+html:root[data-noir] body main#app#app #lf2 article.lf-post>.lf-media .lf-locked-teaser{
+ max-height:none!important;height:auto!important;aspect-ratio:var(--lf-teaser-ratio,3/2)!important
 }
