@@ -423,7 +423,7 @@ shadow.innerHTML=`<style>${styles}</style><div class="frame clubAccents color">
  </section>
  <section class="box shelf" hidden><div class="spread"><h2>В магазине</h2>${b('Все наборы','shop','link')}</div><div id="shopItems"></div></section>
  ${fine()}</div></aside>
- <button id="createMobile" aria-label="Создать публикацию" data-a="draft"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H7a4 4 0 0 0-4 4v9a4 4 0 0 0 4 4h9a4 4 0 0 0 4-4v-3M9 15l1-4 8-8a2.1 2.1 0 0 1 3 3l-8 8z"/></svg></button>
+ <button id="createMobile" hidden disabled aria-label="Создать публикацию" data-a="draft"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H7a4 4 0 0 0-4 4v9a4 4 0 0 0 4 4h9a4 4 0 0 0 4-4v-3M9 15l1-4 8-8a2.1 2.1 0 0 1 3 3l-8 8z"/></svg></button>
  <nav id="dock" aria-label="Быстрый доступ">${[0,1,4,2,5].map(i=>navigation(menu[i],null,true)).join('')}</nav></div>
  <dialog id="noir-menu" class="drawer" aria-labelledby="noir-menu-title"><div class="spread"><h2 id="noir-menu-title">Мой профиль</h2>${ib('x','Закрыть','close-menu','glass')}</div><div class="stack"><button class="item drawer-account" data-a="profile">${avatar}<span class="grow"><b>Мой профиль</b><small></small></span>${ic('next',16)}</button><div class="menuGrid">${[['characters','Героини','people'],['profile-library','Библиотека','library'],['profile-favorites','Избранное','heart'],['profile-reading','Продолжить чтение','book'],['info-notifications','Уведомления','bell'],['profile-settings','Настройки','settings'],['studio','FOXIE Studio','studio']].map(([r,n,k])=>b(n,r,'item',k)).join('')}</div>${fine()}</div></dialog>`;
 const drawer=$('#noir-menu');let drawerOpener;
@@ -467,7 +467,19 @@ function measure(){
 }
 // These controls are owned by the account module, including the second Studio role check.
 const entries={studio:'#navlinks [data-foxie-account-entry="studio"]:not([hidden])'};
+function studioTrigger(){
+ if(window.foxieAccount?.isAdmin?.()!==true)return null;
+ const entry=document.querySelector(entries.studio);
+ return entry&&!entry.disabled?entry:null;
+}
+function syncDraft(){
+ const draft=$('#createMobile');
+ draft.hidden=draft.disabled=!studioTrigger();
+}
+for(const event of ['foxie:studio-session-change','foxie:feed-account-change','pageshow','focus','hashchange'])addEventListener(event,syncDraft);
+document.addEventListener('visibilitychange',syncDraft);
 function syncEntries(){
+ syncDraft();
  for(const [key,selector] of Object.entries(entries)){
   const source=document.querySelector(selector);
   for(const item of shadow.querySelectorAll('[data-a="'+key+'"]'))item.hidden=!source||source.disabled;
@@ -570,9 +582,9 @@ shadow.addEventListener('click',event=>{
  if(Object.prototype.hasOwnProperty.call(entries,key))return document.querySelector(entries[key])?.click();
  if(key==='manga')return toast('Манга пока в разработке');
  if(key==='draft'){
-  const studio=document.querySelector(entries.studio);
-  if(studio)return studio.click();
-  return toast('Публикации доступны редакторам FOXIE Studio');
+  const studio=studioTrigger();
+  if(!studio){syncDraft();return;}
+  return studio.click();
  }
  if(key==='notifications')return go('info-notifications');
  go(key==='home'?'feed':key);
