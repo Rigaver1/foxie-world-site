@@ -690,7 +690,7 @@
     return filteredGallery({tab:'exclusive',order:'new',q:'',hero:[]})
       .filter(a=>a.access==='club'&&[1,2,3].includes(a.clubTier)&&a.clubTier<=level&&!isPack(a)&&!bundle(a))
       .sort((a,b)=>b.clubTier-a.clubTier).slice(0,9)
-      .map(a=>({title:a.title,src:poster(a),tier:a.clubTier})).filter(a=>a.src);
+      .map(a=>({title:String(a.title||'').replace(/[\u3164\u200B\u2800]/g,'').trim(),hero:(a.heroes||[]).join(' · '),src:poster(a),tier:a.clubTier})).filter(a=>a.src);
   },render:gallery,detail,view,openCollection,openVideo,paintCollection,closeCollection(next){if(!session?.collection)return false;close(next);return true;},openClubWorks(){
     Object.assign(state,{tab:'exclusive',access:'club',hero:[],heroMulti:false,q:'',type:'',collection:'',tag:'',order:'new',settings:false});
     shown=bat;if(route()==='gallery'){render(false);scrollTo({top:0,behavior:'instant'});}else go('gallery');

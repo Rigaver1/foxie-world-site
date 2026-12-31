@@ -15,7 +15,7 @@ const follow=h=>`<button type="button" class="btn sm ${followed(h[0])?'':'white'
 const count=h=>`${window.foxieHeroContent?.count('arts',h)||'…'} опубликовано`;
 function roster(){
  const list=foxShownHeroes.filter(h=>!followingOnly||followed(h[0]));
- return `<div class="noir-ui nh-roster"><div class="page"><div class="catalogTop"><h1>Героини</h1></div>
+ return `<div class="noir-ui nh-roster"><div class="page"><div class="catalogTop"><h1>Героини</h1>${window.foxNoirView?.catalogTools?.()||''}</div>
  ${strip(['Все героини','Мои подписки'],Number(followingOnly))}
  <div class="charList">${list.map(h=>`<div class="who"><a class="flex grow" href="#hero-${esc(h[1])}">${avatar(h)}<span class="grow"><span class="name">${esc(h[0])}${tick}</span><small>${count(h)}</small></span></a>${follow(h)}</div><div class="bio">${esc(row(h).bio||'')}</div>`).join('')||'<p class="nh-empty">Подпишись на героиню, чтобы видеть её новые работы.</p>'}</div></div></div>`;
 }

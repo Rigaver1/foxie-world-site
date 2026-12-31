@@ -4,7 +4,7 @@
   'use strict';
   const pages = {
   "shop": [
-    "./app/pages/shop.js?v=noir21d",
+    "./app/pages/shop.js?v=noir21club7",
     "./app/styles/shop.css?v=routes1"
   ],
   "manga": [
@@ -13,7 +13,7 @@
   ],
   "characters": [
     "./app/pages/characters.js?v=noir21c",
-    "./app/pages/noir-heroines.js?v=noir21c",
+    "./app/pages/noir-heroines.js?v=noir21club7",
     "./app/styles/characters.css?v=routes1"
   ],
   "search": [
@@ -52,13 +52,13 @@
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "gallery": [
-    "./app/pages/gallery.js?v=noir21club6",
+    "./app/pages/gallery.js?v=noir21club7",
     "./foxie-gallery-packs.css?v=feedMedia1",
     "./foxie-gallery-packs.js?v=noir21c",
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "club": [
-    "./app/pages/club.js?v=noir21club6",
+    "./app/pages/club.js?v=noir21club7",
     "./app/styles/club.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
     "./foxie-gallery-packs.js?v=noir21c",

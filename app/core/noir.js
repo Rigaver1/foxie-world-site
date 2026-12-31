@@ -390,7 +390,10 @@ function setAppearance(key,value){
  appearance={...appearance,[key]:value};applyAppearance();
  try{localStorage.setItem(appearanceKey,JSON.stringify(appearance));}catch{}
 }
-window.foxNoirView=Object.freeze({ic,mark,ib,cardArt,openPublishedPost,appearance:()=>({...appearance}),setAppearance});
+function catalogTools(compact=false){
+ return `<div class="nc-utilities">${compact?`<button aria-label="Поиск" data-nc-go="search">${ic('search',22)}</button>`:`<form data-nc-search>${window.foxNoirView?.ic('search',18)||''}<input type="search" placeholder="Поиск по FOXIE" aria-label="Поиск по FOXIE"></form>`}<button aria-label="Уведомления" data-nc-go="notifications">${window.foxNoirView?.ic('bell',22)||I('bell')}</button><button aria-label="Корзина" data-nc-go="cart">${window.foxNoirView?.ic('bag',22)||I('cart')}</button></div>`;
+}
+window.foxNoirView=Object.freeze({catalogTools,ic,mark,ib,cardArt,openPublishedPost,appearance:()=>({...appearance}),setAppearance});
 const root=document.documentElement;
 const host=document.createElement('div');
 host.id='noir-shell';
@@ -431,12 +434,12 @@ drawer.addEventListener('close',()=>{drawerOpener?.setAttribute('aria-expanded',
 drawer.addEventListener('click',e=>{if(e.target!==drawer)return;const r=drawer.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)drawer.close();});
 for(const el of shadow.querySelectorAll('[data-a=menu]')){el.setAttribute('aria-haspopup','dialog');el.setAttribute('aria-expanded','false');el.setAttribute('aria-controls','noir-menu');}
 document.addEventListener('submit',e=>{
- if(!e.target.matches('#app .nc-club [data-nc-search]'))return;
+ if(!e.target.matches('#app .nc-utilities [data-nc-search]'))return;
  e.preventDefault();$('#sideSearch input').value=e.target.querySelector('input').value;$('#sideSearch').requestSubmit();
 });
 document.addEventListener('click',e=>{
- const action=e.target.closest('#app .nc-club [data-nc-go]')?.dataset.ncGo;
- if(action==='notifications'||action==='cart')$('.minor [data-a="'+action+'"]').click();
+ const action=e.target.closest('#app .nc-utilities [data-nc-go]')?.dataset.ncGo;
+ if(action==='notifications'||action==='cart'||action==='search')$('.minor [data-a="'+action+'"]').click();
 });
 $('#sideSearch').onsubmit=e=>{
  e.preventDefault();
@@ -548,7 +551,7 @@ function refresh(){
   /^(shop|cart|product-|fox-order)/.test(key)?'shop':/^(characters|hero-)/.test(key)?'characters':
   key.startsWith('club')?'club':key;
  const wide=!key.startsWith('hero-')&&['gallery','characters','club','shop','profile-library'].includes(active);
- frame.classList.toggle('wideMode',wide);frame.classList.toggle('catalog',key==='gallery'||key==='club'||!wide);
+ frame.classList.toggle('wideMode',wide);frame.classList.toggle('catalog',['gallery','club','characters','shop'].includes(key)||!wide);
  for(const el of shadow.querySelectorAll('.navItem,.account')){
   const selected=el.dataset.a===active;
   el.classList.toggle('active',selected);

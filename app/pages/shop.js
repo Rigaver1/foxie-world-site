@@ -94,7 +94,7 @@ function foxShopPage() {
   function cartSummary(){if(serverMode())return actionLink('Корзина','cart');return actionLink(`Корзина · ${S.cart.length} · ${cash(foxShopQuote().total)}`,'cart');}
   function shop(){
     maisonAll=true;
-    return `<section class="fm5-commerce maison-store nc-store" ${serverMode()?'data-fx5-shop':''}><div class="nc-title nc-spread"><h1>Магазин</h1><a class="nc-link" href="#profile-library">Мои наборы</a></div>
+    return `<section class="fm5-commerce maison-store nc-store" ${serverMode()?'data-fx5-shop':''}><div class="nc-title nc-spread"><h1>Магазин</h1><a class="nc-link" href="#profile-library">Мои наборы</a>${window.foxNoirView?.catalogTools?.(true)||''}</div>
     <div class="nc-page"><h2>Наборы иллюстраций</h2><p>Разовая покупка. Наборы магазина приобретаются отдельно от Foxy Club.</p>
     <div class="nc-store-filters"><nav class="boutique-quick nc-tabs">${[['all','Все наборы'],['wish','Избранное']].map(([k,n])=>button(n,'quick',k,`aria-pressed="${quick===k}"`)).join('')}</nav><label class="nc-search">${I('search')}<input data-m5-filter="query" type="search" value="${esc(f.query)}" placeholder="Героиня или набор" aria-label="Поиск по магазину"></label></div>
     <section class="maison-catalog" tabindex="-1">${status()}<div data-m5-results>${results()}</div></section>
