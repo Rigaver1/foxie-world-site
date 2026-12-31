@@ -595,4 +595,54 @@ addEventListener('resize',measure);
 addEventListener('hashchange',refresh);
 addEventListener('pageshow',refresh);
 refresh();
+// Keep server media, locks and engagement controls mounted while grouping text.
+function syncTimeline(){
+ const stream=document.querySelector('#lf2 .lf-stream');
+ if(!stream){offer.remove();return}
+ for(const post of stream.querySelectorAll(':scope > article.lf-post:not(.lf-type-manga):not(.noir-tweet)')){
+  const copy=post.querySelector(':scope > .lf-copy');
+  const media=post.querySelector(':scope > .lf-media,:scope > .pack-feed-cover,:scope > .lf-collection-grid');
+  if(!copy)continue;
+  const lines=copy.querySelectorAll(':scope > h3,:scope > p');
+  if(!lines.length)continue;
+  const caption=document.createElement('div');
+  caption.className='noir-caption';
+  caption.append(...lines);
+  post.insertBefore(caption,media||copy);
+  post.classList.add('noir-tweet');
+ }
+ const api=window.foxieAccount,club=$('#membership');
+ const exclusive=document.querySelector('#lf2 .noir-tabs .sel[data-v="Эксклюзив"]');
+ if(!smallRail.matches||!api||!club||club.hidden||exclusive||
+    api.clubCurrent?.()>0||!(api.isSignedIn?.()===false||api.clubCurrent?.()===0)){
+  offer.remove();return;
+ }
+ const free=stream.querySelectorAll(':scope > .lf-studio-art:not(:has(.lf-locked-link)),:scope > .lf-type-news[data-studio-feed-id]');
+ const anchor=free[1]||free[0];
+ if(!anchor){offer.remove();return}
+ if(offer.previousElementSibling!==anchor)anchor.after(offer);
+ if(offerDirty){
+  const copy=club.cloneNode(true);
+  copy.removeAttribute('id');
+  offerBox.replaceChildren(copy);
+  offerDirty=false;
+ }
+}
+const smallRail=matchMedia('(max-width:915px)');
+const offer=document.createElement('aside');
+offer.setAttribute('aria-label','Foxy Club');
+const offerRoot=offer.attachShadow({mode:'open'});
+offerRoot.innerHTML='<style>'+styles+':host{display:block;position:relative;inset:auto;z-index:auto;pointer-events:auto;width:100%;height:auto}</style><div class="clubAccents color"><div class="mobileOffer"></div></div>';
+const offerBox=offerRoot.querySelector('.mobileOffer');
+offerRoot.addEventListener('click',e=>{
+ const action=e.target.closest('[data-a]')?.dataset.a;
+ if(action)Array.from($('#membership').querySelectorAll('[data-a]')).find(el=>el.dataset.a===action)?.click();
+});
+let offerDirty=true;
+const appNode=document.getElementById('app');
+if(appNode)new MutationObserver(syncTimeline).observe(appNode,{childList:true,subtree:true});
+new MutationObserver(()=>{offerDirty=true;syncTimeline()}).observe($('#membership'),{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','src']});
+smallRail.addEventListener('change',syncTimeline);
+syncTimeline();
+
 })();
