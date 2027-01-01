@@ -349,6 +349,11 @@ header,#mobileHead,#rail,#dock,#createMobile{pointer-events:auto}
 .frame.editing :is(#dock,#createMobile){display:none}
 /* The original Noir account drawer must not proxy a hidden legacy menu. */
 #noir-menu{pointer-events:auto;color:var(--fg);background:#000;border:1px solid #2f3336;position:fixed;inset:0 auto 0 max(15px,calc((100vw - 1265px)/2));margin:auto 0;width:min(330px,calc(100vw - 30px));max-height:88dvh;overflow:auto;overscroll-behavior:contain;padding:16px;border-radius:16px;box-shadow:0 0 15px #ffffff28;font:15px/20px Arial,sans-serif}
+#noir-menu .drawer-account{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:700}
+#noir-menu .drawer-account .avatar{width:44px;height:44px}
+#noir-menu .menuGrid{grid-template-columns:1fr}
+#noir-menu .item[hidden]{display:none!important}
+.frame .avatar img,#noir-menu .avatar img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;filter:none}
 #noir-menu::backdrop{background:#5b708366}
 #noir-menu .spread{margin-bottom:8px}#noir-menu h2{font-size:20px;margin:0}#noir-menu .stack{display:grid;gap:6px}
 #noir-menu .menuGrid{display:grid;gap:0}#noir-menu .item{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px;background:none;border:0;border-bottom:1px solid #2f3336;color:inherit;min-height:45px}#noir-menu .menuGrid .item{border:0;gap:18px;font-size:17px;font-weight:700}#noir-menu .item:hover{background:#ffffff08}
@@ -425,7 +430,7 @@ shadow.innerHTML=`<style>${styles}</style><div class="frame clubAccents color">
  ${fine()}</div></aside>
  <button id="createMobile" hidden disabled aria-label="Создать публикацию" data-a="draft"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H7a4 4 0 0 0-4 4v9a4 4 0 0 0 4 4h9a4 4 0 0 0 4-4v-3M9 15l1-4 8-8a2.1 2.1 0 0 1 3 3l-8 8z"/></svg></button>
  <nav id="dock" aria-label="Быстрый доступ">${[0,1,4,2,5].map(i=>navigation(menu[i],null,true)).join('')}</nav></div>
- <dialog id="noir-menu" class="drawer" aria-labelledby="noir-menu-title"><div class="spread"><h2 id="noir-menu-title">Мой профиль</h2>${ib('x','Закрыть','close-menu','glass')}</div><div class="stack"><button class="item drawer-account" data-a="profile">${avatar}<span class="grow"><b>Мой профиль</b><small></small></span>${ic('next',16)}</button><div class="menuGrid">${[['characters','Героини','people'],['profile-library','Библиотека','library'],['profile-favorites','Избранное','heart'],['profile-reading','Продолжить чтение','book'],['info-notifications','Уведомления','bell'],['profile-settings','Настройки','settings'],['studio','FOXIE Studio','studio']].map(([r,n,k])=>b(n,r,'item',k)).join('')}</div>${fine()}</div></dialog>`;
+ <dialog id="noir-menu" class="drawer" aria-labelledby="noir-menu-title"><div class="spread"><button class="drawer-account" data-a="profile" aria-label="Открыть профиль">${avatar}<span id="noir-menu-title">Мой профиль</span></button>${ib('x','Закрыть','close-menu','glass')}</div><div class="menuGrid">${[['profile-settings','Настройки','settings'],['profile-library','Библиотека','library'],['profile-favorites','Избранное','heart'],['studio','FOXIE Studio','studio']].map(([r,n,k])=>b(n,r,'item',k)).join('')}</div></dialog>`;
 const drawer=$('#noir-menu');let drawerOpener;
 function openDrawer(button){
  syncEntries();account();drawerOpener=button;button?.setAttribute('aria-expanded','true');if(!drawer.open)drawer.showModal();drawer.scrollTop=0;
@@ -484,14 +489,18 @@ function syncEntries(){
   const source=document.querySelector(selector);
   for(const item of shadow.querySelectorAll('[data-a="'+key+'"]'))item.hidden=!source||source.disabled;
  }
- const source=document.querySelector('body>header .fp-head-avatar:not(.f26-unavailable)');
+}
+function paintMenuAvatar(src){
  for(const slot of shadow.querySelectorAll('.avatar')){
-  const img=slot.querySelector('img');
-  if(source?.complete&&source.naturalWidth){
-   if(img?.src!==source.src)slot.replaceChildren(source.cloneNode());
-  }else if(img)slot.innerHTML=ic('user');
+  if(!src){slot.innerHTML=ic('user');continue}
+  if(slot.querySelector('img')?.getAttribute('src')===src)continue;
+  const img=new Image();img.alt='';
+  img.onerror=()=>{if(img.parentNode===slot)slot.innerHTML=ic('user')};
+  img.src=src;slot.replaceChildren(img);
  }
 }
+addEventListener('foxie:profile-avatar',e=>paintMenuAvatar(window.foxieAccount?.isSignedIn?.()===true&&typeof e.detail==='string'&&e.detail.startsWith('data:image/')?e.detail:''));
+addEventListener('foxie:feed-account-change',()=>paintMenuAvatar(''));
 const legacy=document.querySelector('body>header');
 if(legacy){
  new MutationObserver(syncEntries).observe(legacy,{subtree:true,childList:true,attributes:true,attributeFilter:['hidden','disabled','src','class']});
@@ -617,6 +626,7 @@ for(const event of ['foxie:feed-account-change','foxie:club-status-confirmed','f
 const badge=document.getElementById('cartCount');
 if(badge)new MutationObserver(account).observe(badge,{childList:true,characterData:true,subtree:true});
 document.body.append(host);
+window.dispatchEvent(new Event('foxie:avatar-request'));
 new ResizeObserver(measure).observe(column);
 addEventListener('resize',measure);
 addEventListener('hashchange',refresh);

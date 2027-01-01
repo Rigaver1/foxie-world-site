@@ -1642,10 +1642,14 @@ const button=(label,fn)=>{const b=make('button',label);b.type='button';b.classNa
 const p=(x,label)=>[...x.querySelectorAll('h2')].find(h=>h.textContent.trim()===label)?.parentElement;
 let card=null,phase='idle',ticket=0,edit=null;
 function setText(node,value){if(node&&node.textContent!==value)node.textContent=value;}
+function notifyAvatar(){
+ window.dispatchEvent(new CustomEvent('foxie:profile-avatar',{detail:account()?.isSignedIn()&&card?.avatar||''}));
+}
+addEventListener('foxie:avatar-request',()=>{notifyAvatar();queue();});
 function request(force=false){
- if(!here()||!account()?.isSignedIn()||phase==='loading'||!force&&phase!=='idle')return;
+ if(!account()?.isSignedIn()||phase==='loading'||!force&&phase!=='idle')return;
  const t=++ticket;phase='loading';paint();
- account().profileCard('read').then(row=>{if(t!==ticket)return;card=row;phase='ready';},
+ account().profileCard('read').then(row=>{if(t!==ticket)return;card=row;phase='ready';notifyAvatar();},
   ()=>{if(t!==ticket)return;phase='error';}).finally(()=>{if(t===ticket){paint();if(edit?.host?.isConnected)edit.refresh?.();}});
 }
 function explain(el,heading,note){
@@ -1847,7 +1851,7 @@ function open(host){
   try{
    const row=await account().profileCard('save',{name:value,avatar:submitted,version:v});
    if(t!==ticket||!account()?.isSignedIn())return;
-   card=row;phase='ready';paint();if(live()){version=row.version;changed=undefined;setPic();setText(status,'Профиль сохранён.');toast('Профиль сохранён');}
+   card=row;phase='ready';notifyAvatar();paint();if(live()){version=row.version;changed=undefined;setPic();setText(status,'Профиль сохранён.');toast('Профиль сохранён');}
   }catch(error){
    if(t===ticket&&live()){
     if(error?.status===409){hasCard=false;changed=undefined;setText(status,'Профиль изменился на другом устройстве. Загружаю свежие данные.');phase='idle';request(true);}
@@ -1893,14 +1897,14 @@ const css=make('style',`
 `);document.head.append(css);
 function update(){
  paint();
- if(here()&&account()?.isSignedIn())request();
+ if((here()||document.getElementById('noir-shell'))&&account()?.isSignedIn())request();
  if(edit?.host?.isConnected)edit.refresh?.();
 }
 let scheduled=false;
 function queue(){if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;update();});}
 if(app)new MutationObserver(queue).observe(app,{childList:true,subtree:true});
 addEventListener('hashchange',()=>{if(!here())edit=null;queue();});
-addEventListener('foxie:feed-account-change',()=>{++ticket;card=null;phase='idle';if(edit?.host?.isConnected)edit.host.remove();edit=null;queue();});
+addEventListener('foxie:feed-account-change',()=>{++ticket;card=null;phase='idle';notifyAvatar();if(edit?.host?.isConnected)edit.host.remove();edit=null;queue();});
 for(const event of ['foxie:shop-native-paint','foxie:shop-account-changed','foxie:studio-public-ready','pageshow'])addEventListener(event,queue);
 queue();
 })();
