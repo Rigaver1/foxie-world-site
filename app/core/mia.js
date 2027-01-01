@@ -256,7 +256,7 @@ function build() {
     if (e.key == "ArrowRight" || e.key == "ArrowLeft") { const d = e.key == "ArrowRight" ? 1 : -1; e.shiftKey ? pack(d) : step(d); wake(); }
     if (e.key == "Escape") close(); });
   // арт: свайп листает; нижнюю плашку не трогает
-  let sx = null; el("stage").addEventListener("pointerdown", e => { sx = e.clientX; try { el("stage").setPointerCapture(e.pointerId); } catch {} });
+  let sx = null; el("stage").addEventListener("pointerdown", e => { if (e.target.closest("button")) { sx = null; return; } sx = e.clientX; try { el("stage").setPointerCapture(e.pointerId); } catch {} });
   el("stage").addEventListener("pointerup", e => { if (sx === null) return; const d = e.clientX - sx; sx = null; if (Math.abs(d) > 40) step(d < 0 ? 1 : -1);
     // тап по центру арта (не боковые зоны/кнопки, не панель закрытого пака) закрывает открытую нижнюю плашку
     else if (Math.abs(d) < 10 && !e.target.closest(".vnav,.lfull,button")) togBar();

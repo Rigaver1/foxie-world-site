@@ -50,17 +50,21 @@ async function run(browser,width){
  await page.locator('.viewer #v-skip').click({timeout:2000}).catch(()=>{});
  await page.waitForSelector('.viewer.ui');
  if(shots)await page.screenshot({path:path.join(shots,'port_locked_'+width+'.png')});
- await page.locator('.viewer #v-llk').click();
- const teaser=page.locator('.viewer .vtz.on');
- if(await teaser.count()){
-  await teaser.click();
-  await page.waitForTimeout(200);
- }
+ if(width===390){
  await page.locator('.viewer #v-buy').click();
- await page.waitForTimeout(200);
- assert.equal(await page.locator('.viewer .vtz.on').count(),0);
- await page.waitForTimeout(300);
- if(shots&&width===390)await page.screenshot({path:path.join(shots,'port_join_'+width+'.png')});
+ await page.waitForSelector('#foxie-account-dlg[open]',{timeout:5000});
+ const stacked=await page.evaluate(()=>{
+  const dlg=document.getElementById('foxie-account-dlg');
+  const r=dlg.getBoundingClientRect();
+  const top=document.elementFromPoint(r.left+r.width/2, r.top+Math.min(40,r.height/2));
+  return {open:dlg.open, title:document.getElementById('foxie-account-title')?.textContent||'', above:!!top?.closest('#foxie-account-dlg'), viewer:window.MiaViewer.isOpen()};
+ });
+ assert.equal(stacked.open,true);
+ assert.match(stacked.title,/Вход в FOXIE/);
+ assert.equal(stacked.above,true,'login dialog must sit above the viewer');
+ assert.equal(stacked.viewer,true);
+ if(shots&&width===390)await page.screenshot({path:path.join(shots,'port_login_above_viewer_390.png')});
+ }
  assert.deepEqual(errors,[]);
  console.log('PASS',width,'teaserHits',before);
  await page.close();
