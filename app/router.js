@@ -13,7 +13,7 @@
   ],
   "characters": [
     "./app/pages/characters.js?v=noir21c",
-    "./app/pages/noir-heroines.js?v=noir21club7",
+    "./app/pages/noir-heroines.js?v=authors1",
     "./app/styles/characters.css?v=routes1"
   ],
   "search": [
@@ -45,7 +45,7 @@
   ],
   "home": [
     "./app/pages/home.js?v=routes1",
-    "./foxie-living-feed-experience5.js?v=noir21c",
+    "./foxie-living-feed-experience5.js?v=authors1",
     "./app/styles/home.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
     "./foxie-gallery-packs.js?v=noir21c",
@@ -67,7 +67,7 @@
   "feed": [
     "./app/pages/feed.js?v=noir21feed3",
     "./app/pages/feed-midnight.js?v=noir21b",
-    "./foxie-living-feed-experience5.js?v=noir21c",
+    "./foxie-living-feed-experience5.js?v=authors1",
     "./app/styles/feed.css?v=stableFeedNoir21b",
     "./app/styles/timeline.css?v=stableFeed3"
   ],

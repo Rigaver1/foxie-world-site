@@ -566,3 +566,6 @@ html:root[data-noir] body main#app#app #lf2 article.lf-post>.lf-media>.lf-image:
 html:root[data-noir] body main#app#app #lf2 article.lf-post>.lf-media .lf-locked-teaser{
  max-height:none!important;height:auto!important;aspect-ratio:var(--lf-teaser-ratio,3/2)!important
 }
+
+html[data-noir] #app #lf2 .lf-author:is(.lf-unassigned,:has(.noir-author-link))::before{display:none!important;content:none!important}
+html[data-noir] #app #lf2 .lf-author .noir-author-link{color:inherit;text-decoration:none;flex:none}

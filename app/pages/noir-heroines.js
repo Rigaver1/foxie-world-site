@@ -9,7 +9,7 @@ const tabs=['Публикации','Иллюстрации','Манга','Клу
 const row=h=>FoxRoster.rows.find(r=>r.id===h[1])||{};
 const picture=(h,kind)=>{const r=row(h),file=kind==='cover'?(r.portrait||r.avatar):(r.avatar||r.portrait);return file?FoxRoster.image(file):safeimg(A[h[3]]);};
 const avatar=(h,big=false)=>`<span class="avatar ${big?'big':''}"><span>${esc(h[0][0])}</span>${picture(h,'avatar')?`<img alt="" src="${esc(picture(h,'avatar'))}">`:''}</span>`;
-const tick='<svg aria-label="Подтверждённый профиль" width="18" height="18" viewBox="0 0 24 24"><path fill="#1d9bf0" d="M9 3q3-5 6 0 5-2 6 4 5 3 1 7 1 5-5 6-2 6-5 4-5 2-6-4-5-1-3-7-3-5 3-6Z"/><path d="m7.5 12 3 3 6-6" fill="none" stroke="#000" stroke-width="2.35"/></svg>';
+
 const strip=(labels,index)=>`<div class="tabs" role="group">${labels.map((v,i)=>`<button type="button" class="tab ${i===index?'sel':''}" data-nh-tab="${i}" aria-pressed="${i===index}"><span>${esc(v)}</span></button>`).join('')}</div>`;
 const follow=h=>`<button type="button" class="btn sm ${followed(h[0])?'':'white'}" data-nh-follow="${esc(h[1])}" aria-pressed="${followed(h[0])}">${followed(h[0])?'Слежу':'Следить'}</button>`;
 const count=h=>`${window.foxieHeroContent?.count('arts',h)||'…'} опубликовано`;
@@ -17,14 +17,14 @@ function roster(){
  const list=foxShownHeroes.filter(h=>!followingOnly||followed(h[0]));
  return `<div class="noir-ui nh-roster"><div class="page"><div class="catalogTop"><h1>Героини</h1>${window.foxNoirView?.catalogTools?.()||''}</div>
  ${strip(['Все героини','Мои подписки'],Number(followingOnly))}
- <div class="charList">${list.map(h=>`<div class="who"><a class="flex grow" href="#hero-${esc(h[1])}">${avatar(h)}<span class="grow"><span class="name">${esc(h[0])}${tick}</span><small>${count(h)}</small></span></a>${follow(h)}</div><div class="bio">${esc(row(h).bio||'')}</div>`).join('')||'<p class="nh-empty">Подпишись на героиню, чтобы видеть её новые работы.</p>'}</div></div></div>`;
+ <div class="charList">${list.map(h=>`<div class="who"><a class="flex grow" href="#hero-${esc(h[1])}">${avatar(h)}<span class="grow"><span class="name">${esc(h[0])}</span><small>${count(h)}</small></span></a>${follow(h)}</div><div class="bio">${esc(row(h).bio||'')}</div>`).join('')||'<p class="nh-empty">Подпишись на героиню, чтобы видеть её новые работы.</p>'}</div></div></div>`;
 }
 function profile(h){
  if(chosen!==h[1]){tab=0;chosen=h[1];}
  const r=row(h),cover=picture(h,'cover');
  return `<div class="nh-profile" data-nh-hero="${esc(h[1])}"><div class="noir-ui"><div class="headline"><a aria-label="Назад" href="#characters" class="icon">${ui.ic('back')}</a><div class="grow"><h1>${esc(h[0])}</h1><small>${count(h)}</small></div><a class="icon" aria-label="Поиск" href="#search">${ui.ic('search')}</a></div>
  <div class="coverProfile">${cover?`<img alt="" src="${esc(cover)}">`:''}</div><div class="prof"><div class="proftools">${avatar(h,true)}${follow(h)}</div>
- <h2 class="name">${esc(h[0])}${tick}</h2><span class="muted">@${esc(h[1].toLowerCase())}</span>${r.subtitle?`<p>${esc(r.subtitle)}</p>`:''}${r.bio?`<p class="nh-bio">${esc(r.bio)}</p>`:''}</div>
+ <h2 class="name">${esc(h[0])}</h2><span class="muted">@${esc(h[1].toLowerCase())}</span>${r.subtitle?`<p>${esc(r.subtitle)}</p>`:''}${r.bio?`<p class="nh-bio">${esc(r.bio)}</p>`:''}</div>
  ${strip(tabs,tab)}</div><div class="nh-body">${body(h)}</div></div>`;
 }
 function body(h){

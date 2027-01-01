@@ -413,6 +413,11 @@ function heroKeys(row){
  return [...new Set([row.heroIds,row.heroineIds].flatMap(list=>Array.isArray(list)?list:[])
   .filter(key=>typeof key==='string'&&Object.hasOwn(heroNames,key)))];
 }
+function postIdentity(row){
+ const rows=window.FoxRoster?.rows||[];
+ const hero=[row.author,...heroKeys(row)].map(id=>rows.find(h=>h.id===id&&h.visible!==false)).find(Boolean);
+ return hero?{author:hero.name,authorKey:hero.id,authorRole:'heroine'}:{author:'',authorKey:null,authorRole:'team'};
+}
 function dto(row){
  if(row?.type==='chapter'){
   if(!window.foxieMangaCatalog?.active())return null;
@@ -424,10 +429,10 @@ function dto(row){
   const publishedAt=Date.parse(row.publishedAt);
   if(!UUID.test(row.newsId||'')||!UUID.test(row.feedId||'')||typeof row.title!=='string'||!row.title.trim()||
      row.title.length>120||!Number.isFinite(publishedAt)||publishedAt>Date.now())return null;
-  const author=Object.hasOwn(heroNames,row.author);
+
   return Object.freeze({id:row.feedId,heroes:heroKeys(row),newsId:row.newsId,publishedAt,title:row.title,
     desc:typeof row.body==='string'?row.body.slice(0,2000):'',type:'Новость',
-    author:author?heroNames[row.author]:'FOXIE Studio',authorRole:author?'heroine':'team',
+    ...postIdentity(row),
     coverArtId:UUID.test(row.coverArtId||'')?row.coverArtId:null,serverFeed:true,serverKind:'news'});
  }
  if(!row||!UUID.test(row.artId||'')||!UUID.test(row.feedId||'')||typeof row.title!=='string'||!row.title.trim()||row.title.length>120)return null;
@@ -436,7 +441,7 @@ function dto(row){
  const width=Number(row.width),height=Number(row.height);
  if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1||width>1600||height>1600)return null;
  return Object.freeze({id:row.feedId,heroes:heroKeys(row),artId:row.artId,width,height,publishedAt,title:row.title,
-  desc:typeof row.body==='string'?row.body.slice(0,2000):'',type:'Иллюстрация',author:Object.hasOwn(heroNames,row.author)?heroNames[row.author]:'FOXIE Studio',authorRole:Object.hasOwn(heroNames,row.author)?'heroine':'team',locked:row.access==='paid'||row.access==='club',clubTier:row.access==='club'&&[1,2,3].includes(row.clubTier)?row.clubTier:null,serverFeed:true});
+  desc:typeof row.body==='string'?row.body.slice(0,2000):'',type:'Иллюстрация',...postIdentity(row),locked:row.access==='paid'||row.access==='club',clubTier:row.access==='club'&&[1,2,3].includes(row.clubTier)?row.clubTier:null,serverFeed:true});
 }
 async function load(reset=false){
  const publicApi=api();
@@ -503,18 +508,15 @@ function lockedFeedMedia(post){
    </span>`}
  </span>`;
 }
-function noirAuthorImage(post){
- if(!document.documentElement.dataset.noir||post.authorRole!=='heroine')return '';
+function noirByline(p,day,kind){
  const roster=window.FoxRoster;
- const hero=roster?.rows?.find(row=>row.visible!==false&&row.name===post.author);
- const file=hero?.avatar||hero?.portrait;
- const src=file&&roster.image(file);
- return src?`<img class="noir-author-image" alt="" src="${text(src)}">`:'';
-}
-function noirAuthorName(p){
- const name=text(p.author==='FOXIE Studio'?'Команда FOXIE':p.author);
- const hero=window.FoxRoster?.rows.find(r=>r.visible!==false&&r.name===p.author);
- return hero&&p.authorRole==='heroine'?`<a class="noir-author-link" href="#hero-${text(hero.id)}">${name}</a>`:name;
+ const hero=roster?.rows?.find(h=>h.visible!==false&&h.id===p.authorKey);
+ const date='<small>'+text(day)+' · '+kind+'</small>';
+ if(!hero)return '<header class="lf-author lf-unassigned" style="display:flex"><div>'+date+'</div></header>';
+ const file=hero.avatar||hero.portrait,src=file&&roster.image(file);
+ const href='#hero-'+encodeURIComponent(hero.id),name=text(hero.name);
+ const avatar=src?'<img class="noir-author-image" style="display:block" alt="" src="'+text(src)+'">':'<span style="display:grid;place-items:center;border-radius:50%;background:#202124;width:var(--avatar,40px);height:var(--avatar,40px)">'+text(hero.name.slice(0,1))+'</span>';
+ return '<header class="lf-author"><a class="noir-author-link" aria-label="Профиль · '+name+'" href="'+href+'">'+avatar+'</a><div><b><a class="noir-author-link" href="'+href+'">'+name+'</a></b>'+date+'</div></header>';
 }
 function renderCard(post){
  const p=entries.get(post.id);
@@ -534,7 +536,7 @@ function renderCard(post){
   const day=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'long',day:'numeric'}).format(p.publishedAt);
   const image=p.coverArtId?api().previewURL(p.coverArtId):'';
   return `<article class="lf-post lf-type-news" data-lf-post="${p.id}" data-studio-feed-id="${p.id}">
-   <header class="lf-author">${noirAuthorImage(p)}<div><b>${noirAuthorName(p)}</b><small>${text(day)} · Новость</small></div></header>
+   ${noirByline(p,day,"Новость")}
    ${image?`<div class="lf-media"><a class="lf-image" href="#studio-art-${p.coverArtId}" aria-label="Открыть арт обложки"><img src="${text(image)}" alt="" loading="lazy" decoding="async"></a></div>`:''}
    <div class="lf-copy"><h3>${text(p.title)}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${text(p.desc)}</p>${actionMarkup(p.id)}</div>
   </article>`;
@@ -544,7 +546,7 @@ function renderCard(post){
  const art='#studio-art-'+p.artId;
  const day=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'long',day:'numeric'}).format(p.publishedAt);
  return `<article class="lf-post lf-type-art lf-studio-art" data-lf-post="${p.id}" data-studio-feed-id="${p.id}" data-studio-art-id="${p.artId}">
-   <header class="lf-author">${noirAuthorImage(p)}<div><b>${noirAuthorName(p)}</b><small>${text(day)} · Иллюстрация</small></div></header>
+   ${noirByline(p,day,"Иллюстрация")}
    <div class="lf-media"><a class="lf-image${p.locked?' lf-locked-link':''}" href="${art}" aria-label="${p.locked&&p.clubTier?'Открыть '+lockTeaserTiers[p.clubTier].label+': ':p.locked?'Подробнее: ':'Открыть арт: '}${text(p.title)}${p.locked?(p.clubTier?' · FOXIE CLUB '+lockTeaserTiers[p.clubTier].label:' · Платный арт'):''}">
      ${p.locked?lockedFeedMedia(p):`<img src="${text(src)}" alt="${text(p.title)}" width="${p.width}" height="${p.height}" loading="lazy" decoding="async">`}
    </a></div>
