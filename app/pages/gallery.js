@@ -542,6 +542,10 @@
     return result().filter(a=>!bundle(a)).map(a=>isPack(a)?{kind:'pack',id:a.id,packId:a.packId,title:a.title,locked:!!a.hasClub&&!a.hasFree}:{kind:'art',id:a.id,title:a.title,locked:studioLock(a)||!foxEntitlement(a).unlocked});
   }
   function browse(start,items,button){
+    if(window.foxieMiaOpen){
+      const list=(items||[]).map(x=>x&&x.kind!=='pack'&&record(x.id)?{...x,art:record(x.id)}:x).filter(Boolean);
+      return window.foxieMiaOpen(start,list);
+    }
     const list=(items||[]).filter(x=>x&&(x.kind==='pack'?x.packId:record(x.id)));
     if(!list.length)return false;
     const art=list.find(x=>x.kind!=='pack'&&x.id===start)||list.find(x=>x.kind!=='pack');
@@ -608,6 +612,11 @@
     draw();
   }
   function view(id,ids,button){
+    if(window.foxieMiaOpen&&record(id)){
+      const queue=[...new Set((ids?.length?ids:[id]).filter(x=>record(x)))];
+      if(!queue.includes(id))queue.unshift(id);
+      return window.foxieMiaOpen(id,queue.map(x=>({kind:'art',id:x,art:record(x)})));
+    }
     if((!active()&&route()!=='feed'&&!route().startsWith('post-')&&!((route()==='characters'||/^hero-(?:MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI|H[0-9A-F]{12})$/.test(route()))&&window.foxieGalleryStudio?.record(id)?.studioPublicArt))||!record(id)||overlay?.open)return false;
     const queue=[...new Set((ids?.length?ids:artList().map(a=>a.id)).filter(x=>record(x)))];
     if(!queue.includes(id))queue.unshift(id);
