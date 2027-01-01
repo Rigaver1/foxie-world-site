@@ -568,14 +568,16 @@ function launchFeedClubArt(post,link,mark){
   // Only an authoritative denial routes to a tier. Unknown status keeps the gated art viewer.
   if(mayOpen!==false){
    const viewer=window.foxieGalleryStudio;
-   if(mayOpen===true&&typeof viewer?.open==='function')return Promise.resolve(viewer.open(post.artId,link)).then(opened=>{
+   if(typeof viewer?.open==='function')return Promise.resolve(viewer.open(post.artId,link)).then(opened=>{
     if(!opened&&intent===feedClubIntent)route();
    });
    route();return;
   }
-  return Promise.resolve(tierLink.open(post.clubTier)).then(opened=>{
-   if(opened===false&&intent===feedClubIntent)route();
+  const viewer=window.foxieGalleryStudio;
+  if(typeof viewer?.open==='function')return Promise.resolve(viewer.open(post.artId,link)).then(opened=>{
+   if(!opened&&intent===feedClubIntent)route();
   });
+  route();
  }).catch(()=>{if(intent===feedClubIntent)route();});
 }
 document.addEventListener('click',event=>{

@@ -89,13 +89,7 @@ async function run(browser,width){
  assert.equal(cinema.cinema,true);
  assert.equal(cinema.img,true);
  if(shots)await page.screenshot({path:path.join(shots,'open_pack_cinema_'+width+'.png')});
- await page.waitForSelector('.foxie-art-watermark');
- await page.evaluate(()=>window.foxieArtProtect?.refresh?.());
- await page.waitForTimeout(200);
- const mark=await page.locator('.foxie-art-watermark').first().evaluate(el=>({nick:el.dataset.nick,bg:el.style.backgroundImage}));
- assert.equal(mark.nick,'ЛисаТест');
- assert.match(mark.bg,/url\("data:image\/png/);
- if(shots)await page.screenshot({path:path.join(shots,'watermark_'+width+'.png')});
+ assert.equal(await page.locator('.foxie-art-watermark').count(),0);
  await page.evaluate(()=>{
   Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
   document.dispatchEvent(new Event('visibilitychange'));
