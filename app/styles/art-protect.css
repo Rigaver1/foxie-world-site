@@ -1,0 +1,40 @@
+/* Client deterrents for opened arts. Browsers cannot block screenshots or recording. */
+html.foxie-art-hidden dialog.fm3-view-dialog[open] .fm3-stage>img,
+html.foxie-art-hidden dialog.fm3-view-dialog[open] .fm3-stage>video,
+html.foxie-art-hidden dialog#lf2dialog.lf-full[open]>img,
+html.foxie-art-hidden dialog#lf2dialog.lf-full[open]>video,
+html.foxie-art-hidden #fsap-view .fsap-figure>img{
+ filter:blur(22px)!important;transform:scale(1.04);transition:filter .18s ease,transform .18s ease
+}
+html.foxie-art-hidden dialog.fm3-view-dialog[open] .fm3-stage,
+html.foxie-art-hidden dialog#lf2dialog.lf-full[open]{
+ background:#050507!important
+}
+.foxie-art-watermark{
+ position:absolute;inset:0;z-index:20;pointer-events:none;overflow:hidden;
+ opacity:.42;mix-blend-mode:normal;
+ background-repeat:repeat;background-size:220px 140px
+}
+dialog.fm3-view-dialog[open] .fm3-stage,
+dialog#lf2dialog.lf-full[open],
+#fsap-view .fsap-figure{position:relative}
+dialog.fm3-view-dialog[open] .fm3-stage img,
+dialog.fm3-view-dialog[open] .fm3-stage video,
+dialog#lf2dialog.lf-full[open]>img,
+dialog#lf2dialog.lf-full[open]>video,
+#fsap-view .fsap-figure>img{
+ -webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none
+}
+dialog.fm3-view-dialog[open] .fm3-lock,
+dialog.fm3-view-dialog[open] .fm3-studio-lock-glass,
+dialog.fm3-view-dialog[open] .fx5-lock-cta,
+dialog.fm3-view-dialog[open] [data-pclub]{
+ pointer-events:auto!important;position:relative;z-index:12
+}
+@media (prefers-reduced-motion:reduce){
+ html.foxie-art-hidden dialog.fm3-view-dialog[open] .fm3-stage>img,
+ html.foxie-art-hidden dialog.fm3-view-dialog[open] .fm3-stage>video,
+ html.foxie-art-hidden dialog#lf2dialog.lf-full[open]>img,
+ html.foxie-art-hidden dialog#lf2dialog.lf-full[open]>video,
+ html.foxie-art-hidden #fsap-view .fsap-figure>img{transition:none;transform:none}
+}

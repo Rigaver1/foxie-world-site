@@ -78,7 +78,7 @@ button{cursor:pointer;color:inherit;font:inherit}
 .viewer.cwait.ui .cvld{opacity:1}
 .cvld svg{width:96px;height:48px}.cvld .e1{transform-origin:34px 40px;animation:cvEar 2.4s ease-in-out infinite}.cvld .e2{transform-origin:86px 40px;animation:cvEar 2.4s 1.2s ease-in-out infinite}
 .cvld .cvd{display:flex;gap:7px}.cvld .cvd i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.3;animation:cvDot 1.4s ease-in-out infinite}.cvld .cvd i:nth-child(2){animation-delay:.2s}.cvld .cvd i:nth-child(3){animation-delay:.4s}
-.cvld p{margin:0;font-family:Nunito,sans-serif;font-weight:800;font-size:14px;color:rgba(255,255,255,.75)}
+.cvld{color:#d9b56a}.cvld p{margin:0;font-family:Georgia,serif;font-weight:400;font-size:15px;letter-spacing:.04em;color:rgba(243,231,207,.82)}
 @keyframes cvEar{0%,70%,100%{transform:none}80%{transform:rotate(-9deg)}90%{transform:rotate(5deg)}}
 @keyframes cvDot{0%,100%{opacity:.25;transform:none}50%{opacity:1;transform:translateY(-4px)}}
 .viewer.cgo .vstage{animation:cvUp 1.4s cubic-bezier(.33,1,.68,1) backwards!important}
@@ -126,7 +126,7 @@ function mount(d,stage,feed,first){
   <div class="vbot vvc hide" id="v-vc"><button class="ib" id="v-vp" title="Пауза">❚❚</button><div class="vbar" id="v-vb"><i></i></div><span class="vpill" id="v-vt">0:00 / 0:00</span><button class="ib" id="v-vm" title="Звук видео">🔇</button></div>
   <div class="vbot"><button class="vpill" id="v-lk"></button><button class="vpill" id="v-cm"></button><div class="eq"><i></i><i></i><i></i><i></i></div></div></div>
   <div class="pstrip" id="v-ps"></div><div class="vbz" id="v-bz"></div><div class="vtz" id="v-tz"></div><div class="vfc" id="v-fc"></div>`;
-const LD='<div class="cvld" aria-hidden="true"><svg viewBox="0 0 120 60"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path class="e1" d="M22 52 L34 10 L56 40"/><path class="e2" d="M64 40 L86 10 L98 52"/><path d="M22 52 Q60 30 98 52" opacity=".55"/></g></svg><div class="cvd"><i></i><i></i><i></i></div><p>Мур, готовлю арты…</p></div>';
+const LD='<div class="cvld" aria-hidden="true"><svg viewBox="0 0 120 60"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path class="e1" d="M22 52 L34 10 L56 40"/><path class="e2" d="M64 40 L86 10 L98 52"/><path d="M22 52 Q60 30 98 52" opacity=".55"/></g></svg><div class="cvd"><i></i><i></i><i></i></div><p>Готовлю арты…</p></div>';
 V.insertAdjacentHTML("beforeend",LD);
  const video=stage.matches('video')?stage:stage.querySelector('video');
  const hadControls=!!video?.controls;
@@ -168,7 +168,11 @@ function vidUi(v) {
   else if(feed)q('[data-lf=story-step][data-v="'+delta+'"]')?.click();
   else q(delta>0?'.fm3-next':'.fm3-prev')?.click();
  }
- for(const id of ['mu','pp','pn'])el(id).hidden=true;
+ el('mu').hidden=true;
+ const packNav=d.classList.contains('fm3-collection-view')&&(window.foxieGalleryPacks?.cinemaPacks?.()||[]).length>1;
+ el('pp').hidden=el('pn').hidden=!packNav;
+ el('pp').onclick=e=>{e.stopPropagation();window.foxieGalleryPacks?.openAdjacentPack?.(-1);};
+ el('pn').onclick=e=>{e.stopPropagation();window.foxieGalleryPacks?.openAdjacentPack?.(1);};
  el('x').onclick=()=>q('.fm3-close,[data-lf=close]')?.click();
  el('fs').onclick=()=>feed?(document.fullscreenElement?document.exitFullscreen().catch(()=>{}):window.foxieCinemaScreen(d,document.documentElement)):q('.fm3-fullscreen')?.click();
  el('cnt').textContent=total>1?(pos||''):'';
@@ -227,9 +231,14 @@ function vidUi(v) {
  if(first&&!RM){
   V.classList.add('short','cwait');
   V.querySelector('.cvld').style.opacity='1';
-  const ready=Promise.all([media,...film.slice(Math.max(0,index-3),index+4).map(b=>b.querySelector('img'))]
-   .filter(im=>im?.getAttribute?.('src')&&im.decode&&im.loading!=='lazy').map(im=>im.decode().catch(()=>{})));
-  Promise.race([ready,new Promise(r=>setTimeout(r,6000))]).then(()=>setTimeout(finish,video?250:650));
+  const filmImages=film.map(b=>b.querySelector('img')).filter(Boolean);
+  const decodeOne=im=>im?.decode?im.decode().catch(()=>{}):Promise.resolve();
+  const ready=Promise.all([
+   media&&media.decode?decodeOne(media):Promise.resolve(),
+   ...filmImages.map(decodeOne),
+   d.classList.contains('fm3-collection-view')?window.foxieGalleryPacks?.preloadOpenPack?.():Promise.resolve()
+  ]);
+  Promise.race([ready,new Promise(r=>setTimeout(r,8000))]).then(()=>setTimeout(finish,video?250:650));
  }else finish();
  return {toggle(){if(!done)finish();else{togBar();wake()}},destroy(){if(hadControls)video.controls=true;done=true;ac.abort();clearTimeout(hideT);clearTimeout(barT);if(parent?.isConnected&&strip.parentNode===host)parent.append(strip);if(strip)strip.inert=false;host.remove()}};
 }
@@ -255,8 +264,8 @@ function observe(d){
  function sync(){
   const feed=d.matches('#lf2dialog.lf-full:has(.lf3-story-progress):not(:has([data-lf=lf3-story-fav]))');
   const stage=!d.open?null:feed?d.querySelector(':scope>img,:scope>video'):
-   d.matches('.fm3-view-dialog')&&!d.querySelector('.fm3-lock,.fox-video-gate:not([hidden]),[data-fox-retry]:not([hidden])')?
-   d.querySelector('.fm3-stage:has(img,video)'):null;
+   d.matches('.fm3-view-dialog')&&!d.querySelector('.fox-video-gate:not([hidden]),[data-fox-retry]:not([hidden])')?
+   d.querySelector('.fm3-stage:has(img,video,.fm3-lock,.pack-native-teaser)'):null;
   if(!d.open){first=true;delete d.foxieFrames}
   if(frame===stage)return;
   frame=stage;

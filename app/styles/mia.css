@@ -14,3 +14,7 @@ html body dialog[data-cinema][open] foxie-cinema .fm3-film button{
 }
 html body dialog[data-cinema][open] foxie-cinema .fm3-film button[aria-current=true]{box-shadow:0 0 0 2px #d9b56a!important}
 html body dialog[data-cinema][open] foxie-cinema .fm3-film img{width:100%!important;height:100%!important;object-fit:cover!important}
+html body dialog[data-cinema][open]:is(.fm3-view-dialog) :is(.fm3-lock,.fm3-studio-lock-glass,.pack-native-lock,.fx5-lock-cta,[data-pclub]){
+ position:relative;z-index:100000!important;pointer-events:auto!important
+}
+html body dialog[data-cinema][open] .pack-native-teaser{filter:blur(clamp(12px,4.2vw,28px))}
