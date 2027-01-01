@@ -52,7 +52,7 @@
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "gallery": [
-    "./app/pages/gallery.js?v=perf6",
+    "./app/pages/gallery.js?v=perf7",
     "./foxie-gallery-packs.css?v=feedMedia1",
     "./foxie-gallery-packs.js?v=cine9",
     "./foxie-video.js?v=stableFeedNoir21b"
