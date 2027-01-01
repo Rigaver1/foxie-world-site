@@ -1,19 +1,24 @@
-/* FOXIE adapter, then viewer.js and cine.js copied from ikinosan13-eng/mia. */
-// FOXIE data adapter for the old Mia viewer. viewer.js and cine.js follow unchanged
-// except that Mia.pub receives already absolute FOXIE URLs.
+/* FOXIE adapter, then the Mia viewer adapted for single arts and collections. */
 (()=>{
 'use strict';
 const EDGE='https://msrbkztfdemgntujpygh.supabase.co/functions/v1';
 const ART=EDGE+'/foxie-studio-art/artworks/';
 const PACK=EDGE+'/foxie-gallery-packs/';
+const VIDEO=EDGE+'/foxie-video-public/';
 const TIER=['','Basic','Premium','VIP'];
+const HERO=window.FoxRoster?.names||{MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна',AYAME:'Аяме',ALICE:'Элис',SI:'Сион'};
 const S={posts:[],media:[],rank:0,liked:new Set(),pv:{},viewer:{},free:[],pick:{credit:false,unlocked:new Set()}};
 const blobs=new Map();
 const packCache=new Map();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<10||h>=20)?b:c;};
-const T=k=>({btn_subscribe:'Подписаться',locked_label:'Нужен уровень:'}[k]||k);
+const T=k=>({btn_subscribe:'Подписаться',locked_label:'Доступно в'}[k]||k);
 const money=()=>'';
+let browseItems=[];
+let session=null;
+let pushed=false;
+let scrollY=0;
+let opener=null;
 function rankNow(){
   const account=window.foxieAccount;
   if(account?.isSignedIn?.()!==true)return 0;
@@ -28,7 +33,6 @@ function refreshRank(){
   if(account?.isSignedIn?.()===true&&typeof account.clubTier==='function'){
     void account.clubTier().then(tier=>{
       if([0,1,2,3].includes(tier))S.rank=tier;
-      window.MiaViewer?.refresh?.();
     }).catch(()=>{});
   }
 }
@@ -49,57 +53,162 @@ function packAsset(path){
   if(/^(https?:|blob:)/.test(path))return path;
   return PACK+String(path).replace(/^\//,'');
 }
+function feedRow(a){
+  const posts=window.foxieLivingFeedServer?.posts?.()||[];
+  const artId=a?.studioArtId||String(a?.id||'').replace(/^studio-/,'');
+  return posts.find(p=>p.artId===artId)||null;
+}
+function heroineOf(src){
+  const ids=src?.heroIds||src?.heroineIds||src?.heroes||[];
+  return ids.map(id=>HERO[id]|| (typeof id==='string'&&id.length<16?id:'')).filter(Boolean).join(', ');
+}
+function dateOf(src){
+  const raw=src?.publishedAt||src?.date;
+  if(!raw)return '';
+  const d=new Date(raw);
+  return Number.isNaN(d.getTime())?'':d.toLocaleDateString('ru-RU');
+}
 function postFromArt(a){
   const tier=artTier(a);
   const locked=tier>S.rank;
   const cover=a.studioArtId?(locked?teaserArt(a.studioArtId):(a.preview||previewArt(a.studioArtId))):(a.preview||a.image||'');
-  return {id:a.id,title:a.title||'Арт',cover_path:cover,image_count:1,tier_rank:tier,tier_name:TIER[tier]||'',price_rub:0,like_count:0,comment_count:0,fox:{kind:'art',art:a}};
+  const feed=feedRow(a);
+  return {id:a.id,title:a.title||'Арт',cover_path:cover,image_count:1,tier_rank:tier,tier_name:TIER[tier]||'',price_rub:0,like_count:0,comment_count:0,fox:{kind:'art',art:a,feedId:feed?.id||a.feedId||'',heroine:heroineOf(a)||heroineOf(feed),date:dateOf(feed)||dateOf(a),frames:null}};
 }
 function postFromPack(p){
-  const locked=p.allows===false||(!!p.hasClub&&!p.hasFree&&!(S.rank>=(p.tier||1)));
+  const mixed=!!p.hasFree&&!!p.hasClub;
+  const locked=!mixed&&(p.allows===false||(!!p.hasClub&&!p.hasFree&&!(S.rank>=(p.tier||1))));
   const tier=locked?Math.max(1,p.tier||1):0;
   const coverPath=p.lockedCover?.path||p.covers?.feed?.path||p.covers?.default?.path||p.covers?.gallery?.path||p.poster?.path||'';
   const cover=packAsset(coverPath);
-  return {id:'pack:'+(p.packId||p.id),title:p.title||'Коллекция',cover_path:cover,image_count:p.count||0,tier_rank:tier,tier_name:TIER[p.tier]||TIER[tier]||'',price_rub:0,like_count:p.likes||0,comment_count:0,fox:{kind:'pack',pack:{...p,id:p.packId||p.id}}};
+  const count=(p.count||0)+(p.videoCount||0);
+  return {id:'pack:'+(p.packId||p.id),title:p.title||'Коллекция',cover_path:cover,image_count:count,tier_rank:tier,tier_name:TIER[p.tier]||TIER[tier]||'',price_rub:0,like_count:p.likes||0,comment_count:0,fox:{kind:'collection',pack:{...p,id:p.packId||p.id},frames:null}};
 }
 function setMediaForArt(post){
   S.media=S.media.filter(m=>m.post_id!==post.id);
   S.media.push({post_id:post.id,position:0,preview_path:post.cover_path});
 }
+function teaserShot(shot){
+  const path=String(shot||'');
+  if(/\/teaser$/.test(path))return path;
+  return path.replace(/\/(image|cover)$/,'/teaser');
+}
+async function entitledPackUrl(packId,slide){
+  const key=packId+':'+slide.id;
+  if(blobs.has(key))return blobs.get(key);
+  const req=window.foxieAccount?.galleryPackRequest;
+  const res=req?await req('asset/'+packId+'/'+slide.id+'/image'):await fetch(PACK+'asset/'+packId+'/'+slide.id+'/image',{credentials:'omit',cache:'no-store'});
+  if(!res.ok)throw new Error('frame');
+  const url=URL.createObjectURL(await res.blob());
+  blobs.set(key,url);
+  return url;
+}
+async function videoPlayUrl(row){
+  if(row.access==='free'){
+    const res=await fetch(VIDEO+'play?id='+row.id,{headers:{Accept:'application/json'},credentials:'omit',cache:'no-store'});
+    if(!res.ok)return '';
+    const q=await res.json();
+    return typeof q?.url==='string'&&q.url.startsWith('https://storage.yandexcloud.net/')?q.url:'';
+  }
+  if(S.rank<3||!window.foxieAccount?.studioVideoRequest)return '';
+  const res=await window.foxieAccount.studioVideoRequest('play?id='+row.id);
+  if(!res.ok)return '';
+  const q=await res.json();
+  return typeof q?.url==='string'&&q.url.startsWith('https://storage.yandexcloud.net/')?q.url:'';
+}
+function videoPoster(row){
+  const poster=row?.poster||row?.teaser||'';
+  if(poster)return poster;
+  return row?.id?'https://storage.yandexcloud.net/miafan-public-interface/studio-video/preview/'+row.id+'/poster.webp':'';
+}
+async function framesForPack(packId,detail){
+  const entries=Array.isArray(detail.entries)?detail.entries:[];
+  const byId=new Map(entries.map(slide=>[slide.id,slide]));
+  let videos=[];
+  if((detail.videoCount||detail.videoSlots?.length)&&window.foxieVideo?.collectionSlides){
+    try{videos=await window.foxieVideo.collectionSlides(packId);}catch{videos=[];}
+  }
+  const videoById=new Map(videos.map(row=>[row.id,row]));
+  const order=Array.isArray(detail.timeline)&&detail.timeline.length?detail.timeline:[
+    ...entries.map(slide=>({type:'art',id:slide.id})),
+    ...(detail.videoSlots||[]).map(slot=>({type:'video',id:slot.id}))
+  ];
+  const frames=[];
+  const seen=new Set();
+  for(const ref of order){
+    const key=ref.type+':'+ref.id;
+    if(seen.has(key))continue;
+    seen.add(key);
+    if(ref.type==='video'){
+      const row=videoById.get(ref.id)||(detail.videoSlots||[]).find(slot=>slot.id===ref.id);
+      if(!row)continue;
+      const locked=row.access!=='free'&&S.rank<3;
+      const poster=videoPoster(row);
+      let url=poster,video=false;
+      if(!locked){
+        try{const play=await videoPlayUrl(row);if(play){url=play;video=true;}}catch{}
+      }
+      frames.push({url,locked,tier:locked?3:0,video,poster});
+      continue;
+    }
+    const slide=byId.get(ref.id);
+    if(!slide)continue;
+    const tier=slide.tier||0;
+    const locked=slide.allowed===false||tier>S.rank;
+    let url='';
+    if(locked)url=packAsset(teaserShot(slide.shot));
+    else if(tier>0){
+      try{url=await entitledPackUrl(packId,slide);}catch{url=packAsset(teaserShot(slide.shot));}
+    }else url=packAsset(slide.shot);
+    frames.push({url,locked:locked||(!url),tier,video:false,poster:url});
+  }
+  if(!frames.length&&detail.lockedCover?.path){
+    frames.push({url:packAsset(detail.lockedCover.path),locked:true,tier:Math.max(1,detail.tier||1),video:false,poster:''});
+  }
+  return frames;
+}
 async function ensurePack(packId){
-  if(packCache.has(packId))return packCache.get(packId);
-  const res=await fetch(PACK+'detail/'+packId,{headers:{Accept:'application/json'},credentials:'omit',cache:'no-store'});
-  if(!res.ok)throw new Error('pack');
-  const detail=await res.json();
-  packCache.set(packId,detail);
+  let detail=packCache.get(packId);
+  if(!detail){
+    const res=await fetch(PACK+'detail/'+packId,{headers:{Accept:'application/json'},credentials:'omit',cache:'no-store'});
+    if(!res.ok)throw new Error('pack');
+    detail=await res.json();
+    packCache.set(packId,detail);
+  }
   const post=postFromPack(detail);
+  const frames=await framesForPack(packId,detail);
+  post.fox.frames=frames;
+  post.image_count=frames.length||post.image_count;
+  const open=frames.filter(f=>!f.locked).length;
+  if(frames.length&&open===0){post.tier_rank=Math.max(1,detail.tier||post.tier_rank||1);post.tier_name=TIER[post.tier_rank]||'';}
+  else {post.tier_rank=0;post.tier_name='';}
   const at=S.posts.findIndex(p=>p.id===post.id);
   if(at>=0)S.posts[at]=post;else S.posts.push(post);
   S.media=S.media.filter(m=>m.post_id!==post.id);
-  const entries=Array.isArray(detail.entries)?detail.entries:[];
-  if(!entries.length&&detail.lockedCover?.path){
-    S.media.push({post_id:post.id,position:0,preview_path:packAsset(detail.lockedCover.path)});
-  }else{
-    entries.forEach((slide,i)=>{
-      const shot=String(slide.shot||'');
-      const locked=slide.allowed===false;
-      const path=locked?shot.replace(/\/(image|cover)$/,'/teaser'):shot;
-      S.media.push({post_id:post.id,position:i,preview_path:packAsset(path),allowed:slide.allowed!==false,tier:slide.tier||0,frame:slide.id});
-    });
-  }
+  frames.forEach((frame,i)=>S.media.push({post_id:post.id,position:i,preview_path:frame.poster||frame.url,allowed:!frame.locked,tier:frame.tier}));
   S.free=(S.free||[]).filter(f=>f.post_id!==post.id);
-  entries.forEach((slide,i)=>{if(slide.allowed!==false&&(slide.tier||0)===0)S.free.push({post_id:post.id,position:i});});
-  post.image_count=entries.length||detail.count||0;
+  frames.forEach((frame,i)=>{if(!frame.locked&&frame.tier===0)S.free.push({post_id:post.id,position:i});});
   return detail;
 }
-function pub(path){
-  if(!path)return '';
-  return String(path);
+function pub(path){return path?String(path):'';}
+function isLocked(p){
+  if(!p)return false;
+  if(p.fox?.kind==='collection'){
+    const frames=p.fox.frames;
+    if(frames?.length)return frames.every(f=>f.locked);
+    return p.tier_rank>S.rank;
+  }
+  return artTier(p.fox?.art||record(p.id))>S.rank;
 }
-function isLocked(p){return !!p&&p.tier_rank>S.rank&&!S.pick.unlocked.has(p.id);}
+function frameLocked(post,i){
+  const frame=post?.fox?.frames?.[i];
+  if(frame)return !!frame.locked;
+  return isLocked(post);
+}
 async function clearArtUrl(a){
   if(!a?.studioArtId)return a?.preview||a?.image||'';
-  if(!artLocked(a)||artTier(a)>S.rank)return artLocked(a)?teaserArt(a.studioArtId):(a.preview||previewArt(a.studioArtId));
+  if(artTier(a)>S.rank)return teaserArt(a.studioArtId);
+  if(!artLocked(a))return a.preview||previewArt(a.studioArtId);
   if(blobs.has(a.studioArtId))return blobs.get(a.studioArtId);
   const blob=await window.foxieAccount.clubPreview(a.studioArtId,false);
   const url=URL.createObjectURL(blob);
@@ -108,39 +217,21 @@ async function clearArtUrl(a){
 }
 async function loadImgs(id){
   const post=S.posts.find(p=>p.id==id);if(!post)throw new Error('missing');
-  if(post.fox?.kind==='pack'){
-    const packId=post.fox.pack.id;
-    const detail=await ensurePack(packId);
-    const entries=Array.isArray(detail.entries)?detail.entries:[];
-    const urls=[];
-    for(const slide of entries){
-      if(slide.allowed===false)continue;
-      if((slide.tier||0)>0){
-        const req=window.foxieAccount?.galleryPackRequest;
-        const res=req?await req('asset/'+packId+'/'+slide.id+'/image'):await fetch(PACK+'asset/'+packId+'/'+slide.id+'/image',{credentials:'omit',cache:'no-store'});
-        if(!res.ok)continue;
-        const blob=await res.blob();
-        urls.push(URL.createObjectURL(blob));
-      }else urls.push(packAsset(slide.shot));
-    }
-    return urls;
+  if(post.fox?.kind==='collection'){
+    await ensurePack(post.fox.pack.id);
+    const live=S.posts.find(p=>p.id==id)||post;
+    return (live.fox.frames||[]).map(f=>f.url);
   }
   const a=post.fox?.art||record(post.id);
-  return [await clearArtUrl(a)];
+  const locked=artTier(a)>S.rank;
+  const url=await clearArtUrl(a);
+  post.fox.frames=[{url,locked,tier:artTier(a),video:false,poster:url}];
+  post.cover_path=locked?teaserArt(a.studioArtId):url;
+  return [url];
 }
 function freeOf(id){return (S.free||[]).filter(f=>f.post_id==id).map(f=>f.position);}
-function freeFn(id){
-  const post=S.posts.find(p=>p.id==id);
-  if(!post||post.fox?.kind!=='pack')return Promise.resolve([]);
-  return ensurePack(post.fox.pack.id).then(detail=>{
-    const entries=detail.entries||[];
-    return entries.map((slide,i)=>({slide,i})).filter(x=>x.slide.allowed!==false&&(x.slide.tier||0)===0).map(x=>({url:packAsset(x.slide.shot),position:x.i}));
-  });
-}
-function freePlate(p){
-  const n=Math.max(0,(p.image_count||0)-freeOf(p.id).length);
-  return `<div class="fcap"><b>Мур, это лишь кусочек 🐾</b><span>Мяу~ в паке ещё ${n} ${plural(n,'арт','арта','артов')}, они ждут тебя 💕</span><button class="ob" data-fsub="${esc(p.id)}">Открыть полный пак 🐾</button></div>`;
-}
+function freeFn(){return Promise.resolve([]);}
+function freePlate(){return '';}
 function pickBtn(){return '';}
 function donutUrl(tier){
   const level={1:4151,2:4152,3:4127}[tier];
@@ -149,18 +240,22 @@ function donutUrl(tier){
   if(level)url.searchParams.set('levelId',String(level));
   return url.href;
 }
+function saveReturn(){
+  if(!session)return;
+  try{sessionStorage.setItem('foxie.mia.return.v1',JSON.stringify({id:session.id,frame:window.MiaViewer?.frame?.()||0,hash:location.hash,search:location.search,at:Date.now()}));}catch{}
+}
 function subscribe(rank){
   const tier=[1,2,3].includes(rank)?rank:3;
+  saveReturn();
   if(window.foxieAccount?.isSignedIn?.()!==true){
     window.foxieAccount?.openLogin?.();
     return;
   }
   location.assign(donutUrl(tier));
 }
-function openViewer(id,start,quick,o={}){
+function openViewer(id,start,quick){
   const p=S.posts.find(x=>x.id==id);if(!p)return;
-  if(isLocked(p)&&freeOf(p.id).length){window.MiaViewer.open(p,new Promise(()=>{}),{start,quick:true,...o});return setTimeout(()=>window.MiaViewer.free(p.id,start||0),0);}
-  window.MiaViewer.open(p,loadImgs(p.id),{start,quick,...o});
+  window.MiaViewer.open(p,loadImgs(p.id),{start:start||0,quick:true});
 }
 function rememberPosts(posts){
   S.posts=posts;
@@ -174,7 +269,7 @@ function postsFromBrowse(items){
       const packId=item.packId||String(item.id||'').replace(/^pack-/,'');
       const known=packCache.get(packId);
       const listed=[...(window.foxieGalleryPacks?.feedRecords?.()||[]),...(window.foxieGalleryPacks?.galleryRecords?.()||[])].find(p=>p.packId===packId);
-      posts.push(postFromPack(known||listed||{id:packId,packId,title:item.title,count:item.count||0,hasClub:!!item.locked,hasFree:!item.locked,allows:item.locked?false:true,tier:item.tier||0}));
+      posts.push(postFromPack(known||listed||{id:packId,packId,title:item.title,count:item.count||0,videoCount:item.videoCount||0,hasClub:!!item.locked,hasFree:!item.locked,allows:item.locked?false:true,tier:item.tier||0,likes:item.likes||0}));
     }else{
       const a=record(item.id)||item.art;
       if(a)posts.push(postFromArt(a));
@@ -182,58 +277,212 @@ function postsFromBrowse(items){
   }
   return posts;
 }
+function sequenceItems(){
+  const hash=location.hash||'';
+  if(hash.startsWith('#gallery')&&typeof window.foxieGalleryBrowse==='function')return window.foxieGalleryBrowse();
+  return window.foxieGalleryStudio?.feedBrowse?.()||browseItems;
+}
+async function hydrateLikes(posts){
+  const ids=[...new Set(posts.filter(p=>p.fox?.kind==='art'&&p.fox.feedId).map(p=>p.fox.feedId))];
+  if(!ids.length||!window.foxieAccount?.feedEngagementRequest)return;
+  for(let i=0;i<ids.length;i+=30){
+    const chunk=ids.slice(i,i+30);
+    try{
+      const data=await window.foxieAccount.feedEngagementRequest('summary',{ids:chunk});
+      for(const row of data?.items||[]){
+        const post=posts.find(p=>p.fox?.feedId===row.postId);
+        if(!post||!Number.isSafeInteger(row.likes))continue;
+        const start=Number.isInteger(row.studioStart)?row.studioStart:0;
+        post.like_count=row.likes+start;
+        post.comment_count=Number.isSafeInteger(row.comments)?row.comments:0;
+        if(row.liked)S.liked.add(post.id);else S.liked.delete(post.id);
+      }
+    }catch{}
+  }
+  if(window.MiaViewer?.isOpen())window.MiaViewer.paintBot?.();
+}
+function viewerHref(post,frame){
+  const url=new URL(location.href);
+  url.searchParams.delete('art');url.searchParams.delete('pack');url.searchParams.delete('frame');
+  if(post?.fox?.kind==='collection'){url.searchParams.set('pack',post.fox.pack.id);url.searchParams.set('frame',String(frame||0));}
+  else if(post)url.searchParams.set('art',post.id);
+  return url.pathname+url.search+url.hash;
+}
+function writeHistory(post,frame,replace){
+  const href=viewerHref(post,frame);
+  if(!pushed&&!replace){history.pushState({foxieViewer:1},'',href);pushed=true;}
+  else history.replaceState({foxieViewer:1},'',href);
+}
+function clearHistory(){
+  if(!pushed)return;
+  pushed=false;
+  const url=new URL(location.href);
+  url.searchParams.delete('art');url.searchParams.delete('pack');url.searchParams.delete('frame');
+  history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+}
 function openFromBrowse(start,items){
   refreshRank();
-  const posts=postsFromBrowse(items);
+  browseItems=items||[];
+  const posts=postsFromBrowse(browseItems);
   if(!posts.length)return false;
   rememberPosts(posts);
   const id=posts.some(p=>p.id===start)?start:(posts.find(p=>p.fox?.pack?.id===start)?.id||posts[0].id);
-  openViewer(id,0,false);
-  const pack=posts.find(p=>p.id===id&&p.fox?.kind==='pack');
-  if(pack)void ensurePack(pack.fox.pack.id).then(()=>{if(window.MiaViewer?.isOpen())window.MiaViewer.refresh();});
+  session={id,items:browseItems,frame:0};
+  scrollY=window.scrollY;
+  opener=document.activeElement;
+  openViewer(id,0,true);
+  void hydrateLikes(posts);
+  const pack=posts.find(p=>p.id===id&&p.fox?.kind==='collection');
+  if(pack)void ensurePack(pack.fox.pack.id).then(()=>{if(window.MiaViewer?.isOpen())window.MiaViewer.reload?.();});
   return true;
 }
-async function openPack(id){
+async function openPack(id,items){
   refreshRank();
-  let items=[];
+  const list=(items&&items.length)?items:sequenceItems();
+  if(list?.length){
+    browseItems=list;
+    const posts=postsFromBrowse(list);
+    rememberPosts(posts);
+    session={id:'pack:'+id,items:list,frame:0};
+    scrollY=window.scrollY;opener=document.activeElement;
+    await ensurePack(id);
+    openViewer('pack:'+id,0,true);
+    void hydrateLikes(posts);
+    return true;
+  }
+  let listed=[];
   try{
     const res=await fetch(PACK+'list',{headers:{Accept:'application/json'},credentials:'omit',cache:'no-store'});
-    if(res.ok)items=(await res.json()).items||[];
+    if(res.ok)listed=(await res.json()).items||[];
   }catch{}
   const detail=await ensurePack(id);
-  if(!items.some(p=>p.id===id))items.unshift(detail);
-  rememberPosts(items.map(postFromPack));
-  await ensurePack(id);
-  openViewer('pack:'+id,0,false);
+  if(!listed.some(p=>p.id===id))listed.unshift(detail);
+  rememberPosts(listed.map(postFromPack));
+  session={id:'pack:'+id,items:[],frame:0};
+  openViewer('pack:'+id,0,true);
   return true;
 }
-window.Mia={S,esc,pub,T,money,plural,isLocked,loadImgs,subscribe,openViewer,freeOf,freeFn,freePlate,pickBtn,
+function releaseBlobs(){
+  for(const url of blobs.values())try{URL.revokeObjectURL(url);}catch{}
+  blobs.clear();
+}
+async function refreshAccess(){
+  refreshRank();
+  packCache.clear();
+  releaseBlobs();
+  if(!window.MiaViewer?.isOpen()||!session)return;
+  const frame=window.MiaViewer.frame?.()||0;
+  const id=session.id;
+  if(session.items?.length){
+    const posts=postsFromBrowse(session.items);
+    rememberPosts(posts);
+    void hydrateLikes(posts);
+  }
+  const packId=String(id).startsWith('pack:')?String(id).slice(5):null;
+  if(packId)try{await ensurePack(packId);}catch{}
+  openViewer(id,frame,true);
+}
+async function toggleLike(postId){
+  const post=S.posts.find(p=>p.id==postId);if(!post)return;
+  if(post.fox?.kind==='collection'){
+    const packId=post.fox.pack.id;
+    const btn=document.querySelector('[data-fx-pack-like="'+packId+'"]');
+    if(btn){btn.click();setTimeout(()=>{const n=Number(btn.querySelector('span')?.textContent);if(Number.isFinite(n))post.like_count=n;window.MiaViewer?.paintBot?.();},400);}
+    return;
+  }
+  if(!post.fox?.feedId)return;
+  if(window.foxieAccount?.isSignedIn?.()!==true){window.foxieAccount?.openLogin?.();return;}
+  const liked=!S.liked.has(post.id);
+  try{
+    const next=await window.foxieAccount.feedEngagementRequest('like',{postId:post.fox.feedId,liked});
+    if(!next||next.postId!==post.fox.feedId)return;
+    const start=Number.isInteger(next.studioStart)?next.studioStart:0;
+    post.like_count=(next.likes||0)+start;
+    post.comment_count=Number.isSafeInteger(next.comments)?next.comments:post.comment_count;
+    if(next.liked)S.liked.add(post.id);else S.liked.delete(post.id);
+  }catch{}
+}
+function openComments(postId){
+  const post=S.posts.find(p=>p.id==postId);if(!post?.fox?.feedId)return;
+  document.querySelector('[data-feed-engage-post="'+post.fox.feedId+'"] [data-feed-engage="comments"]')?.click();
+}
+window.Mia={S,esc,pub,T,money,plural,isLocked,frameLocked,loadImgs,subscribe,openViewer,freeOf,freeFn,freePlate,pickBtn,
   cntText:(p,n)=>n,cntHtml:(p,n)=>esc(n),
-  toggleLike:async()=>{},openComments:()=>{},closeComments:()=>{},
-  sbPub:pub};
+  toggleLike,openComments,closeComments:()=>{},
+  sbPub:pub,releaseBlobs,tierName:n=>TIER[n]||''};
 window.foxieMiaOpen=openFromBrowse;
-window.foxieMiaOpenPack=id=>{void openPack(id);return true;};
+window.foxieMiaOpenPack=(id,items)=>{void openPack(id,items);return true;};
 window.foxieCinemaScreen=()=>{try{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});}catch{}};
 window.foxieCinemaToggle=()=>false;
+window.foxieMiaSession={
+  opened(post,frame){if(session){session.id=post.id;session.frame=frame||0;}writeHistory(post,frame,false);},
+  moved(post,frame){if(session){session.id=post.id;session.frame=frame||0;}if(pushed)writeHistory(post,frame,true);},
+  closed(){clearHistory();releaseBlobs();const y=scrollY;requestAnimationFrame(()=>window.scrollTo(0,y));try{opener?.focus?.({preventScroll:true});}catch{}},
+  back(){if(pushed){pushed=false;history.back();return true;}return false;}
+};
 for(const name of ['foxie:club-status-confirmed','foxie:club-access-changed','foxie:feed-account-change','foxie:studio-session-change']){
-  window.addEventListener(name,()=>{refreshRank();window.MiaViewer?.refresh?.();});
+  window.addEventListener(name,()=>{void refreshAccess();});
+}
+addEventListener('popstate',()=>{
+  if(window.MiaViewer?.isOpen()&&history.state?.foxieViewer!==1){
+    pushed=false;
+    window.MiaViewer.close(true);
+  }
+});
+function bootLink(){
+  const q=new URLSearchParams(location.search);
+  const art=q.get('art'),pack=q.get('pack'),frame=Math.max(0,Number(q.get('frame')||0)||0);
+  if(!art&&!pack)return;
+  let tries=0;
+  const tick=()=>{
+    if(window.MiaViewer?.isOpen())return;
+    const items=sequenceItems();
+    if(items?.length){
+      if(pack)void openPack(pack,items).then(()=>{if(frame)window.MiaViewer?.showFrame?.(frame);});
+      else openFromBrowse(art,items);
+      return;
+    }
+    if(tries++<30)setTimeout(tick,400);
+  };
+  setTimeout(tick,700);
+}
+function restoreReturn(){
+  let memo=null;try{memo=JSON.parse(sessionStorage.getItem('foxie.mia.return.v1')||'null');}catch{}
+  if(!memo||Date.now()-memo.at>45*60000)return;
+  try{sessionStorage.removeItem('foxie.mia.return.v1');}catch{}
+  let tries=0;
+  const tick=()=>{
+    const items=sequenceItems();
+    if(items?.length){
+      const pack=String(memo.id||'').startsWith('pack:')?String(memo.id).slice(5):null;
+      if(pack)void openPack(pack,items).then(()=>window.MiaViewer?.showFrame?.(memo.frame||0));
+      else {openFromBrowse(memo.id,items);if(memo.frame)setTimeout(()=>window.MiaViewer?.showFrame?.(memo.frame),200);}
+      return;
+    }
+    if(tries++<30)setTimeout(tick,400);
+  };
+  setTimeout(tick,500);
 }
 refreshRank();
+bootLink();
+addEventListener('pageshow',restoreReturn);
+setTimeout(restoreReturn,900);
 })();
+
 // Кинорежим просмотра пака: затемнение, надпись, проявка арта, музыка по нажатию.
 (() => {
-const DEFV = { enabled: true, style: "curtain", duration: 6, full: "daily", text: "Устраивайся поудобнее, мур мяу 💕", text_locked: "Только для тебя 💕", art: null, music_on: true, volume: 40, track: null, tracks: {}, skip: true, strip: true };
+const DEFV = { enabled: false, style: "none", duration: 6, full: "daily", text: "", text_locked: "", art: null, music_on: false, volume: 40, track: null, tracks: {}, skip: true, strip: true };
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let V, st = {}, timers = [], audio = null, ac = null, acGain = null, fadeT = null;
 const T = (f, ms) => timers.push(setTimeout(f, RM ? 0 : ms));
 const el = id => V.querySelector("#v-" + id);
 function build() {
-  V = document.createElement("div"); V.className = "viewer"; V.setAttribute("aria-hidden", "true");
+  V = document.createElement("div"); V.className = "viewer"; V.setAttribute("aria-hidden", "true"); V.setAttribute("role", "dialog"); V.setAttribute("aria-modal", "true"); V.setAttribute("aria-label", "Просмотр арта");
   V.innerHTML = `<div class="curtain"></div><div class="intro" id="v-intro"><div class="mia" id="v-mia"></div><div class="hello" id="v-hello"></div></div>
-  <div class="vchrome top"><div class="vtop"><button id="v-x" class="ib" title="Закрыть">✕</button><div class="vcnt" id="v-cnt"></div><div class="r"><button id="v-mu" class="ib" title="Музыка">🎵</button><button id="v-fs" class="ib" title="Во весь экран">⛶</button></div></div></div>
+  <div class="vchrome top"><div class="vtop"><button id="v-x" class="ib" title="Закрыть" aria-label="Закрыть">✕</button><div class="vcnt" id="v-cnt"></div><div class="r"><button id="v-mu" class="ib" title="Музыка" aria-label="Музыка">🎵</button><button id="v-fs" class="ib" title="Во весь экран" aria-label="Во весь экран">⛶</button></div></div></div>
   <button id="v-skip" class="vskip">Пропустить ›</button><div class="vload" id="v-load">Загрузка…</div>
-  <div class="vstage" id="v-stage"><div class="art" id="v-a1"></div><div class="art" id="v-a2"></div><div class="vlc" id="v-lc"></div><button class="vnav l" id="v-pv" title="Предыдущий арт"><span>‹</span></button><button class="vnav rr" id="v-nx" title="Следующий арт"><span>›</span></button></div>
-  <div class="vchrome bot"><div class="vttl" id="v-ttl"><div class="row"><button class="parr" id="v-pp" title="Предыдущий пак">‹</button><h2></h2><button class="parr" id="v-pn" title="Следующий пак">›</button></div><p></p></div><div class="vstrip" id="v-strip"></div>
+  <div class="vstage" id="v-stage"><div class="art" id="v-a1"></div><div class="art" id="v-a2"></div><div class="vlc" id="v-lc"></div><div class="vlock" id="v-lock" hidden><i class="vlock-ico" aria-hidden="true"></i><p id="v-lock-tier"></p><button class="ob" id="v-buy" type="button">Подписаться</button></div><button class="vnav l" id="v-pv" title="Предыдущий арт" aria-label="Предыдущий арт"><span>‹</span></button><button class="vnav rr" id="v-nx" title="Следующий арт" aria-label="Следующий арт"><span>›</span></button></div>
+  <div class="vchrome bot"><div class="vttl" id="v-ttl"><div class="row"><button class="parr" id="v-pp" title="Предыдущий элемент" aria-label="Предыдущий элемент">‹</button><h2></h2><button class="parr" id="v-pn" title="Следующий элемент" aria-label="Следующий элемент">›</button></div><p></p></div><div class="vstrip" id="v-strip"></div>
   <div class="vbot vvc hide" id="v-vc"><button class="ib" id="v-vp" title="Пауза">❚❚</button><div class="vbar" id="v-vb"><i></i></div><span class="vpill" id="v-vt">0:00 / 0:00</span><button class="ib" id="v-vm" title="Звук видео">🔇</button></div>
   <div class="vbot"><button class="vpill" id="v-lk"></button><button class="vpill" id="v-cm"></button><div class="eq"><i></i><i></i><i></i><i></i></div></div></div>
   <div class="pstrip" id="v-ps"></div><div class="vbz" id="v-bz"></div><div class="vtz" id="v-tz"></div><div class="vfc" id="v-fc"></div>`;
@@ -241,7 +490,7 @@ function build() {
   el("x").onclick = close; el("skip").onclick = finish; // боковые зоны больше не листают: тап открывает нижнюю плашку с артами (как тап внизу)
   // кнопка ‹ › — листает (без перескока через край); остальная боковая зона — открывает плашку
   // ‹ › — листают по кругу (как свайп и стрелки клавиатуры); остальная боковая зона — открывает плашку
-  const side = d => e => { e.stopPropagation(); if (!V.classList.contains("lkd")) { step(d); hideBar(); wake(); } else togBar(); };
+  const side = d => e => { e.stopPropagation(); step(d); hideBar(); wake(); };
   el("nx").onclick = side(1); el("pv").onclick = side(-1);
   el("fs").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => {});
   el("mu").onclick = () => toggleMute();
@@ -252,8 +501,8 @@ function build() {
   el("lk").onclick = async () => { await window.Mia.toggleLike(st.post.id); drawBot(); };
   el("cm").onclick = () => window.Mia.openComments(st.post.id, drawBot);
   el("pp").onclick = () => pack(-1); el("pn").onclick = () => pack(1);
-  addEventListener("keydown", e => { if (!V.classList.contains("on") || document.querySelector(".cs,#modal")) return;
-    if (e.key == "ArrowRight" || e.key == "ArrowLeft") { const d = e.key == "ArrowRight" ? 1 : -1; e.shiftKey ? pack(d) : step(d); wake(); }
+  addEventListener("keydown", e => { if (!V.classList.contains("on") || document.querySelector(".cs,#modal:not([hidden]),dialog[open]")) return;
+    if (e.key == "ArrowRight" || e.key == "ArrowLeft") { e.preventDefault(); const d = e.key == "ArrowRight" ? 1 : -1; e.shiftKey ? pack(d) : step(d); wake(); }
     if (e.key == "Escape") close(); });
   // арт: свайп листает; нижнюю плашку не трогает
   let sx = null; el("stage").addEventListener("pointerdown", e => { if (e.target.closest("button")) { sx = null; return; } sx = e.clientX; try { el("stage").setPointerCapture(e.pointerId); } catch {} });
@@ -278,7 +527,7 @@ function build() {
   ps.addEventListener("pointerdown", e => { moved = 0; if (e.pointerType != "mouse") return; x0 = e.clientX; sl = ps.scrollLeft; });
   addEventListener("pointermove", e => { if (x0 === null) return; const d = e.clientX - x0; if (Math.abs(d) > 4) moved = 1; ps.scrollLeft = sl - d; });
   addEventListener("pointerup", () => x0 = null);
-  ps.addEventListener("click", e => { if (moved) return; const t = e.target.closest("[data-p]"); if (!t) return; const p = window.Mia.S.posts.find(x => x.id == t.dataset.p); if (!p) return; if (locked(p)) { if (p.id != st.post.id || !V.classList.contains("lkd")) goPack(p); teaser(p); } else goPack(p); });
+  ps.addEventListener("click", e => { if (moved) return; const t = e.target.closest("[data-p]"); if (!t) return; const p = window.Mia.S.posts.find(x => x.id == t.dataset.p); if (!p) return; goPack(p); });
 }
 let hideT = null, over = 0, barT = null, barStay = 0;
 // bar(0): плашка остаётся, пока не выберут другой арт в полосе
@@ -299,14 +548,15 @@ function drawPacks() {
 function pack(d) { const P = window.Mia.S.posts, n = P.length; if (!n) return; const k = P.findIndex(p => p.id == st.post.id); goPack(P[(k + d + n) % n]); }
 // листание артов: одна функция для ‹ ›, свайпа и клавиатуры, по кругу
 function step(d) {
-  if (!st.imgs?.length) return;
-  if (V.classList.contains("frm")) {
-    const n = st.imgs.length;
-    if (st.tail) { if (d < 0) hideTail(); return; }
-    if (d > 0 && st.i >= n - 1) return showTail();
-    if (d < 0 && st.i <= 0) return;
+  const post = st.post; if (!post) return;
+  if (post.fox?.kind === "collection" && st.imgs?.length) {
+    const next = st.i + d;
+    if (next >= 0 && next < st.imgs.length) return show(next);
+    const P = window.Mia.S.posts, n = P.length; if (!n) return;
+    const k = P.findIndex(p => p.id == post.id);
+    return goPack(P[(k + d + n) % n], d < 0 ? "last" : 0);
   }
-  show(st.i + d);
+  pack(d);
 }
 // подписка на закрытый пак (окно с кодом внутри кинорежима)
 function sub(p) { window.Mia.subscribe(p.tier_rank, p.id, { stay: () => { if (st.post !== p || locked(p)) return; goPack(p); } }); }
@@ -333,13 +583,13 @@ function teaser(p) {
 }
 function stopTeaser() { if (!tz) return; const t = tz; tz = null; t.done = () => {}; el("tz").classList.remove("on"); el("tz").innerHTML = ""; }
 // смена пака внутри просмотра: без длинного приветствия и без перезапуска музыки
-function goPack(p) {
-  if (p.id == st.post.id && !V.classList.contains("lkd")) return;
-  if (locked(p)) return lockCard(p);
-  stopTeaser(); V.classList.remove("lkd", "frm", "tail"); el("fc").innerHTML = ""; el("lc").innerHTML = "";
-  st.post = p; st.imgs = null; st.i = 0; st.start = 0; title(p); drawBot(); drawPacks();
+function goPack(p, start) {
+  if (p.id == st.post?.id && start == null && st.imgs) return;
+  stopTeaser(); V.classList.remove("lkd", "frm", "tail", "frame-locked"); el("fc").innerHTML = ""; el("lc").innerHTML = "";
+  if (el("lock")) el("lock").hidden = true;
+  st.post = p; st.imgs = null; st.i = 0; st.start = start === "last" ? -1 : (start || 0); title(p); drawBot(); drawPacks();
   el("cnt").textContent = ""; el("strip").innerHTML = ""; st.front.classList.remove("show"); st.back.classList.remove("show"); el("load").textContent = "Загрузка…";
-  fill(p, window.Mia.loadImgs(p.id), () => { el("load").classList.remove("on"); show(0); el("strip").classList.add("on"); });
+  fill(p, window.Mia.loadImgs(p.id), () => { el("load").classList.remove("on"); const n = st.imgs?.length || 1; show(st.start < 0 ? n - 1 : Math.min(st.start, n - 1)); el("strip").classList.add("on"); });
   if (!st.imgs) el("load").classList.add("on");
   wake();
 }
@@ -380,13 +630,47 @@ function freeShow(p, k = 0) {
   }).catch(() => { if (st.post !== p) return; el("load").textContent = "Мяу, бесплатные арты не загрузились 🐾 Попробуй ещё раз"; el("load").classList.add("on", "err"); });
   wake();
 }
-function title(post) { el("ttl").querySelector("h2").textContent = post.title; const n = `${post.image_count} ${window.Mia.plural(post.image_count, "арт", "арта", "артов")}`, v = window.Mia.S.pv?.[post.id];
-  el("ttl").querySelector("p").textContent = `${v?.kind == "video" ? "видео · " + window.Mia.cntText(post, n) : "пак · " + (v ? window.Mia.cntText(post, n) : n)}${post.tier_rank > 0 ? " · " + post.tier_name : ""}`; }
+function title(post) {
+  const live = window.Mia.S.posts.find(p => p.id == post.id) || post;
+  el("ttl").querySelector("h2").textContent = live.title;
+  const line = el("ttl").querySelector("p");
+  if (live.fox?.kind === "collection") {
+    const frames = live.fox.frames, n = frames?.length || live.image_count || 0, open = frames ? frames.filter(f => !f.locked).length : null;
+    line.textContent = `Коллекция · ${n} ${window.Mia.plural(n, "элемент", "элемента", "элементов")}` + (open != null && open < n ? ` · открыто ${open} из ${n}` : "");
+  } else line.textContent = [live.fox?.heroine, live.fox?.date].filter(Boolean).join(" · ");
+}
+function paintLock(post, i) {
+  const live = window.Mia.S.posts.find(p => p.id == post.id) || post;
+  const frame = live.fox?.frames?.[i];
+  const lockedNow = frame ? !!frame.locked : window.Mia.isLocked(live);
+  V.classList.toggle("lkd", lockedNow); V.classList.toggle("frame-locked", lockedNow);
+  const box = el("lock"); if (!box) return;
+  box.hidden = !lockedNow;
+  if (!lockedNow) return;
+  const tier = frame?.tier || live.tier_rank || 1;
+  el("lock-tier").textContent = "Доступно в " + (window.Mia.tierName(tier) || live.tier_name || "клубе");
+  el("buy").onclick = e => { e.stopPropagation(); window.Mia.subscribe(tier); };
+}
 function fill(post, imgsP, then) {
-  imgsP.then(imgs => { if (st.post !== post) return; if (!imgs.length) { el("load").textContent = "В паке пока нет артов"; el("load").classList.add("on"); } st.imgs = imgs; el("strip").innerHTML = "";
-    imgs.forEach((u, k) => { const d = document.createElement("div"); thumbBg(d, u, post, k); d.style.transitionDelay = (k * .06) + "s"; d.onclick = () => { show(k); hideBar(); }; el("strip").append(d); });
+  const timer = setTimeout(() => { if (st.post === post && !st.imgs) { el("load").textContent = "Загрузка…"; el("load").classList.add("on"); } }, 300);
+  imgsP.then(imgs => { clearTimeout(timer); if (st.post !== post && st.post?.id !== post.id) return;
+    const live = window.Mia.S.posts.find(p => p.id == post.id) || post; st.post = live;
+    if (!imgs.length) { el("load").textContent = "В коллекции пока нет артов"; el("load").classList.add("on", "err"); }
+    st.imgs = imgs; el("strip").innerHTML = "";
+    const single = live.fox?.kind !== "collection";
+    el("strip").classList.toggle("hide", single);
+    V.classList.toggle("single", single);
+    if (!single) (live.fox.frames || imgs.map(url => ({ url, locked: false }))).forEach((fr, k) => {
+      const d = document.createElement("div");
+      if (fr.locked) { d.className = "tzt"; d.innerHTML = `<i style="background-image:url('${fr.poster || fr.url}')"></i>`; }
+      else thumbBg(d, fr.video ? (fr.poster || fr.url) : fr.url, live, k);
+      if (fr.video) d.classList.add("vd");
+      d.onclick = () => { show(k); hideBar(); }; el("strip").append(d);
+    });
+    title(live);
     imgs.slice(0, 3).filter(u => !isVid(u)).forEach(u => { const i = new Image(); i.src = u; });
-    if (then) then(); else if (st.pending) { const p = st.pending; st.pending = null; p(); } }).catch(() => { if (st.post !== post) return; el("load").textContent = "Мяу, арты не загрузились 🐾 Проверь интернет и открой пак ещё раз"; el("load").classList.add("on"); });
+    if (then) then(); else if (st.pending) { const p = st.pending; st.pending = null; p(); }
+  }).catch(() => { clearTimeout(timer); if (st.post !== post && st.post?.id !== post.id) return; el("load").innerHTML = 'Не удалось загрузить арт <button type="button" id="v-retry">Повторить</button>'; el("load").classList.add("on", "err"); el("retry")?.addEventListener("click", () => goPack(post, st.i || 0)); });
 }
 function drawBot() { const p = st.post, S = window.Mia.S; el("lk").textContent = `${S.liked.has(p.id) ? "❤" : "♡"} ${p.like_count || 0}`; el("lk").classList.toggle("liked", S.liked.has(p.id)); el("cm").textContent = `💬 ${p.comment_count || 0}`; }
 // ---- music: must start inside the tap gesture ----
@@ -420,7 +704,7 @@ function toggleMute() {
 // смена арта: плашка «Загрузка…» висит, пока картинка не загружена и не декодирована; анимация появления — только после
 let loadTok = 0;
 // ---- видео: тот же слой .art, та же посадка (object-fit как background-size арта), постер = превью
-const isVid = u => /\.mp4(\?|$)/i.test(u || "");
+const isVid = u => /\.mp4(\?|$)/i.test(u || "") || /^https:\/\/storage\.yandexcloud\.net\/miafan-studio-private\//.test(u || "");
 let vMuted = true;
 const curVid = () => st.front && st.front.querySelector("video");
 const fmtT = t => { t = Math.max(0, Math.floor(t || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
@@ -448,73 +732,74 @@ function showTail() {
 }
 function show(k, slow) {
   if (st.tail) hideTail();
-  if (!st.imgs?.length) return; const n = st.imgs.length; st.i = (k + n) % n;
-  const i = st.i, url = st.imgs[i], tok = ++loadTok, post = st.post, vid = isVid(url);
-  curVid()?.pause(); // листнули дальше — текущее видео на паузу
-  el("cnt").textContent = `${i + 1} / ${n}`;
+  if (!st.imgs?.length) return; const n = st.imgs.length; st.i = ((k % n) + n) % n;
+  const i = st.i, post = window.Mia.S.posts.find(p => p.id == st.post.id) || st.post; st.post = post;
+  const frame = post.fox?.frames?.[i], url = frame?.url || st.imgs[i], tok = ++loadTok, vid = !!(frame?.video) || isVid(url);
+  curVid()?.pause();
+  if (post.fox?.kind === "collection") el("cnt").textContent = `${i + 1} / ${n}`;
+  else { const P = window.Mia.S.posts, at = Math.max(0, P.findIndex(p => p.id == post.id)); el("cnt").textContent = `${at + 1} / ${P.length}`; }
   [...el("strip").children].forEach((d, m) => d.classList.toggle("cur", m == i));
-  center(el("strip"), el("strip").children[i], "smooth");
+  center(el("strip"), el("strip").children[i], RM ? "auto" : "smooth");
+  paintLock(post, i);
+  window.foxieMiaSession?.moved(post, i);
   const im = vid ? document.createElement("video") : new Image();
-  if (vid) { Object.assign(im, { muted: vMuted, playsInline: true, loop: true, preload: "auto", poster: poster(post, i) }); im.setAttribute("playsinline", ""); im.src = url; }
+  if (vid) { Object.assign(im, { muted: vMuted, playsInline: true, loop: true, preload: "auto", poster: frame?.poster || poster(post, i) }); im.setAttribute("playsinline", ""); im.src = url; }
   else im.src = url;
-  const ready = () => { if (tok != loadTok || st.post !== post) return; el("load").classList.remove("on", "err");
+  let settled = 0;
+  const ready = () => { if (settled || tok != loadTok || st.post?.id !== post.id) return; settled = 1; el("load").classList.remove("on", "err");
     [st.front, st.back] = [st.back, st.front]; const f = st.front, b = st.back;
-    f.classList.toggle("slow", !!slow); killVid(f);
+    f.classList.toggle("slow", !!slow); f.classList.toggle("soft", !!(frame?.locked)); killVid(f);
     if (vid) { f.style.backgroundImage = "none"; f.append(im); im.play().catch(() => { im.muted = vMuted = true; im.play().catch(() => {}); }); } else f.style.backgroundImage = `url("${url}")`;
     vidUi(vid ? im : null);
-    f.classList.remove("show"); void f.offsetWidth; f.classList.add("show"); b.classList.remove("show"); setTimeout(() => { if (!b.classList.contains("show")) killVid(b); }, 1200); };
-  const fail = () => { if (tok != loadTok || st.post !== post) return; st.front.classList.remove("show"); st.back.classList.remove("show");
-    el("load").textContent = "Не удалось загрузить арт"; el("load").classList.add("on", "err"); };
+    f.classList.remove("show"); void f.offsetWidth; f.classList.add("show"); b.classList.remove("show"); setTimeout(() => { if (!b.classList.contains("show")) killVid(b); }, 280);
+    [i - 1, i + 1].forEach(j => { const u = st.imgs[(j + n) % n]; if (u && !isVid(u)) { const p = new Image(); p.src = u; } });
+  };
+  const fail = () => { if (settled || tok != loadTok || st.post?.id !== post.id) return; settled = 1; st.front.classList.remove("show"); st.back.classList.remove("show");
+    el("load").innerHTML = 'Не удалось загрузить арт <button type="button" id="v-retry">Повторить</button>'; el("load").classList.add("on", "err");
+    el("retry")?.addEventListener("click", () => show(i)); };
   if (!vid && im.complete && im.naturalWidth) return ready();
-  el("load").textContent = "Загрузка…"; el("load").classList.remove("err"); el("load").classList.add("on");
-  if (vid) { let ok = 0; im.addEventListener("canplay", () => { if (!ok) { ok = 1; ready(); } }); im.onerror = fail; im.load(); return; } // Range-запросы делает сам <video>
-  im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(ready); im.onerror = fail;
+  el("load").textContent = "Загрузка…"; el("load").classList.remove("err");
+  const hint = setTimeout(() => { if (!settled && tok == loadTok) el("load").classList.add("on"); }, 300);
+  const limit = setTimeout(() => { clearTimeout(hint); fail(); }, 8000);
+  if (vid) { let ok = 0; im.addEventListener("canplay", () => { if (!ok) { ok = 1; clearTimeout(hint); clearTimeout(limit); ready(); } }); im.onerror = () => { clearTimeout(hint); clearTimeout(limit); fail(); }; im.load(); return; }
+  im.onload = () => (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => { clearTimeout(hint); clearTimeout(limit); ready(); });
+  im.onerror = () => { clearTimeout(hint); clearTimeout(limit); fail(); };
 }
 function finish() {
   timers.forEach(clearTimeout); timers = []; el("intro").classList.add("out");
-  const go = () => { el("load").classList.remove("on"); if (!st.front.classList.contains("show")) show(st.start || 0, true); V.classList.add("ui"); el("strip").classList.add("on"); el("ttl").classList.add("on"); wake(); bar(0); };
+  const go = () => { if (!st.front.classList.contains("show")) show(st.start || 0, true); V.classList.add("ui"); el("strip").classList.add("on"); el("ttl").classList.add("on"); wake(); bar(0); };
   if (st.imgs) go(); else { el("load").classList.add("on"); st.pending = go; }
 }
 function isShort(c) { if (c.full == "always") return false; const d = new Date().toDateString(), r = localStorage.miaIntro == d; localStorage.miaIntro = d; return r; }
 // open(post, imgsPromise, {start, quick}) — call synchronously from the tap handler
 let vGen = 0; // открытие сразу после закрытия отменяет отложенную очистку закрытия
 function open(post, imgsP, o = {}) {
-  if (!V) build(); vGen++; const c = { ...DEFV, ...(window.Mia.S.viewer || {}) }; timers.forEach(clearTimeout); timers = [];
+  if (!V) build(); vGen++; const c = { ...DEFV, ...(window.Mia.S.viewer || {}), music_on: false, style: "none", enabled: false }; timers.forEach(clearTimeout); timers = [];
   st = { post, cfg: c, i: 0, start: o.start || 0, imgs: null, front: el("a1"), back: el("a2") };
-  startMusic(c, post);
-  // o.intro: пак только что открыт кодом — полный «Занавес» с текстом для паков с уровнем (один раз, решает вызывающий)
-  const style = o.intro ? "curtain" : !c.enabled ? "none" : c.style, short = !o.intro && (o.quick || style != "curtain" || isShort(c) || RM);
-  V.className = "viewer on" + (short ? " short" : "") + (style == "none" ? " none" : "") + (style == "develop" ? " dev-only" : "") + (c.music_on && !st.muted ? " music" : "");
+  V.className = "viewer on none" + (post.fox?.kind === "collection" ? "" : " single");
   V.setAttribute("aria-hidden", "false"); document.documentElement.classList.add("v-open");
-  // авто-полный экран на всю страницу (чтобы окна подписки/комментариев были видны поверх) (в жесте тапа); где не поддерживается (iPhone Safari) — молча пропускаем
   try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); } catch {}
-  for (const a of [el("a1"), el("a2")]) { killVid(a); a.classList.toggle("dev", style != "none"); a.classList.remove("show"); a.style.backgroundImage = ""; }
-  el("intro").classList.remove("out"); el("hello").innerHTML = ""; el("mia").classList.remove("on"); el("skip").classList.toggle("hide", !c.skip); el("strip").classList.remove("on"); el("ttl").classList.remove("on");
-  el("mia").style.backgroundImage = c.art ? `url("${window.Mia.pub(c.art, "media")}")` : ""; el("mia").classList.toggle("noart", !c.art);
-  title(post); el("load").textContent = "Загрузка…"; clearTimeout(hideT);
-  el("cnt").textContent = ""; el("strip").innerHTML = ""; el("strip").classList.toggle("hide", !c.strip); drawBot(); drawPacks();
-  // FOXIE opens a locked feed item directly. The old viewer reaches lockCard from goPack.
-  if (locked(post) && !window.Mia.freeOf(post.id).length) { lockCard(post); st.imgs = []; }
-  else fill(post, imgsP);
-  if (style == "none") { T(finish, 50); return; }
-  const D = Math.max(2, Math.min(12, +c.duration || 6)) * 1000;
-  if (short) { T(() => { if (st.imgs) show(st.start, true); }, 500); T(finish, style == "develop" ? 2600 : 1500); return; }
-  const text = (o.intro || post.tier_rank > 0) && c.text_locked ? c.text_locked : c.text;
-  T(() => { el("mia").classList.add("on"); [...(text || "")].forEach((ch, k) => { const e = document.createElement("b"); e.textContent = ch; el("hello").append(e); setTimeout(() => e.classList.add("on"), k * 70); }); }, D * 0.33);
-  T(() => el("intro").classList.add("out"), D * 1.0);
-  T(() => { if (st.imgs) show(st.start, true); }, D * 1.12);
-  T(finish, D * 1.4);
+  for (const a of [el("a1"), el("a2")]) { killVid(a); a.classList.remove("dev", "show", "soft"); a.style.backgroundImage = ""; }
+  el("intro").classList.add("out"); el("hello").innerHTML = ""; el("skip").classList.add("hide"); el("strip").classList.remove("on"); el("ttl").classList.add("on");
+  if (el("lock")) el("lock").hidden = true;
+  title(post); el("load").textContent = "Загрузка…"; el("load").classList.remove("on", "err"); clearTimeout(hideT);
+  el("cnt").textContent = ""; el("strip").innerHTML = ""; el("strip").classList.toggle("hide", post.fox?.kind !== "collection"); drawBot(); drawPacks();
+  fill(post, imgsP);
+  finish();
+  window.foxieMiaSession?.opened(post, o.start || 0);
+  el("x")?.focus({ preventScroll: true });
 }
-function close() {
-  if (!V) return; stopTeaser(); hideTail(); curVid()?.pause(); setTimeout(() => { if (!V.classList.contains("on") || V.classList.contains("closing")) { killVid(el("a1")); killVid(el("a2")); vidUi(null); } }, 950); timers.forEach(clearTimeout); timers = []; stopMusic(); clearTimeout(hideT); clearTimeout(barT); window.Mia.closeComments?.(true); V.classList.add("closing"); V.classList.remove("ui", "idle", "bar");
+function close(fromPop) {
+  if (!V || !V.classList.contains("on") || V.classList.contains("closing")) return; stopTeaser(); hideTail(); curVid()?.pause(); timers.forEach(clearTimeout); timers = []; stopMusic(); clearTimeout(hideT); clearTimeout(barT); window.Mia.closeComments?.(true); V.classList.add("closing"); V.classList.remove("ui", "idle", "bar");
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  const g = ++vGen; setTimeout(() => { if (g != vGen) return; V.className = "viewer"; V.setAttribute("aria-hidden", "true"); document.documentElement.classList.remove("v-open"); st.post = null; }, 900);
+  if (!fromPop) window.foxieMiaSession?.back();
+  const g = ++vGen; const wait = RM ? 0 : 220;
+  setTimeout(() => { if (g != vGen) return; killVid(el("a1")); killVid(el("a2")); vidUi(null); V.className = "viewer"; V.setAttribute("aria-hidden", "true"); document.documentElement.classList.remove("v-open"); st.post = null; window.Mia.releaseBlobs?.(); window.foxieMiaSession?.closed(); }, wait);
 }
-window.MiaViewer = { open, close, DEFV, free: (id, k) => { const p = window.Mia.S.posts.find(x => x.id == id); if (p && V?.classList.contains("on")) freeShow(p, k); }, refresh: () => { if (V?.classList.contains("on") && st.post && V.classList.contains("lkd")) lockCard(st.post); }, isOpen: () => V?.classList.contains("on") };
+window.MiaViewer = { open, close, DEFV, free: () => {}, frame: () => st.i || 0, showFrame: k => { if (st.imgs) show(k); else st.start = k; }, paintBot: () => { if (st.post) drawBot(); }, reload: () => { if (V?.classList.contains("on") && st.post) goPack(st.post, st.i || st.start || 0); }, refresh: () => { if (V?.classList.contains("on") && st.post) goPack(st.post, st.i || 0); }, isOpen: () => V?.classList.contains("on") };
 })();
-// m49: кино-режим — всё содержимое пака (большие арты + миниатюры) сначала грузится и декодируется,
-// пока виден только спокойный лоадер с ушками; потом всё плавно выезжает снизу. То же при смене пака.
-(()=>{const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Intro wait is disabled: the artwork and strips appear as soon as the frame is ready.
+(()=>{return;const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const urlOf=d=>{const m=/url\(["']?(.*?)["']?\)/.exec(d.style.backgroundImage||'')||/url\(["']?(.*?)["']?\)/.exec(((d.querySelector('i')||{}).style||{}).backgroundImage||'');return m&&m[1]};
 const dec=u=>new Promise(r=>{const i=new Image();i.decoding='async';i.onload=()=>{(i.decode?i.decode():Promise.resolve()).catch(()=>{}).then(r)};i.onerror=r;i.src=u});
 const LD='<div class="cvld" aria-hidden="true"><svg viewBox="0 0 120 60"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path class="e1" d="M22 52 L34 10 L56 40"/><path class="e2" d="M64 40 L86 10 L98 52"/><path d="M22 52 Q60 30 98 52" opacity=".55"/></g></svg><div class="cvd"><i></i><i></i><i></i></div><p>Мур, готовлю арты…</p></div>';

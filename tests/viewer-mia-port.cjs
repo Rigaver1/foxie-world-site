@@ -39,15 +39,15 @@ async function run(browser,width){
  await page.waitForSelector('#foxie-startup',{state:'hidden',timeout:15000}).catch(()=>{});
  await page.waitForSelector('#lf2 [data-studio-art-id="'+arts[1].artId+'"] a.lf-locked-link, #lf2 [data-studio-art-id="'+arts[1].artId+'"] a.lf-image');
  await page.locator('#lf2 [data-studio-art-id="'+arts[1].artId+'"] a.lf-locked-link, #lf2 [data-studio-art-id="'+arts[1].artId+'"] a.lf-image').first().click();
- await page.waitForSelector('.viewer.on.lkd',{timeout:20000});
+ await page.waitForSelector('.viewer.on.frame-locked',{timeout:20000});
  await page.waitForSelector('.viewer.ui #v-buy',{timeout:20000});
  const before=hits.length;
  await page.waitForTimeout(2500);
  const after=hits.length;
  assert.equal(after,before,'locked preview must not keep re-requesting');
- const cover=await page.locator('.viewer .lfull img').getAttribute('src');
- assert.match(cover,/\/teaser$/);
- await page.locator('.viewer #v-skip').click({timeout:2000}).catch(()=>{});
+ const cover=await page.locator('.viewer .art.show').evaluate(el=>getComputedStyle(el).backgroundImage);
+ assert.match(cover,/\/teaser/);
+ assert.equal(await page.locator('.viewer .lfull').count(),0);
  await page.waitForSelector('.viewer.ui');
  if(shots)await page.screenshot({path:path.join(shots,'port_locked_'+width+'.png')});
  if(width===390){

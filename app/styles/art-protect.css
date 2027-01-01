@@ -3,7 +3,9 @@ html.foxie-art-hidden dialog.fm3-view-dialog[open] .fm3-stage>img,
 html.foxie-art-hidden dialog.fm3-view-dialog[open] .fm3-stage>video,
 html.foxie-art-hidden dialog#lf2dialog.lf-full[open]>img,
 html.foxie-art-hidden dialog#lf2dialog.lf-full[open]>video,
-html.foxie-art-hidden #fsap-view .fsap-figure>img{
+html.foxie-art-hidden #fsap-view .fsap-figure>img,
+html.foxie-art-hidden .viewer.on .art,
+html.foxie-art-hidden .viewer.on .art video{
  filter:blur(22px)!important;transform:scale(1.04);transition:filter .18s ease,transform .18s ease
 }
 html.foxie-art-hidden dialog.fm3-view-dialog[open] .fm3-stage,
@@ -14,7 +16,8 @@ dialog.fm3-view-dialog[open] .fm3-stage img,
 dialog.fm3-view-dialog[open] .fm3-stage video,
 dialog#lf2dialog.lf-full[open]>img,
 dialog#lf2dialog.lf-full[open]>video,
-#fsap-view .fsap-figure>img{
+#fsap-view .fsap-figure>img,
+.viewer.on .art,.viewer.on .art video{
  -webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none
 }
 dialog.fm3-view-dialog[open] .fm3-lock,

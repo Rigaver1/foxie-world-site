@@ -538,6 +538,7 @@
      <div class="fm3-v-actions"><button type="submit">Применить</button>${btn('Сбросить','reset-sheet')}</div></form></section>`;
     if(show('filter',button))el.querySelector('[data-g-action=dismiss]')?.focus();
   }
+  window.foxieGalleryBrowse=()=>galleryBrowse();
   function galleryBrowse(){
     return result().filter(a=>!bundle(a)).map(a=>isPack(a)?{kind:'pack',id:a.id,packId:a.packId,title:a.title,locked:!!a.hasClub&&!a.hasFree}:{kind:'art',id:a.id,title:a.title,locked:studioLock(a)||!foxEntitlement(a).unlocked});
   }
