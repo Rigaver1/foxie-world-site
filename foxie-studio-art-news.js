@@ -989,7 +989,7 @@ function sync(){
   const b=button('Публикация арта',e=>open(e.currentTarget),'btn');b.dataset.fsapOpen='1';note.append(b);
  }
  if(!studioAllowed&&!(galleryEdit&&path==='gallery'&&window.foxieAccount?.isAdmin())&&dialog.open)dialog.close();
- if((path==='gallery'||path==='feed')&&!adapters.has(path)){
+ if(path==='gallery'&&!adapters.has(path)){
   const host=root.firstElementChild;
   if(mounted!==host||section?.dataset.mode!==path||!section?.isConnected){
    section?.remove();if(!host)return;mounted=host;lastCursor=null;section=listSection(path);host.prepend(section);loadList(section,path);

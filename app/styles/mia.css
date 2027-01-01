@@ -122,8 +122,8 @@ html.v-open #modal{z-index:95}
 .viewer.lkd .vlc{container-type:normal;justify-content:center;align-items:center}
 .viewer .lfull{width:var(--fs,300px);height:var(--fs,300px);max-width:100%;margin:0 auto}
 .viewer .lpan,.viewer body.dark .viewer .lpan{left:12px;right:12px;transform:none;width:auto;max-width:340px;margin:0 auto}
-/* v13: телефон — открытый арт на весь экран, плашки поверх */
-@media (max-width:600px),(orientation:portrait) and (max-width:900px){}
+/* телефон: арт на весь экран с обрезкой краёв; компьютер оставляет contain */
+@media (max-width:600px),(orientation:portrait) and (max-width:900px){
 .viewer .vstage{top:0;left:0;right:0;bottom:0}
 .viewer .art{inset:0;background-size:cover;filter:none}
 .viewer.lkd .vlc{padding-top:60px;padding-left:8px;padding-right:8px}
@@ -204,3 +204,31 @@ html.v-open #modal{z-index:95}
 @keyframes cvUp{from{opacity:0;transform:translateY(90px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.viewer.cgo *{animation:none!important}.cvld .e1,.cvld .e2,.cvld .cvd i{animation:none}}
 .viewer{z-index:100000}
+.viewer .intro,.viewer .vskip{display:none!important}
+.viewer .curtain{transition:opacity .2s}
+.viewer.closing .curtain{transition:opacity .2s}
+.viewer.closing .art.show{transition:opacity .2s ease}
+.viewer .art{transition:opacity .2s ease,transform .2s ease}
+.viewer.none .art{transition:opacity .2s ease}
+.viewer .vstage{z-index:7}
+.viewer .vchrome.top,.viewer .vchrome.bot,.viewer .pstrip{z-index:8}
+.viewer .vnav{z-index:9}
+.viewer .vbz{z-index:6}
+.viewer.idle .vchrome.top{pointer-events:none}
+.viewer.idle #v-x{pointer-events:auto;opacity:1}
+.viewer.single #v-strip,.viewer.single .vstrip{display:none!important}
+.viewer .vttl h2{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.viewer .vttl p{text-transform:none;letter-spacing:.2px;text-shadow:0 1px 8px #000,0 0 2px #000}
+.viewer .vttl h2{text-shadow:0 1px 10px #000}
+.viewer button:focus{outline:none}
+.viewer button:focus-visible{outline:2px solid #f3e7cf;outline-offset:2px}
+.viewer .vlock{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;pointer-events:none;background:linear-gradient(transparent 40%,rgba(0,0,0,.28))}
+.viewer .vlock[hidden]{display:none}
+.viewer .vlock .ob{pointer-events:auto}
+.viewer .vlock-ico{width:64px;height:64px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(20,20,24,.45) var(--lock-svg) center/26px no-repeat}
+.viewer .vlock p{margin:0;color:#fff;text-shadow:0 1px 8px #000;font-size:15px}
+.viewer.frame-locked .art.show,.viewer .art.soft.show{filter:blur(8px) saturate(.95)}
+.viewer .vload.err{pointer-events:auto}
+.viewer .vload button{margin-left:8px;border:0;border-radius:10px;padding:6px 10px;background:#f15f2c;color:#fff}
+.viewer.lkd .vnav span{display:block}
+@media (prefers-reduced-motion:reduce){.viewer .art,.viewer .curtain{transition:none}}

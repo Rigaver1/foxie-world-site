@@ -2,8 +2,8 @@
 // Screenshots and screen recording cannot be blocked by a browser page.
 (()=>{
 'use strict';
-const viewers='dialog.fm3-view-dialog[open],dialog#lf2dialog.lf-full[open],#fsap-view';
-const artMedia='dialog.fm3-view-dialog[open] .fm3-stage img,dialog.fm3-view-dialog[open] .fm3-stage video,dialog#lf2dialog.lf-full[open]>img,dialog#lf2dialog.lf-full[open]>video,#fsap-view .fsap-figure>img';
+const viewers='dialog.fm3-view-dialog[open],dialog#lf2dialog.lf-full[open],#fsap-view,.viewer.on';
+const artMedia='dialog.fm3-view-dialog[open] .fm3-stage img,dialog.fm3-view-dialog[open] .fm3-stage video,dialog#lf2dialog.lf-full[open]>img,dialog#lf2dialog.lf-full[open]>video,#fsap-view .fsap-figure>img,.viewer.on .art,.viewer.on .art video,.viewer.on .lfull img';
 let hidden=false;
 function scan(){
  for(const media of document.querySelectorAll(artMedia)){
