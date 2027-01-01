@@ -512,6 +512,31 @@ window.foxieGalleryPacks=Object.freeze({
  },
  invalidate(){refresh(true);},
  galleryTile(a){if(a.foxVideo)return window.foxieVideo?.standaloneTile(a,'gallery')||'';const pack=cache?.find(p=>p.id===a.packId);return `<article class="fm3-tile foxpack foxpack-inline" data-g-card="${a.id}"><a class="fm3-open" href="${esc(packLink(a.packId))}" data-popen="${a.packId}" aria-label="${esc(a.title+' · Коллекция')}">${(window.foxieVideo?.coverForPack(a.packId)||cover(a.poster,undefined,pack))}${collectionBadge(a)}<span class="pack-gallery-label">${esc(a.title)}</span></a></article>`;},
+ packPoster(id){
+  const p=cache?.find(x=>x.id===id);if(!p)return '';
+  const v=lockedPackCover(p.covers?.gallery||p.covers?.default||p.covers?.feed,p);
+  return safePath(v?.path)||'';
+ },
+ async viewerPack(id){
+  if(!idOK(id))throw Error('Коллекция недоступна.');
+  const p=await call('detail/'+id);
+  const slides=Array.isArray(p.entries)&&p.entries.length?p.entries:projection(p);
+  return {detail:p,slides};
+ },
+ async viewerFrame(packId,slide){
+  if(!slide||slide.gate){
+   const src=teaserPath(slide?.cover?.path)||'';
+   return {locked:true,src,title:slide?.whole?'Коллекция':'Закрытые арты',tiers:slide?.tiers||[]};
+  }
+  if(slide.allowed===false){
+   return {locked:true,src:teaserPath(slide.shot)||safePath(slide.shot),title:frameTitle(slide.title,slide.id),tiers:[slide.tier].filter(Boolean)};
+  }
+  if(slide.tier>0){
+   const blob=await call('asset/'+packId+'/'+slide.id+'/image',undefined,true);
+   return {locked:false,src:URL.createObjectURL(blob),title:frameTitle(slide.title,slide.id),tiers:[]};
+  }
+  return {locked:false,src:safePath(slide.shot),title:frameTitle(slide.title,slide.id),tiers:[]};
+ },
  cinemaPacks(){return (cache??[]).map(p=>({id:p.id,title:p.title,allows:p.allows!==false}));},
  cinemaCurrent(){return viewId;},
  openAdjacentPack(delta){

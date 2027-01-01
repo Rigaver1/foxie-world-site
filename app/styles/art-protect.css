@@ -10,14 +10,6 @@ html.foxie-art-hidden dialog.fm3-view-dialog[open] .fm3-stage,
 html.foxie-art-hidden dialog#lf2dialog.lf-full[open]{
  background:#050507!important
 }
-.foxie-art-watermark{
- position:absolute;inset:0;z-index:20;pointer-events:none;overflow:hidden;
- opacity:.42;mix-blend-mode:normal;
- background-repeat:repeat;background-size:220px 140px
-}
-dialog.fm3-view-dialog[open] .fm3-stage,
-dialog#lf2dialog.lf-full[open],
-#fsap-view .fsap-figure{position:relative}
 dialog.fm3-view-dialog[open] .fm3-stage img,
 dialog.fm3-view-dialog[open] .fm3-stage video,
 dialog#lf2dialog.lf-full[open]>img,

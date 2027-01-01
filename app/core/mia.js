@@ -164,7 +164,11 @@ function vidUi(v) {
  const index=Math.max(0,film.findIndex(x=>x.hasAttribute('aria-current')));
  const total=film.length||n||1;
  function step(delta){
-  if(film.length)film[(index+delta+total)%total].click();
+  const packFrames=[...d.querySelectorAll('[data-pack-frame]')];
+  if(packFrames.length){packFrames[((packFrames.findIndex(x=>x.hasAttribute('aria-current'))+delta)%packFrames.length+packFrames.length)%packFrames.length].click();return;}
+  const arts=film.filter(x=>!x.dataset.browsePack);
+  if(arts.length){const at=Math.max(0,arts.findIndex(x=>x.hasAttribute('aria-current')));arts[(at+delta+arts.length)%arts.length].click();}
+  else if(film.length)film[(index+delta+total)%total].click();
   else if(feed)q('[data-lf=story-step][data-v="'+delta+'"]')?.click();
   else q(delta>0?'.fm3-next':'.fm3-prev')?.click();
  }
@@ -187,8 +191,16 @@ function vidUi(v) {
   b.onclick=()=>a.click();actions.append(b);
  }
  const strip=q('.fm3-film'),parent=strip?.parentNode;
- if(strip&&total>1){
-  new MutationObserver(()=>{strip.inert=!V.classList.contains('bar')}).observe(V,{attributes:true,attributeFilter:['class']});
+ const packStrip=q('.fm3-pack-strip'),packParent=packStrip?.parentNode;
+ if(packStrip){
+  const packSlot=document.createElement('slot');
+  packSlot.name='pack';
+  el('strip').before(packSlot);
+  packStrip.slot='pack';
+  host.append(packStrip);
+ }
+ if(strip&&strip.children.length){
+  new MutationObserver(()=>{strip.inert=!V.classList.contains('bar');if(packStrip)packStrip.inert=strip.inert;}).observe(V,{attributes:true,attributeFilter:['class']});
   const slot=document.createElement('slot');
   el('strip').append(slot);host.append(strip);
 
@@ -221,7 +233,7 @@ function vidUi(v) {
   }
   if(first&&!RM)film.forEach((item,k)=>item.animate([{opacity:0,translate:'0 90px'},{opacity:1,translate:'0 0'}],{delay:300+Math.min(k,12)*70,duration:1300,fill:'backwards'}));
   (film[index]||el('strip').querySelector('.cur'))?.scrollIntoView({block:'nearest',inline:'center'});
-  wake();if(first||video)bar(0);
+  wake();if(first||video||packStrip)bar(0);
  }
  el('skip').onclick=finish;
  if(!first){
@@ -240,7 +252,7 @@ function vidUi(v) {
   ]);
   Promise.race([ready,new Promise(r=>setTimeout(r,8000))]).then(()=>setTimeout(finish,video?250:650));
  }else finish();
- return {toggle(){if(!done)finish();else{togBar();wake()}},destroy(){if(hadControls)video.controls=true;done=true;ac.abort();clearTimeout(hideT);clearTimeout(barT);if(parent?.isConnected&&strip.parentNode===host)parent.append(strip);if(strip)strip.inert=false;host.remove()}};
+ return {toggle(){if(!done)finish();else{togBar();wake()}},destroy(){if(hadControls)video.controls=true;done=true;ac.abort();clearTimeout(hideT);clearTimeout(barT);if(packParent?.isConnected&&packStrip?.parentNode===host)packParent.append(packStrip);if(packStrip)packStrip.inert=false;if(parent?.isConnected&&strip.parentNode===host)parent.append(strip);if(strip)strip.inert=false;host.remove()}};
 }
 // Request within the opening gesture, before loading the current frame.
 window.foxieCinemaScreen=(dialog,screen)=>{

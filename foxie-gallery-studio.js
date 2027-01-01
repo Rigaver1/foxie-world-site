@@ -111,6 +111,28 @@
   const controller=Object.freeze({
     refresh, status:()=>listed?"ready":failed?"error":"loading", record:id=>enabled()?entries.get(id):undefined,
     records:()=>enabled()?[...entries.values()]:[],
+    remember(row){
+      const api=source();
+      if(!api?.previewURL||!row)return null;
+      const a=normalize(row,api);
+      if(a)entries.set(a.id,a);
+      return a;
+    },
+    feedBrowse(){
+      const api=source();
+      const arts=(window.foxieLivingFeedServer?.posts?.()||[]).filter(p=>p?.artId&&uuid.test(p.artId));
+      const packs=window.foxieGalleryPacks?.feedRecords?.()||[];
+      const items=[];
+      for(const p of arts){
+        const locked=p.locked===true||p.access==='club'||p.access==='paid';
+        const row={artId:p.artId,title:p.title||'Арт',body:p.desc||'',publishedAt:new Date(p.publishedAt||Date.now()).toJSON(),width:p.width,height:p.height,access:locked?(p.access==='paid'?'paid':'club'):'free',clubTier:p.clubTier,heroIds:p.heroIds};
+        const a=api?.previewURL?normalize(row,api):null;
+        if(a)entries.set(a.id,a);
+        items.push({kind:'art',id:a?.id||('studio-'+p.artId.toLowerCase()),title:p.title||'Арт',publishedAt:p.publishedAt||0,locked});
+      }
+      for(const p of packs)items.push({kind:'pack',id:p.id,packId:p.packId,title:p.title||'Коллекция',publishedAt:p.publishedAt||0,locked:!!p.hasClub&&!p.hasFree});
+      return items.sort((a,b)=>(b.publishedAt||0)-(a.publishedAt||0)||String(a.id).localeCompare(String(b.id)));
+    },
     async open(id,trigger){
       const api=source();
       if(!enabled()||!uuid.test(id))return false;
@@ -118,12 +140,10 @@
       try{a=normalize(await api.detail(id),api);}catch{return false;}
       if(!a||a.studioArtId!==id.toLowerCase())return false;
       if(trigger&&!trigger.isConnected)return false;
-      if(a.serverLocked){
-        // Use the same viewer and account snapshot as Gallery; the server still checks the artwork.
-        const rank=window.foxieGalleryClub?.rank?.();
-        if(a.access!=='club'||![1,2,3].includes(a.clubTier)||!Number.isInteger(rank)||rank<a.clubTier)return false;
-      }
       entries.set(a.id,a);
+      const browse=controller.feedBrowse();
+      if(location.hash==='#feed'&&browse.length&&window.fm2Gallery?.browse)
+        return !!window.fm2Gallery.browse(a.id,browse,trigger);
       const queue=mobileFeedQueue(a,api);
       return !!window.fm2Gallery?.view(a.id,queue,trigger);
     }
