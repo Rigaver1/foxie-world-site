@@ -205,11 +205,15 @@ html.v-open #modal{z-index:95}
 @media (prefers-reduced-motion:reduce){.viewer.cgo *{animation:none!important}.cvld .e1,.cvld .e2,.cvld .cvd i{animation:none}}
 .viewer{z-index:100000}
 .viewer .intro,.viewer .vskip{display:none!important}
-.viewer .curtain{transition:opacity .2s}
-.viewer.closing .curtain{transition:opacity .2s}
-.viewer.closing .art.show{transition:opacity .2s ease}
-.viewer .art{transition:opacity .2s ease,transform .2s ease}
-.viewer.none .art{transition:opacity .2s ease}
+.viewer .curtain{transition:opacity .6s cubic-bezier(.4,0,.2,1)}
+.viewer.closing .curtain{transition:opacity .7s}
+.viewer.closing .art.show{transition:opacity .7s ease}
+.viewer .art{transition:opacity 1s ease,transform 6s ease-out}
+.viewer .art.show{opacity:1;transform:none}
+.viewer .art.slow{transition:opacity 2.4s ease,transform 7s ease-out}
+.viewer .art.dev{transition:opacity 1.6s,filter 3.4s ease,transform 7s ease-out;filter:brightness(0) sepia(1) contrast(1.6)}
+.viewer .art.dev.show{filter:brightness(1) sepia(0) contrast(1)}
+.viewer.short .art.dev{transition:opacity .6s,filter 1s,transform 3s}
 .viewer .vstage{z-index:7}
 .viewer .vchrome.top,.viewer .vchrome.bot,.viewer .pstrip{z-index:8}
 .viewer .vnav{z-index:9}
@@ -228,7 +232,8 @@ html.v-open #modal{z-index:95}
 .viewer .vlock-ico{width:64px;height:64px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(20,20,24,.45) var(--lock-svg) center/26px no-repeat}
 .viewer .vlock p{margin:0;color:#fff;text-shadow:0 1px 8px #000;font-size:15px}
 .viewer.frame-locked .art.show,.viewer .art.soft.show{filter:blur(8px) saturate(.95)}
+.viewer .pstrip .p:not(.lk){background-size:cover;background-position:center}
 .viewer .vload.err{pointer-events:auto}
 .viewer .vload button{margin-left:8px;border:0;border-radius:10px;padding:6px 10px;background:#f15f2c;color:#fff}
 .viewer.lkd .vnav span{display:block}
-@media (prefers-reduced-motion:reduce){.viewer .art,.viewer .curtain{transition:none}}
+@media (prefers-reduced-motion:reduce){.viewer .art,.viewer .art.dev,.viewer .curtain{transition:none!important;filter:none}.viewer .art.dev{filter:none}}
