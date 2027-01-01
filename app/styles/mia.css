@@ -14,7 +14,9 @@ html body dialog[data-cinema][open] foxie-cinema .fm3-pack-strip button{
 }
 html body dialog[data-cinema][open] foxie-cinema .fm3-pack-strip button[aria-current=true]{box-shadow:0 0 0 2px #d9b56a}
 html body dialog[data-cinema][open] foxie-cinema .fm3-pack-strip img{width:100%;height:100%;object-fit:cover}
-html body dialog[data-cinema][open] foxie-cinema .fm3-pack-strip img.pack-native-teaser{filter:blur(8px)}
+html body dialog[data-cinema][open] foxie-cinema .fm3-pack-strip img.fm3-lock-soft,
+html body dialog[data-cinema][open] foxie-cinema .fm3-film img.fm3-lock-soft{filter:blur(4px)}
+html body dialog[data-cinema][open] foxie-cinema .fm3-pack-open{flex:none;color:#f3e7cf;font-size:13px;padding:0 8px;white-space:nowrap;text-shadow:0 1px 2px #000}
 html body dialog[data-cinema][open] foxie-cinema .fm3-pack-close{flex-basis:36px;width:36px;color:#f3efe9;font-size:20px}
 html body dialog[data-cinema][open] foxie-cinema .fm3-film{
  display:flex!important;position:static!important;gap:8px!important;overflow-x:auto!important;justify-content:safe center!important;width:100%!important;padding:6px 14px!important;box-sizing:border-box!important;opacity:1!important;transform:none!important;scrollbar-width:none;pointer-events:auto!important
@@ -27,4 +29,19 @@ html body dialog[data-cinema][open] foxie-cinema .fm3-film img{width:100%!import
 html body dialog[data-cinema][open]:is(.fm3-view-dialog) :is(.fm3-lock,.fm3-studio-lock-glass,.pack-native-lock,.fx5-lock-cta,[data-pclub]){
  position:relative;z-index:100000!important;pointer-events:auto!important
 }
-html body dialog[data-cinema][open] .pack-native-teaser{filter:blur(clamp(12px,4.2vw,28px))}
+html body dialog[data-cinema][open] .fm3-stage>img.fm3-lock-soft,
+html body dialog[data-cinema][open] .pack-native-teaser{filter:blur(3.5px);transform:scale(1.02)}
+html body dialog[data-cinema][open] .fm3-stage>img:not(.fm3-lock-soft){filter:none}
+.fm3-unlock-reveal{animation:fm3Unlock .7s ease}
+@keyframes fm3Unlock{from{opacity:.35}to{opacity:1}}
+.fm3-access-sheet{position:fixed;inset:0;z-index:100010;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.45);pointer-events:auto}
+.fm3-access-card{width:min(100%,480px);margin:0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:18px 18px 0 0;background:#121218;color:#f3efe9;display:flex;flex-direction:column;gap:8px}
+.fm3-access-card img{width:100%;height:140px;object-fit:cover;border-radius:12px}
+.fm3-access-actions{display:flex;gap:8px;flex-wrap:wrap}
+.fm3-access-actions button,.fm3-access-close{border:1px solid rgba(217,181,106,.5);background:#1b1b22;color:#f3efe9;border-radius:999px;padding:8px 14px}
+#fm3-access-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:100020;background:#1b1b22;color:#f3e7cf;border:1px solid rgba(217,181,106,.45);border-radius:999px;padding:8px 14px}
+html body dialog.fm3-view-dialog.fm3-sheet-open[open] foxie-cinema{z-index:2!important}
+html body dialog.fm3-view-dialog[open] .fm3-access-sheet{position:fixed!important;inset:0!important;z-index:100030!important}
+html body dialog.fm3-view-dialog[open] #fm3-access-toast{position:absolute!important;left:50%!important;bottom:18px!important;transform:translateX(-50%);z-index:100040!important}
+.fm3-expiry-note{margin:0;padding:0 14px;color:#d9b56a;font-size:12px}
+@media (prefers-reduced-motion:reduce){.fm3-unlock-reveal{animation:none}}

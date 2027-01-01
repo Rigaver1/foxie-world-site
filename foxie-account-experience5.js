@@ -239,7 +239,7 @@ async function studioRequest(path,{method='GET',body,headers,onUploadProgress,si
 const clubId=new RegExp('^'+STUDIO_UUID+'$');
 const CLUB_LOOK_KEY='foxie.club.display.v1';
 const CLUB_HINT_MS=24*60*60*1000, CLUB_CHECK_MS=30*1000;
-let clubMemo=null, clubRequest=null;
+let clubMemo=null, clubRequest=null, clubExpiry=null;
 function clubIdentity(){
  // The existing random browser session rotates on login/account change; no
  // email, access token, refresh token or media is put in the display record.
@@ -268,6 +268,7 @@ function clearClubCheck(removeHint=false){
  clubMemo=null;clubRequest=null;
 }
 const clubCurrent=()=>isSignedIn()&&clubMemo?.epoch===epoch?clubMemo.tier:null;
+const clubExpiryAt=()=>isSignedIn()&&clubMemo?.epoch===epoch?clubMemo.expiresAt||null:null;
 function clubTier(options){
  if(!isSignedIn()||restoring)return readClubTier();
  const id=epoch,now=Date.now();
@@ -277,7 +278,7 @@ function clubTier(options){
  job.promise=readClubTier().then(tier=>{
   if(id!==epoch||!isSignedIn()||clubRequest!==job)throw Error('Account changed');
   const changed=clubMemo?.tier!==tier;
-  clubMemo={epoch:id,tier,at:Date.now()};saveClubHint(tier);
+  clubMemo={epoch:id,tier,at:Date.now(),expiresAt:clubExpiry};saveClubHint(tier);
   if(changed)window.dispatchEvent(new Event('foxie:club-status-confirmed'));
   return tier;
  }).catch(error=>{
@@ -297,6 +298,8 @@ async function readClubTier(){
  if(!response.ok||ticket!==epoch||signed!==current)throw new Error('Could not confirm Club access');
  const result=await response.json();
  if(ticket!==epoch||signed!==current||![0,1,2,3].includes(result?.tier))throw new Error('Could not confirm Club access');
+ const until=result.expiresAt||result.expires_at||null;
+ clubExpiry=typeof until==='string'&&Number.isFinite(Date.parse(until))?until:null;
  return result.tier;
 }
 async function clubPreview(id,hd=false){
@@ -655,7 +658,7 @@ async function visitorSummary(){
  if(ticket!==epoch||active!==current||!admin())throw Error('Сессия поменялась.');
  return data;
 }
-Object.defineProperty(window,'foxieAccount',{value:Object.freeze({saveCharacter,publishZeroVideo,setArtLikeChoice,visitorSummary,galleryPackRequest,studioVideoRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,openRecoveryCode:()=>openRecovery(true),canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,recoveryAdmin,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
+Object.defineProperty(window,'foxieAccount',{value:Object.freeze({saveCharacter,publishZeroVideo,setArtLikeChoice,visitorSummary,galleryPackRequest,studioVideoRequest,studioLaunchArchive,isAdmin:admin,isStudioRecovering,studioRequest,clubPreview,clubTier,clubHint,clubCurrent,clubExpiry:clubExpiryAt,feedEngagementRequest,isSignedIn,shopAccountRequest,mangaRequest,mangaProgressAvailable,mangaProgress,heroLinks,profileCard,heroPreference,savedMaterial,openLogin:openFrom,openRecoveryCode:()=>openRecovery(true),canRegister:()=>signupsEnabled,openRegistration,openStudioFromMenu,recoveryAdmin,vkDonutPilotRequest,pushPilotRequest}),writable:false,configurable:false});
 function notify(value){get('status').textContent=value}
 function openFrom(el){opener=el?.isConnected?el:document.activeElement;mode='account';paint();if(!dlg.open)dlg.showModal();(restoring?get('logout'):isSignedIn()?get('profile'):login.elements.email).focus();}
 // Password recovery is independent of the session refresh and Studio flows.
