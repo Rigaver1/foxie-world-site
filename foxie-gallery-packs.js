@@ -632,6 +632,7 @@ function viewerStart(p,selected){
 }
 function paint(data){window.fm2Gallery?.paintCollection(data);}
 async function openPack(id,trigger,selected,keepInfo=false){
+ if(window.foxieMiaOpenPack&&idOK(id))return window.foxieMiaOpenPack(id);
  if(!idOK(id)||dialog.open||viewer?.classList.contains('fm3-video-view')||!window.fm2Gallery?.openCollection)return;
  if(!viewer){
   opener=trigger;viewer=window.fm2Gallery.openCollection(trigger,{step(d){
