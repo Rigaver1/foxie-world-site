@@ -1,0 +1,40 @@
+<!doctype html><html lang=ru><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><meta name=robots content="noindex,nofollow"><title>FOXIE · Проверка сети</title>
+<style>body{background:#12101b;color:#faf6ff;font:16px/1.45 system-ui;margin:6vh auto;padding:16px;max-width:620px}b{color:#d6aaff;letter-spacing:3px}h1{font-size:26px;margin:6px 0}p,small{color:#cbc3dd}button{background:#d7baff;color:#211234;border:none;padding:14px 10px;border-radius:14px;font:bold 15px system-ui;flex:1}button:disabled{opacity:.5}section{display:flex;gap:8px}table{width:100%;border-collapse:collapse;table-layout:fixed;margin:18px 0;font-size:14px}td,th{padding:10px 2px;border-bottom:1px solid #393244;text-align:center;overflow-wrap:anywhere;white-space:pre-line}th:first-child{text-align:left}td{font-variant-numeric:tabular-nums}textarea{width:96%;height:230px;background:#231f33;color:white}</style>
+<b>FOXIE / СЕТЬ</b><h1>Проверка соединения</h1>
+<p>Выключи VPN и нажми первую кнопку. Затем включи VPN, обнови страницу и нажми вторую. Оставайся в той же сети и браузере.</p>
+<section><button>1 · Без VPN</button><button>2 · С VPN</button></section>
+<table><thead><tr><th>Проверка</th><th>Без VPN</th><th>С VPN</th></tr></thead><tbody></tbody></table>
+<div role=status></div><section><button>Копировать отчёт</button><button>Сбросить</button></section><textarea hidden readonly></textarea>
+<p>Зелёный — до 2 с, жёлтый — дольше, красный — ошибка. Лимит 12 с на запрос. HTTP 401/403 означает, что сервер ответил, но доступ ограничен. Сетевая ошибка возможна и при запрете браузера (CORS).</p>
+<small>Тест входа проверяет доступность службы без пароля и проверки аккаунта. База проверяется без чтения записей. Видео — первые 64 КиБ. Результаты сохраняются только в этом браузере.</small>
+<script>
+const base='https://msrbkztfdemgntujpygh.supabase.co', media=base+'/storage/v1/object/public/foxie-zero-public/',key='sb_publishable_0tKUV9vbjrrYF5ZYex6vrw_n8C_Uvmt', pic='https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/default/696916ec0ba3f4e1c3be6cca47a127292e03b6942db2570164678acca61aebae.webp';
+const labels=['Сайт','Вход · Auth','База · REST','Героини','Картинка · Яндекс','Настройки видео','Видео · Supabase'],buttons=document.querySelectorAll('button'),statusBox=document.querySelector('[role=status]'),box=document.querySelector('textarea'),slot='foxie.net.v1';
+let data=[null,null];try{let old=JSON.parse(localStorage.getItem(slot));if(Array.isArray(old)&&old.length===2)data=old}catch{}
+function save(){try{localStorage.setItem(slot,JSON.stringify(data))}catch{statusBox.textContent='Сохранение отключено. Не обновляй страницу.'}}
+function draw(){
+ const body=document.querySelector('tbody');body.replaceChildren();
+ labels.forEach((name,i)=>{const row=body.insertRow();row.append(document.createElement('th'));row.firstChild.textContent=name;
+ for(const d of data){const cell=row.insertCell(),r=d?.rows?.[i];cell.textContent=r?r.msg+'\n'+r.ms+' мс':d?'…':'—';if(r)cell.style.color=!r.ok?'#ff929f':r.ms>2000?'#ffd27d':'#80ebbd'}})}
+async function run(n){
+ buttons.forEach(b=>b.disabled=true);box.hidden=true;statusBox.textContent='Идёт проверка…';
+ const d=data[n]={time:new Date().toLocaleString('ru'),rows:[]};draw();
+ async function test(i,url,opts={},check=async r=>r.json()){
+ const start=performance.now(),ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);let msg='Ошибка сети',ok=false,value;
+ try{const r=await fetch(url,{...opts,cache:'no-store',credentials:'omit',signal:ctrl.signal});msg='HTTP '+r.status;
+ if(r.ok){msg='Ошибка данных';value=await check(r);ok=true;msg='HTTP '+r.status}}
+ catch{if(ctrl.signal.aborted)msg='Тайм-аут'}
+ finally{clearTimeout(timer);ctrl.abort();d.rows[i]={msg,ok,ms:Math.round(performance.now()-start)};draw()}return value}
+ await Promise.all([test(0,'./index.html?net='+Date.now(),{},async r=>{if(!(await r.text()).includes('foxie-account-experience'))throw Error()}),
+ test(1,base+'/auth/v1/settings',{headers:{apikey:key}}),
+ test(2,base+'/rest/v1/foxie_studio_drafts?select=id&limit=0',{method:'HEAD',headers:{apikey:key}},async()=>{}),
+ test(3,base+'/functions/v1/foxie-characters'),
+ test(4,pic,{},async r=>{const img=await createImageBitmap(await r.blob());img.close()}),
+ (async()=>{const info=await test(5,media+'current.json');
+ if(!/^[a-f0-9-]{36}\.mp4$/i.test(info?.file)){d.rows[6]={msg:'Пропуск',ms:0};return}
+ await test(6,media+info.file,{headers:{Range:'bytes=0-65535'}},async r=>{const reader=r.body.getReader();let size=0;while(size<65536){const part=await reader.read();if(part.done)throw Error();size+=part.value.length}reader.cancel().catch(()=>{})})})()]);
+ draw();buttons.forEach(b=>b.disabled=false);statusBox.textContent='Проверка завершена.';save()}
+draw();buttons[0].onclick=()=>run(0);buttons[1].onclick=()=>run(1);
+buttons[2].onclick=async()=>{box.value=data.map((d,n)=>d?[buttons[n].textContent+' · '+d.time,...labels.map((l,i)=>l+' '+d.rows[i].msg+' '+d.rows[i].ms+' мс')].join('\n'):'').join('\n');try{await navigator.clipboard.writeText(box.value);statusBox.textContent='Отчёт скопирован'}catch{box.hidden=false;box.select()}};
+buttons[3].onclick=()=>{data=[null,null];box.hidden=true;statusBox.textContent='';save();draw()}
+</script></html>
