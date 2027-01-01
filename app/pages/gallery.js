@@ -502,7 +502,7 @@
     <header class="fm3-view-head">${btn('‹ Назад','dismiss')}<span>${x+1} / ${session.queue.length}</span>${btn('⛶','fullscreen','', 'fm3-fullscreen')}${btn('×','dismiss','','fm3-close')}</header>
     <div class="fm3-stage" data-g-stage data-zoom="1" tabindex="0" aria-label="Скрыть панели просмотра">${media||'<p class="fm3-no-art">Превью недоступно</p>'}
      ${lockedStudio?`<div class="fm3-lock fm3-studio-lock-glass fx5-lock-view"><div class="fx5-lock-stack">${window.foxieClubLockDesign.copy(studioTierName(a),a.access==='club')}${btn(window.foxieClubLockDesign.action(studioTierName(a),a.access==='club'),'studio-locked',a.id,'fx5-lock-cta')}</div></div>`:!open?`<div class="fm3-lock"><b>${esc(r.label)}</b>${r.basis==='paid'?'<span>'+esc(money(a.price))+'</span>':''}${btn(r.basis==='club'?'Посмотреть тарифы':'Тестовая покупка','locked',r.basis)}</div>`:''}
-     ${x>0?btn('‹','prev','','fm3-prev'):''}${x<session.queue.length-1?btn('›','next','','fm3-next'):''}
+     ${session.queue.length>1?btn('‹','prev','','fm3-prev'):''}${session.queue.length>1?btn('›','next','','fm3-next'):''}
     </div>
     <footer class="fm3-view-info"><div class="fm74-title"><div><small>${esc(a.hero||'FOXIE Studio')}</small><h2 id="fm3-dialog-title">${esc(a.title)}</h2></div><span class="fm74-kind">${lockedStudio?esc(studioTierName(a)):a.studioPublicArt?'Публичное превью':open?'FOXIE ORIGINAL':esc(r.label)}</span></div>
     <div class="fm3-v-actions">${!a.studioPublicArt&&foxPublic(a)?`<button type="button" data-g-action="fav" data-id="${esc(a.id)}" data-g-fav="${esc(a.id)}" aria-pressed="${foxUserRepository.has('artFavorite',a.id)}">${I('heart')} Избранное</button>`:''}
@@ -537,7 +537,7 @@
   function step(d){
     if(session?.collection)return session.collection.step(d);
     const i=session?.queue.indexOf(session.id);
-    const id=session?.queue[i+d];
+    const id=session?.queue.length?session.queue[(i+d+session.queue.length)%session.queue.length]:null;
     if(id&&record(id)){session.id=id;session.zoom=1;draw();const img=overlay.querySelector('.fm3-stage>img');if(img)window.foxieMidnightMotion?.play(img,[{transform:`translateX(${d*16}px)`},{transform:'none'}],240);(session.clean?overlay.querySelector('.fm3-stage'):overlay.querySelector(d<0?'.fm3-prev':'.fm3-next')||overlay.querySelector('.fm3-stage'))?.focus({preventScroll:true});}
   }
   async function favorite(id,b){
