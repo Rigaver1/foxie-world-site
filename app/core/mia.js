@@ -170,7 +170,7 @@ function vidUi(v) {
  }
  for(const id of ['mu','pp','pn'])el(id).hidden=true;
  el('x').onclick=()=>q('.fm3-close,[data-lf=close]')?.click();
- el('fs').onclick=()=>feed?(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.())?.catch(()=>{}):q('.fm3-fullscreen')?.click();
+ el('fs').onclick=()=>feed?(document.fullscreenElement?document.exitFullscreen().catch(()=>{}):window.foxieCinemaScreen(d,document.documentElement)):q('.fm3-fullscreen')?.click();
  el('cnt').textContent=total>1?(pos||''):'';
  el('pv').hidden=el('nx').hidden=total<2;
  if(feed){el('pv').disabled=i===1;el('nx').disabled=i===n}
@@ -189,10 +189,10 @@ function vidUi(v) {
   el('strip').append(slot);host.append(strip);
 
  }else if(feed&&total>1)for(let k=0;k<total;k++){
-  const t=document.createElement('div'),src=film[k]?.querySelector('img')?.getAttribute('src');
+  const t=document.createElement('div'),src=d.foxieFrames?.[k];
   t.tabIndex=0;t.role='button';t.setAttribute('aria-label',film[k]?.getAttribute('aria-label')||'Кадр '+(k+1));
   t.style.setProperty('--ck',Math.min(k,12));
-  if(src)t.style.backgroundImage='url('+JSON.stringify(src)+')';
+  if(src?.kind==='image'&&src.src){const im=new Image();im.loading='lazy';im.alt='';im.src=src.src;im.style.cssText='width:100%;height:66px;object-fit:cover;border-radius:10px';t.append(im)}
   else t.textContent=film[k]?.textContent.trim()||String(k+1);
   t.classList.toggle('cur',k===(feed?i-1:index));
   t.onclick=()=>{if(feed){const delta=k+1-i;if(delta)q('[data-lf=story-step]').dispatchEvent(new CustomEvent('mia-seek',{detail:k,bubbles:true}))}else film[k].click()};
@@ -220,27 +220,33 @@ function vidUi(v) {
   wake();if(first||video)bar(0);
  }
  el('skip').onclick=finish;
- if(!first)V.querySelector('.curtain').style.display='none';
- let full=false;
- if(first&&!RM&&!video)try{
-  const day=new Date().toDateString();full=localStorage.foxieMiaIntro!==day;localStorage.foxieMiaIntro=day;
- }catch{}
- if(full){
-  el('mia').classList.add('noart');
-  const D=6000;
-  setTimeout(()=>{if(done||!host.isConnected)return;
-   [...'Устраивайся поудобнее, мур мяу 💕'].forEach((ch,k)=>{const e=document.createElement('b');e.textContent=ch;el('hello').append(e);setTimeout(()=>e.classList.add('on'),k*70)});
-  },D*.33);
-  setTimeout(()=>el('intro').classList.add('out'),D);
-  setTimeout(finish,D*1.4);
- }else if(first&&!RM){
+ if(!first){
+  V.querySelector('.curtain').style.display='none';
+  if(!RM)media?.animate([{opacity:0},{opacity:1}],{duration:440,easing:'ease-out'});
+ }
+ if(first&&!RM){
   V.classList.add('short','cwait');
   V.querySelector('.cvld').style.opacity='1';
-  const ready=media?.decode?.().catch(()=>{})||Promise.resolve();
-  Promise.race([ready,new Promise(r=>setTimeout(r,6000))]).then(()=>setTimeout(finish,video?250:750));
+  const ready=Promise.all([media,...film.slice(Math.max(0,index-3),index+4).map(b=>b.querySelector('img'))]
+   .filter(im=>im?.getAttribute?.('src')&&im.decode&&im.loading!=='lazy').map(im=>im.decode().catch(()=>{})));
+  Promise.race([ready,new Promise(r=>setTimeout(r,6000))]).then(()=>setTimeout(finish,video?250:650));
  }else finish();
  return {toggle(){if(!done)finish();else{togBar();wake()}},destroy(){if(hadControls)video.controls=true;done=true;ac.abort();clearTimeout(hideT);clearTimeout(barT);if(parent?.isConnected&&strip.parentNode===host)parent.append(strip);if(strip)strip.inert=false;host.remove()}};
 }
+// Request within the opening gesture, before loading the current frame.
+window.foxieCinemaScreen=(dialog,screen)=>{
+ if(document.fullscreenElement||!screen?.requestFullscreen||navigator.userActivation?.isActive===false)return;
+ try{
+  const leave=()=>{if(document.fullscreenElement===screen)document.exitFullscreen()?.catch(()=>{})};
+  const stop=()=>{dialog.removeEventListener('close',leave);document.removeEventListener('fullscreenchange',check)};
+  const check=()=>{if(document.fullscreenElement!==screen)stop()};
+  screen.requestFullscreen({navigationUI:'hide'}).then(()=>{
+   if(!dialog.open){leave();return}
+   dialog.addEventListener('close',leave,{once:true});
+   document.addEventListener('fullscreenchange',check);
+  }).catch(()=>{});
+ }catch{}
+};
 const known=new WeakSet(),views=new WeakMap();
 function observe(d){
  if(!d.matches('dialog')||known.has(d))return;
@@ -251,7 +257,7 @@ function observe(d){
   const stage=!d.open?null:feed?d.querySelector(':scope>img,:scope>video'):
    d.matches('.fm3-view-dialog')&&!d.querySelector('.fm3-lock,.fox-video-gate:not([hidden]),[data-fox-retry]:not([hidden])')?
    d.querySelector('.fm3-stage:has(img,video)'):null;
-  if(!d.open)first=true;
+  if(!d.open){first=true;delete d.foxieFrames}
   if(frame===stage)return;
   frame=stage;
   views.get(d)?.destroy();views.delete(d);d.removeAttribute('data-cinema');

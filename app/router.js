@@ -52,7 +52,7 @@
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "gallery": [
-    "./app/pages/gallery.js?v=cine2",
+    "./app/pages/gallery.js?v=cine3",
     "./foxie-gallery-packs.css?v=feedMedia1",
     "./foxie-gallery-packs.js?v=noir21c",
     "./foxie-video.js?v=stableFeedNoir21b"
@@ -65,7 +65,7 @@
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "feed": [
-    "./app/pages/feed.js?v=cine2",
+    "./app/pages/feed.js?v=cine3",
     "./app/pages/feed-midnight.js?v=noir21b",
     "./foxie-living-feed-experience5.js?v=authors1",
     "./app/styles/feed.css?v=stableFeedNoir21b",

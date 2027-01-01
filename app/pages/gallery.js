@@ -356,11 +356,7 @@
       const screen=document.createElement('div');screen.className='fm3-view-screen';el.replaceChildren(screen);
     }
     el.showModal();
-    if(!document.documentElement.dataset.noir&&kind==='view'&&button instanceof HTMLElement&&navigator.userActivation?.isActive&&
-       document.documentElement.dataset.foxMobile2==='phone'&&!document.fullscreenElement){
-      const screen=el.firstElementChild;
-      if(screen?.requestFullscreen)void screen.requestFullscreen({navigationUI:'hide'}).catch(()=>{});
-    }
+    if(kind==='view')window.foxieCinemaScreen?.(el,el.firstElementChild);
     return true;
   }
   function end(){
