@@ -389,10 +389,43 @@ function publicArtLabel(row){
  const published=Date.parse(row.publishedAt);
  return {...row,title:Number.isFinite(published)?label+' · '+publicationDay.format(published):label};
 }
+let feedCacheUsed=false;
+function feedCache(){
+ return new Promise(resolve=>{
+  try{
+   const open=indexedDB.open('foxie-public-meta',1);
+   open.onupgradeneeded=()=>open.result.createObjectStore('json');
+   open.onsuccess=()=>resolve(open.result);
+   open.onerror=()=>resolve(null);
+  }catch{resolve(null);}
+ });
+}
+async function readFeedCache(){
+ const db=await feedCache();if(!db)return null;
+ return new Promise(resolve=>{
+  const tx=db.transaction('json','readonly').objectStore('json').get('living-feed');
+  tx.onsuccess=()=>{const row=tx.result;resolve(row&&Date.now()-row.at<15*60*1000?row.packet:null);};
+  tx.onerror=()=>resolve(null);
+ });
+}
+async function writeFeedCache(packet){
+ const db=await feedCache();if(!db||!packet)return;
+ try{db.transaction('json','readwrite').objectStore('json').put({at:Date.now(),packet},'living-feed');}catch{}
+}
 async function livingFeed(cursor=null){
  if(!newsEnabled)return publicList('feed',cursor);
  if(cursor!==null&&(typeof cursor!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(cursor)))throw Error('Invalid Studio cursor');
- const packet=await publicJSON('living-feed'+(cursor?'?'+new URLSearchParams({cursor}):''));
+ const key='living-feed'+(cursor?'?'+new URLSearchParams({cursor}):'');
+ if(cursor===null&&!feedCacheUsed){
+  const cached=await readFeedCache();
+  if(cached){
+   feedCacheUsed=true;
+   publicJSON(key).then(packet=>{if(packet){writeFeedCache(packet);window.dispatchEvent(new Event('foxie:studio-public-change'));}}).catch(()=>{});
+   return Array.isArray(cached?.items)?{...cached,items:cached.items.map(publicArtLabel)}:cached;
+  }
+ }
+ const packet=await publicJSON(key);
+ if(cursor===null)writeFeedCache(packet);
  return Array.isArray(packet?.items)?{...packet,items:packet.items.map(publicArtLabel)}:packet;
 }
 async function publicDetail(id){

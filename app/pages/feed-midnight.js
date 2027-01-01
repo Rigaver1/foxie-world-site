@@ -18,7 +18,7 @@ function midnightFeed(labels){
  const monday=Math.floor((Date.now()-Date.UTC(2024,0,1))/604800000);
  const featured=list.filter(h=>h.portrait);
  const star=featured[monday%featured.length]||list[monday%list.length];
- const photo=(h,url)=>url?'<img alt="" src="'+esc(url)+'">':esc(h.name[0]);
+ const photo=(h,url)=>url?'<img alt="" width="39" height="39" loading="lazy" decoding="async" src="'+esc(url)+'">':esc(h.name[0]);
  const banner=star?'<button type="button" class="mn-week" data-lf="hero" data-v="'+esc(star.name)+'" style="--star:'+star.tone+'"><span>Героиня недели</span><strong>'+esc(star.name)+'</strong><span class="mn-link">'+(selected===star?'Вся лента':'Смотреть публикации')+'</span>'+(star.portrait?photo(star,star.portrait):'')+'</button>':'';
  const portraits=list.map(h=>'<button type="button" data-lf="hero" data-v="'+esc(h.name)+'" aria-pressed="'+(selected===h)+'"><span>'+photo(h,h.face)+'</span>'+esc(h.name)+'</button>').join('');
  return {tone:selected?.tone||'#ffa4cc',banner,strip:'<div class="mn-strip" role="group" aria-label="Героини"><button type="button" data-lf="hero" data-v="Все" aria-pressed="'+!selected+'"><span>⊞</span>Все</button>'+portraits+'</div>'};

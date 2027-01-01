@@ -404,8 +404,14 @@ function releaseBlobs(){
   blobs.clear();
 }
 async function hydrateThumbs(posts){
-  for(const post of posts||[]){
-    if(post.fox?.kind!=='art')continue;
+  const list=posts||[];
+  const current=window.MiaViewer?.isOpen?.()?list.findIndex(p=>p.id===session?.id):-1;
+  const pick=new Set();
+  if(current>=0){pick.add(current);pick.add((current+1)%list.length);pick.add((current-1+list.length)%list.length);}
+  else list.slice(0,2).forEach((_,i)=>pick.add(i));
+  for(const i of pick){
+    const post=list[i];
+    if(post?.fox?.kind!=='art')continue;
     const art=post.fox.art;
     if(!art?.studioArtId||!canOpen(artTier(art))||!artLocked(art))continue;
     try{
@@ -597,11 +603,13 @@ function drawPacks() {
   center(ps, ps.querySelector(".cur"));
 }
 function lazyThumbs(ps) {
-  const paint = d => { const src = d.dataset.src || d.querySelector("[data-src]")?.dataset.src; if (!src) return; const img = d.querySelector(".pg"); if (img) img.style.backgroundImage = `url('${src}')`; else d.style.backgroundImage = `url('${src}')`; d.dataset.ready = "1"; };
-  const cur = ps.querySelector(".cur"); if (cur) paint(cur);
-  if (!("IntersectionObserver" in window)) { [...ps.children].forEach(paint); return; }
-  const io = new IntersectionObserver(entries => { for (const e of entries) if (e.isIntersecting) { paint(e.target); io.unobserve(e.target); } }, { root: ps, rootMargin: "80px" });
-  [...ps.children].forEach(d => { if (d.dataset.ready !== "1") io.observe(d); });
+  const paint = d => { const src = d.dataset.src || d.querySelector("[data-src]")?.dataset.src; if (!src || d.dataset.ready === "1") return; const img = d.querySelector(".pg"); if (img) img.style.backgroundImage = `url('${src}')`; else d.style.backgroundImage = `url('${src}')`; d.dataset.ready = "1"; };
+  const kids = [...ps.children];
+  const cur = Math.max(0, kids.findIndex(d => d.classList.contains("cur")));
+  [cur - 1, cur, cur + 1].forEach(i => { if (kids[i]) paint(kids[i]); });
+  if (!("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver(entries => { for (const e of entries) if (e.isIntersecting) { paint(e.target); io.unobserve(e.target); } }, { root: ps, rootMargin: "200px" });
+  kids.forEach(d => { if (d.dataset.ready !== "1") io.observe(d); });
 }
 // стрелки паков: по кругу, закрытые паки не пропускаем — показываем карточку с замком
 function pack(d) { const P = window.Mia.S.posts, n = P.length; if (!n) return; const k = P.findIndex(p => p.id == st.post.id); goPack(P[(k + d + n) % n]); }

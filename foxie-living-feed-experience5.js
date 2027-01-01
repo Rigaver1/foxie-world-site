@@ -515,9 +515,10 @@ function noirByline(p,day,kind){
  if(!hero)return '<header class="lf-author lf-unassigned" style="display:flex"><div>'+date+'</div></header>';
  const file=hero.avatar||hero.portrait,src=file&&roster.image(file);
  const href='#hero-'+encodeURIComponent(hero.id),name=text(hero.name);
- const avatar=src?'<img class="noir-author-image" style="display:block" alt="" src="'+text(src)+'">':'<span style="display:grid;place-items:center;border-radius:50%;background:#202124;width:var(--avatar,40px);height:var(--avatar,40px)">'+text(hero.name.slice(0,1))+'</span>';
+ const avatar=src?'<img class="noir-author-image" style="display:block" alt="" width="39" height="39" loading="lazy" decoding="async" src="'+text(src)+'">':'<span style="display:grid;place-items:center;border-radius:50%;background:#202124;width:var(--avatar,40px);height:var(--avatar,40px)">'+text(hero.name.slice(0,1))+'</span>';
  return '<header class="lf-author"><a class="noir-author-link" aria-label="Профиль · '+name+'" href="'+href+'">'+avatar+'</a><div><b><a class="noir-author-link" href="'+href+'">'+name+'</a></b>'+date+'</div></header>';
 }
+let feedImagePriority=true;
 function renderCard(post){
  const p=entries.get(post.id);
  if(!p||p!==post)return '';
@@ -545,10 +546,12 @@ function renderCard(post){
  if(!p.locked&&(typeof src!=='string'||!src))return '';
  const art='#studio-art-'+p.artId;
  const day=new Intl.DateTimeFormat('ru-RU',{year:'numeric',month:'long',day:'numeric'}).format(p.publishedAt);
+ const hi=!p.locked&&feedImagePriority; if(hi)feedImagePriority=false;
  return `<article class="lf-post lf-type-art lf-studio-art" data-lf-post="${p.id}" data-studio-feed-id="${p.id}" data-studio-art-id="${p.artId}">
    ${noirByline(p,day,"Иллюстрация")}
-   <div class="lf-media"><a class="lf-image${p.locked?' lf-locked-link':''}" href="${art}" aria-label="${p.locked&&p.clubTier?'Открыть '+lockTeaserTiers[p.clubTier].label+': ':p.locked?'Подробнее: ':'Открыть арт: '}${text(p.title)}${p.locked?(p.clubTier?' · FOXIE CLUB '+lockTeaserTiers[p.clubTier].label:' · Платный арт'):''}">
-     ${p.locked?lockedFeedMedia(p):`<img src="${text(src)}" alt="${text(p.title)}" width="${p.width}" height="${p.height}" loading="lazy" decoding="async">`}
+   <div class="lf-media" style="aspect-ratio:${Number(p.width)>0&&Number(p.height)>0?`${p.width} / ${p.height}`:'4 / 5'}"><a class="lf-image${p.locked?' lf-locked-link':''}" href="${art}" aria-label="${p.locked&&p.clubTier?'Открыть '+lockTeaserTiers[p.clubTier].label+': ':p.locked?'Подробнее: ':'Открыть арт: '}${text(p.title)}${p.locked?(p.clubTier?' · FOXIE CLUB '+lockTeaserTiers[p.clubTier].label:' · Платный арт'):''}">
+     ${p.locked?lockedFeedMedia(p):`<img src="${text(src)}" alt="${text(p.title)}" width="${p.width}" height="${p.height}" loading="${hi?'eager':'lazy'}" decoding="async"${hi?' fetchpriority="high"':''}>`}
+
    </a></div>
    <div class="lf-copy"><h3>${text(p.title)}</h3>${p.desc?`<p>${text(p.desc)}</p>`: ''}${actionMarkup(p.id,p.locked)}</div>
  </article>`;
@@ -769,6 +772,7 @@ enter();
   if(mounted.get(container)===model)return;
   mounted.set(container,model);
   if(model.state==='ready'&&model.rows.length){
+   document.querySelectorAll('.lf-skel').forEach(node=>node.remove());
    container.replaceChildren(...model.rows.map(row=>card(row,layout)));return;
   }
   const panel=node('p','empty foxie-home-feed-status',model.state==='error'?'Не удалось загрузить Ленту.':model.state==='ready'?'Новых публикаций пока нет.':'Загружаем свежие публикации…');
