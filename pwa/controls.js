@@ -80,7 +80,7 @@
  accountUpdate();
  if('serviceWorker' in navigator){
   if(new URLSearchParams(location.search).get('foxie_sw')==='off')navigator.serviceWorker.getRegistrations().then(rows=>rows.forEach(r=>r.unregister())).catch(()=>{});
-  else navigator.serviceWorker.register('/foxie-sw.js?v=perf1',{scope:'/',updateViaCache:'none'}).catch(()=>{});
+  else navigator.serviceWorker.register('/foxie-sw.js?v=perf3',{scope:'/',updateViaCache:'none'}).catch(()=>{});
  }
  for(const name of ['foxie:club-session-cleared','foxie:feed-account-change'])window.addEventListener(name,()=>{
   navigator.serviceWorker?.controller?.postMessage({type:'FOXIE_PURGE_PRIVATE'});

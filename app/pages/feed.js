@@ -322,6 +322,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-lf]'
   const tools=root().querySelector('#noir-tools');
   tools.hidden=!tools.hidden;
   b.setAttribute('aria-expanded',String(!tools.hidden));
+  if(!tools.hidden)for(const img of tools.querySelectorAll('img[data-mn-src]')){img.src=img.dataset.mnSrc;img.removeAttribute('data-mn-src');}
   return;
  }
  if(a==='server-retry')window.foxieLivingFeedServer?.retry();else if(a==='search')searchDialog();else if(a==='filters')compactSettings();else if(a==='comment-open'&&p){const card=b.closest('[data-lf-post]'),form=card?.querySelector('[data-lf-form=inline-comment]'),trigger=card?.querySelector('[data-lf=comment-open]');if(form){form.hidden=false;if(trigger)trigger.hidden=true;form.querySelector('textarea')?.focus({preventScroll:true})}}else if(a==='comment-cancel'&&p){const card=b.closest('[data-lf-post]'),form=card?.querySelector('[data-lf-form=inline-comment]'),trigger=card?.querySelector('[data-lf=comment-open]');if(form){form.reset();form.hidden=true;if(trigger)trigger.hidden=false}}else if(a==='mode'){

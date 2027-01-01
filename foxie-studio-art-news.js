@@ -420,7 +420,12 @@ async function livingFeed(cursor=null){
   const cached=await readFeedCache();
   if(cached){
    feedCacheUsed=true;
-   publicJSON(key).then(packet=>{if(packet){writeFeedCache(packet);window.dispatchEvent(new Event('foxie:studio-public-change'));}}).catch(()=>{});
+   publicJSON(key).then(packet=>{
+    if(!packet)return;
+    const same=JSON.stringify(packet?.items||null)===JSON.stringify(cached?.items||null);
+    writeFeedCache(packet);
+    if(!same)window.dispatchEvent(new Event('foxie:studio-public-change'));
+   }).catch(()=>{});
    return Array.isArray(cached?.items)?{...cached,items:cached.items.map(publicArtLabel)}:cached;
   }
  }

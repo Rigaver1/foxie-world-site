@@ -45,7 +45,7 @@
   ],
   "home": [
     "./app/pages/home.js?v=routes1",
-    "./foxie-living-feed-experience5.js?v=perf2",
+    "./foxie-living-feed-experience5.js?v=perf5",
     "./app/styles/home.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
     "./foxie-gallery-packs.js?v=cine9",
@@ -65,10 +65,10 @@
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "feed": [
-    "./app/pages/feed.js?v=perf2",
-    "./app/pages/feed-midnight.js?v=perf1",
-    "./foxie-living-feed-experience5.js?v=perf2",
-    "./app/styles/feed.css?v=perf2",
+    "./app/pages/feed.js?v=perf3",
+    "./app/pages/feed-midnight.js?v=perf3",
+    "./foxie-living-feed-experience5.js?v=perf5",
+    "./app/styles/feed.css?v=perf5",
     "./app/styles/timeline.css?v=stableFeed3",
     "./foxie-gallery-packs.css?v=feedMedia1",
     "./foxie-gallery-packs.js?v=cine9"

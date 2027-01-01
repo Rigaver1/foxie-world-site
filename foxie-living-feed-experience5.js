@@ -549,7 +549,7 @@ function renderCard(post){
  const hi=!p.locked&&feedImagePriority; if(hi)feedImagePriority=false;
  return `<article class="lf-post lf-type-art lf-studio-art" data-lf-post="${p.id}" data-studio-feed-id="${p.id}" data-studio-art-id="${p.artId}">
    ${noirByline(p,day,"Иллюстрация")}
-   <div class="lf-media" style="aspect-ratio:${Number(p.width)>0&&Number(p.height)>0?`${p.width} / ${p.height}`:'4 / 5'}"><a class="lf-image${p.locked?' lf-locked-link':''}" href="${art}" aria-label="${p.locked&&p.clubTier?'Открыть '+lockTeaserTiers[p.clubTier].label+': ':p.locked?'Подробнее: ':'Открыть арт: '}${text(p.title)}${p.locked?(p.clubTier?' · FOXIE CLUB '+lockTeaserTiers[p.clubTier].label:' · Платный арт'):''}">
+   <div class="lf-media" style="--lf-ratio:${Number(p.width)>0&&Number(p.height)>0?`${p.width} / ${p.height}`:'4 / 5'}"><a class="lf-image${p.locked?' lf-locked-link':''}" href="${art}" aria-label="${p.locked&&p.clubTier?'Открыть '+lockTeaserTiers[p.clubTier].label+': ':p.locked?'Подробнее: ':'Открыть арт: '}${text(p.title)}${p.locked?(p.clubTier?' · FOXIE CLUB '+lockTeaserTiers[p.clubTier].label:' · Платный арт'):''}">
      ${p.locked?lockedFeedMedia(p):`<img src="${text(src)}" alt="${text(p.title)}" width="${p.width}" height="${p.height}" loading="${hi?'eager':'lazy'}" decoding="async"${hi?' fetchpriority="high"':''}>`}
 
    </a></div>

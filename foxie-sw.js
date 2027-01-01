@@ -1,6 +1,6 @@
 'use strict';
 // FOXIE service worker: versioned app shell, public image cache, no private media.
-const VERSION='perf1';
+const VERSION='perf3';
 const SHELL='foxie-shell-'+VERSION;
 const ASSETS='foxie-assets-'+VERSION;
 const IMAGES='foxie-public-img-v1';
@@ -31,7 +31,14 @@ self.addEventListener('notificationclick',event=>{
   })());
 });
 
-self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+  const cache=await caches.open(SHELL);
+  try{
+    const res=await fetch('/',{cache:'reload'});
+    if(res&&res.ok)await cache.put('/',res.clone());
+  }catch{}
+  await self.skipWaiting();
+})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   const names=await caches.keys();
   await Promise.all(names.filter(name=>name.startsWith('foxie-')&&!KEEP.has(name)).map(name=>caches.delete(name)));
@@ -91,11 +98,18 @@ async function trimImages(cache){
     await cache.delete(drop.req);
   }
 }
+function cacheableImage(res){
+  if(!res)return false;
+  // Preview/teaser currently answer without ACAO, so <img> fetches are opaque.
+  // Those URLs are public derivatives; private routes never reach this cache.
+  if(res.type==='opaque')return true;
+  return res.ok&&(res.type==='basic'||res.type==='cors');
+}
 async function staleImage(req){
   const cache=await caches.open(IMAGES);
   const hit=await cache.match(req);
   const fresh=fetch(req).then(async res=>{
-    if(res&&res.ok&&(res.type==='basic'||res.type==='cors')){
+    if(cacheableImage(res)){
       await cache.put(req,res.clone());
       await trimImages(cache);
     }
@@ -115,12 +129,17 @@ async function cacheFirst(req){
 }
 async function networkFirst(req){
   const cache=await caches.open(SHELL);
+  const cached=await cache.match(req)||await cache.match('/');
+  const update=fetch(req).then(async res=>{
+    if(res&&res.ok){await cache.put('/',res.clone());await cache.put(req,res.clone());}
+    return res;
+  }).catch(()=>null);
+  // Repeat visits paint the cached shell immediately and refresh it in the background.
+  if(cached){update.catch(()=>{});return cached;}
   const timer=new Promise(resolve=>setTimeout(()=>resolve(null),2500));
-  try{
-    const res=await Promise.race([fetch(req),timer]);
-    if(res&&res.ok){await cache.put(req,res.clone());return res;}
-  }catch{}
-  return (await cache.match(req))||fetch(req);
+  const res=await Promise.race([update,timer]);
+  if(res&&res.ok)return res;
+  return (await cache.match('/'))||update;
 }
 
 self.addEventListener('fetch',event=>{

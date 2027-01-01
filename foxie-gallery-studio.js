@@ -151,7 +151,7 @@
   const visible=()=>location.hash==='#gallery'||location.hash.startsWith('#studio-art-');
   addEventListener('hashchange',()=>{if(visible()){retry=0;refresh();}else clearTimeout(retryAt);});
   addEventListener('online',()=>{if(visible()&&!listed){retry=0;void refresh(true);}});
-  addEventListener('foxie:studio-public-change',()=>refresh(true));
+  addEventListener('foxie:studio-public-change',()=>{if(visible())refresh(true);});
   addEventListener('foxie:studio-public-ready',()=>{source()?.register?.('gallery');if(visible())refresh();});
   source()?.register?.('gallery');
   let attempts=0;

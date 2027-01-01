@@ -1,24 +1,24 @@
-// Local or live performance sample. Same profiles as the 2027-01-01 audit.
+// Cold and repeat measurement. Repeat waits for the service worker and caches, then reloads.
 'use strict';
 const {chromium}=require('playwright');
 const fs=require('node:fs');
-const path=require('node:path');
 const origin=process.env.FOXIE_ORIGIN||'https://miafan.ru';
-const localRoot=process.env.FOXIE_LOCAL_ROOT||'';
+const branch=process.env.FOXIE_BRANCH==='1';
 const out=process.env.FOXIE_PERF_OUT||'/tmp/foxie-perf.json';
 const label=process.env.FOXIE_PERF_LABEL||'run';
 
-function summarize(requests){
+function summarize(rows){
   const seen=new Map();
-  let bytes=0, dup=0, edge=0;
-  for(const r of requests){
+  let bytes=0, dup=0, edge=0, network=0;
+  for(const r of rows){
     bytes+=r.bytes||0;
+    if(!r.fromSW) network++;
     const key=r.url.split('#')[0];
     seen.set(key,(seen.get(key)||0)+1);
-    if(r.url.includes('/functions/v1/'))edge++;
+    if(r.url.includes('/functions/v1/')) edge++;
   }
-  for(const n of seen.values())if(n>1)dup+=n-1;
-  return {requests:requests.length,bytes,edge,dup};
+  for(const n of seen.values()) if(n>1) dup+=n-1;
+  return {requests:rows.length, network, bytes, edge, dup};
 }
 
 async function metrics(page){
@@ -36,90 +36,98 @@ async function metrics(page){
   });
 }
 
-async function attach(page){
-  const requests=[];
-  page.on('response',async res=>{
+function watch(page){
+  const rows=[];
+  page.on('response',res=>{
     const req=res.request();
     let bytes=0;
-    try{const h=res.headers(); bytes=Number(h['content-length']||0);}catch{}
-    requests.push({url:req.url(),status:res.status(),bytes,type:req.resourceType()});
+    try{bytes=Number(res.headers()['content-length']||0);}catch{}
+    rows.push({url:req.url(), status:res.status(), bytes, fromSW:res.fromServiceWorker()});
   });
-  return requests;
+  return rows;
 }
 
-async function routeLocal(page){
-  if(!localRoot)return;
-  await page.route('https://miafan.ru/**',async r=>{
-    const u=new URL(r.request().url());
-    let rel=decodeURIComponent(u.pathname);
-    if(rel==='/'||rel==='')rel='/index.html';
-    const file=path.resolve(localRoot,'.'+rel);
-    if(!file.startsWith(path.resolve(localRoot)+path.sep)&&file!==path.resolve(localRoot))return r.continue();
-    if(fs.existsSync(file)&&fs.statSync(file).isFile())return r.fulfill({path:file});
-    return r.continue();
+async function prep(page){
+  await page.addInitScript(()=>{
+    window.__foxiePerf={lcp:0,cls:0,tbt:0};
+    try{new PerformanceObserver(list=>{const e=list.getEntries().at(-1); if(e) window.__foxiePerf.lcp=e.startTime;}).observe({type:'largest-contentful-paint',buffered:true});}catch{}
+    try{new PerformanceObserver(list=>{for(const e of list.getEntries()) if(!e.hadRecentInput) window.__foxiePerf.cls+=e.value;}).observe({type:'layout-shift',buffered:true});}catch{}
+    try{new PerformanceObserver(list=>{for(const e of list.getEntries()) window.__foxiePerf.tbt+=Math.max(0,e.duration-50);}).observe({type:'longtask',buffered:true});}catch{}
   });
 }
 
-async function open(browser,profile,hash){
+async function throttle(context,page,mobile){
+  if(!mobile) return;
+  const client=await context.newCDPSession(page);
+  await client.send('Network.emulateNetworkConditions',{offline:false,downloadThroughput:1.6*1024*1024/8,uploadThroughput:0.75*1024*1024/8,latency:150});
+  await client.send('Emulation.setCPUThrottlingRate',{rate:4});
+}
+
+async function openContext(browser,profile){
   const mobile=profile==='mobile';
   const context=await browser.newContext({
     viewport:mobile?{width:390,height:844}:{width:1440,height:900},
     deviceScaleFactor:mobile?2:1,
-    isMobile:mobile,hasTouch:mobile,serviceWorkers:'allow'
+    isMobile:mobile, hasTouch:mobile,
+    ignoreHTTPSErrors:branch,
+    serviceWorkers:'allow'
   });
   const page=await context.newPage();
-  await page.addInitScript(()=>{
-    window.__foxiePerf={lcp:0,cls:0,tbt:0};
-    try{new PerformanceObserver(list=>{const e=list.getEntries().at(-1);if(e)window.__foxiePerf.lcp=e.startTime;}).observe({type:'largest-contentful-paint',buffered:true});}catch{}
-    try{new PerformanceObserver(list=>{for(const e of list.getEntries())if(!e.hadRecentInput)window.__foxiePerf.cls+=e.value;}).observe({type:'layout-shift',buffered:true});}catch{}
-    try{new PerformanceObserver(list=>{for(const e of list.getEntries())window.__foxiePerf.tbt+=Math.max(0,e.duration-50);}).observe({type:'longtask',buffered:true});}catch{}
-  });
-  await routeLocal(page);
-  if(mobile){
-    const client=await context.newCDPSession(page);
-    await client.send('Network.emulateNetworkConditions',{offline:false,downloadThroughput:1.6*1024*1024/8,uploadThroughput:0.75*1024*1024/8,latency:150});
-    await client.send('Emulation.setCPUThrottlingRate',{rate:4});
-  }
-  const requests=await attach(page);
-  const started=Date.now();
-  await page.goto(origin+'/'+hash,{waitUntil:'domcontentloaded',timeout:60000});
+  await prep(page);
+  await throttle(context,page,mobile);
+  return {context,page,mobile};
+}
+
+async function waitReady(page,mobile){
   await page.waitForTimeout(mobile?12000:4000);
-  const m=await metrics(page);
-  return {context,page,requests,metrics:m,elapsed:Date.now()-started};
 }
 
 async function scenario(browser,profile,hash,warm){
-  const first=await open(browser,profile,hash);
+  const {context,page,mobile}=await openContext(browser,profile);
+  const rows=watch(page);
+  await page.goto(origin+'/'+hash,{waitUntil:'domcontentloaded',timeout:90000});
+  await waitReady(page,mobile);
   if(!warm){
-    const row={label,profile,hash,warm:false,...first.metrics,...summarize(first.requests)};
-    await first.context.close();
+    const row={label,profile,hash,warm:false,...await metrics(page),...summarize(rows)};
+    await context.close();
     return row;
   }
-  await first.page.reload({waitUntil:'domcontentloaded',timeout:60000});
-  first.requests.length=0;
-  await first.page.waitForTimeout(profile==='mobile'?8000:3000);
-  const m=await metrics(first.page);
-  const row={label,profile,hash,warm:true,...m,...summarize(first.requests)};
-  await first.context.close();
+  await page.waitForFunction(()=>navigator.serviceWorker?.controller,{timeout:20000}).catch(()=>{});
+  await page.waitForFunction(async()=>{
+    if(!window.caches) return true;
+    const names=await caches.keys();
+    return names.some(n=>n.startsWith('foxie-public-img')||n.startsWith('foxie-assets'));
+  },{timeout:15000}).catch(()=>{});
+  await page.waitForTimeout(1500);
+  rows.length=0;
+  await page.reload({waitUntil:'domcontentloaded',timeout:90000});
+  await page.waitForTimeout(mobile?8000:3000);
+  const row={label,profile,hash,warm:true,...await metrics(page),...summarize(rows)};
+  await context.close();
   return row;
 }
 
 async function viewer(browser,profile){
-  const first=await open(browser,profile,'#feed');
-  await first.page.waitForSelector('#lf2 a.lf-image',{timeout:30000});
-  const before=first.requests.length;
-  const edgeBefore=first.requests.filter(r=>r.url.includes('/functions/v1/')).length;
-  await first.page.locator('#lf2 a.lf-image').first().click();
-  await first.page.waitForSelector('.viewer.on',{timeout:20000}).catch(()=>{});
-  await first.page.waitForTimeout(profile==='mobile'?4000:1500);
-  const extra=first.requests.slice(before);
-  const row={label,profile,hash:'viewer',warm:false,requests:extra.length,edge:extra.filter(r=>r.url.includes('/functions/v1/')).length,bytes:extra.reduce((s,r)=>s+r.bytes,0),dup:summarize(extra).dup,edgeBefore};
-  await first.context.close();
+  const {context,page,mobile}=await openContext(browser,profile);
+  const rows=watch(page);
+  await page.goto(origin+'/#feed',{waitUntil:'domcontentloaded',timeout:90000});
+  await page.waitForSelector('#lf2 a.lf-image',{timeout:40000});
+  await page.waitForTimeout(mobile?2000:500);
+  const before=rows.length;
+  await page.locator('#lf2 a.lf-image').first().click();
+  await page.waitForSelector('.viewer.on',{timeout:20000}).catch(()=>{});
+  await page.waitForTimeout(mobile?2500:1200);
+  const extra=rows.slice(before);
+  const row={label,profile,hash:'viewer',warm:false,...summarize(extra), opened:await page.locator('.viewer.on').count()};
+  await context.close();
   return row;
 }
 
 (async()=>{
-  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||'/usr/bin/google-chrome'});
+  const browser=await chromium.launch({
+    executablePath:process.env.CHROMIUM_PATH||'/usr/bin/google-chrome',
+    args:branch?['--host-resolver-rules=MAP miafan.ru 127.0.0.1:8443','--ignore-certificate-errors']:[]
+  });
   const rows=[];
   try{
     for(const profile of ['mobile','desktop']){
@@ -127,7 +135,7 @@ async function viewer(browser,profile){
       rows.push(await scenario(browser,profile,'#feed',true));
       rows.push(await scenario(browser,profile,'#gallery',false));
       rows.push(await viewer(browser,profile));
-      console.log(profile,'done');
+      console.log(label, profile, 'done');
     }
   }finally{await browser.close();}
   fs.writeFileSync(out,JSON.stringify(rows,null,2));

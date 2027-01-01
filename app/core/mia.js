@@ -607,9 +607,15 @@ function lazyThumbs(ps) {
   const kids = [...ps.children];
   const cur = Math.max(0, kids.findIndex(d => d.classList.contains("cur")));
   [cur - 1, cur, cur + 1].forEach(i => { if (kids[i]) paint(kids[i]); });
-  if (!("IntersectionObserver" in window)) return;
-  const io = new IntersectionObserver(entries => { for (const e of entries) if (e.isIntersecting) { paint(e.target); io.unobserve(e.target); } }, { root: ps, rootMargin: "200px" });
-  kids.forEach(d => { if (d.dataset.ready !== "1") io.observe(d); });
+  const more = () => {
+    const box = ps.getBoundingClientRect();
+    for (const d of kids) {
+      if (d.dataset.ready === "1") continue;
+      const r = d.getBoundingClientRect();
+      if (r.right >= box.left - 40 && r.left <= box.right + 40) paint(d);
+    }
+  };
+  ps.addEventListener("scroll", more, { passive: true });
 }
 // стрелки паков: по кругу, закрытые паки не пропускаем — показываем карточку с замком
 function pack(d) { const P = window.Mia.S.posts, n = P.length; if (!n) return; const k = P.findIndex(p => p.id == st.post.id); goPack(P[(k + d + n) % n]); }

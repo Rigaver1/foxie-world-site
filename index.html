@@ -11,7 +11,7 @@
  window.fetch=function(input,init){
   const url=typeof input==='string'?input:input&&input.url;
   const method=String(init&&init.method||input&&input.method||'GET').toUpperCase();
-  if(method!=='GET'||!url||!/studio-art-health|foxie-gallery-packs\/list(?:\?|$)|\/foxie-characters(?:\?|$)/.test(url))return orig(input,init);
+  if(method!=='GET'||!url||!/studio-art-health|foxie-gallery-packs\/list(?:\?|$)|\/foxie-characters(?:\?|$)|\/living-feed(?:\?|$)/.test(url))return orig(input,init);
   if(!pending.has(url))pending.set(url,orig(input,init).finally(()=>pending.delete(url)));
   return pending.get(url).then(res=>res.clone());
  };
@@ -235,9 +235,9 @@ function foxHome711Heroes(){const images=["https://storage.yandexcloud.net/miafa
 <link rel="stylesheet" href="./app/styles/noir-commerce.css?v=21club7">
 <link rel="stylesheet" href="./app/styles/mia.css?v=perf1">
 <link rel="stylesheet" href="./app/styles/art-protect.css?v=protect7">
-<script defer src="./app/core/mia.js?v=perf2"></script>
+<script defer src="./app/core/mia.js?v=perf3"></script>
 <script defer src="./app/core/art-protect.js?v=protect7"></script>
-<script defer src="./app/core/noir.js?v=avatar2"></script>
+<script defer src="./app/core/noir.js?v=perf5"></script>
 </head><body><div id="foxie-startup" role="status" aria-label="Загрузка FOXIE"><svg aria-hidden="true" focusable="false" viewBox="0 0 64 64">
  <path fill="currentColor" d="M9 10l15 10a24 24 0 0 1 16 0L55 10l-2 23c-3 15-13 18-21 23C24 51 14 48 11 33z"/>
  <path fill="#000000" d="M15 17l3 13 6-7zm34 0-3 13-6-7zM20 33q7-1 9 5-6 2-9-5zm24 0q-7-1-9 5 6 2 9-5zM28 45q4-3 8 0l-4 4z"/>
@@ -755,7 +755,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fg-menu]')
 (()=>{const app=document.getElementById('app');if(!app)return;let observer,raf,seen=new Set(),lastRoute='';function sync(){let r=route();if(r!==lastRoute){seen.clear();lastRoute=r;observer?.disconnect();}if(r!=='home')return;observer?.disconnect();if(!('IntersectionObserver'in window)||matchMedia('(prefers-reduced-motion:reduce)').matches||document.documentElement.dataset.mgMotion==='economy')return;observer=new IntersectionObserver(entries=>{for(const e of entries){if(!e.isIntersecting)continue;const el=e.target,k=el.getAttribute('href')||el.textContent.trim().slice(0,160);if(!seen.has(k)){seen.add(k);el.classList.add('home711-in');}observer.unobserve(el);}}, {threshold:.12});app.querySelectorAll('.home711-quick a,.home711-hero-card,.home711-club').forEach(el=>observer.observe(el));}new MutationObserver(()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(sync)}).observe(app,{childList:true});sync();})();
 </script><link rel="stylesheet" href="./app/styles/shared.css?v=routes1&rev=241226a">
 <script id="foxie-m712-blue-glass-js">(()=>{'use strict';const sel='button,a.btn';const danger=/^(удалить(?: (?:арт|главу|публикацию|товар|коллекцию|черновик|комментарий|профиль|аккаунт|данные))?|очистить (?:историю|данные|корзину)|сбросить все данные|отменить подписку|отменить членство)$/iu;let queued=false;function mark(){queued=false;document.querySelectorAll(sel).forEach(e=>{const t=e.textContent.trim().replace(/\s+/g,' ');const v=danger.test(t);if(v)e.dataset.bgDanger='true';else if(e.hasAttribute('data-bg-danger'))delete e.dataset.bgDanger;});}function schedule(){if(!queued){queued=true;requestAnimationFrame(mark)}}new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true});schedule();})();</script>
-<meta data-page-css="./app/styles/feed.css?v=perf2">
+<meta data-page-css="./app/styles/feed.css?v=perf5">
 <meta data-page-css="./app/styles/club.css?v=routes1">
 <meta data-page-css="./app/styles/shop.css?v=routes1">
 <meta data-page-css="./app/styles/manga.css?v=routes1">
@@ -871,7 +871,7 @@ new MutationObserver(refresh).observe(app,{childList:true});window.addEventListe
 
 <script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script>
 <script defer src="./app/router.js?v=perf2"></script>
-<meta data-page-css="./foxie-interface-editor.css?v=stage1"><script defer src="./foxie-account-experience5.js?v=cine6"></script><link rel="stylesheet" href="./foxie-visitors.css?v=1&rev=241226a"><script defer src="./foxie-visitors.js?v=1&rev=241226a"></script><script defer src="./vk-donut-pilot/panel-commercial.js?v=13&rev=241226a"></script><script defer src="./foxie-studio-art-news.js?v=perf2&rev=241226a"></script><meta data-page-css="./foxie-club-members.css?v=vkreset1"><script defer src="./foxie-gallery-studio.js?v=perf1&rev=241226a"></script><meta data-page-css="./foxie-studio-news.css?v=1"><meta data-page-css="./foxie-studio-shell.css?v=3"><script defer src="./foxie-hero-content.js?v=noir21c&rev=241226a"></script><script id="foxie-experience5-club-promo">(()=>{
+<meta data-page-css="./foxie-interface-editor.css?v=stage1"><script defer src="./foxie-account-experience5.js?v=cine6"></script><link rel="stylesheet" href="./foxie-visitors.css?v=1&rev=241226a"><script defer src="./foxie-visitors.js?v=1&rev=241226a"></script><script defer src="./vk-donut-pilot/panel-commercial.js?v=13&rev=241226a"></script><script defer src="./foxie-studio-art-news.js?v=perf3&rev=241226a"></script><meta data-page-css="./foxie-club-members.css?v=vkreset1"><script defer src="./foxie-gallery-studio.js?v=perf3&rev=241226a"></script><meta data-page-css="./foxie-studio-news.css?v=1"><meta data-page-css="./foxie-studio-shell.css?v=3"><script defer src="./foxie-hero-content.js?v=noir21c&rev=241226a"></script><script id="foxie-experience5-club-promo">(()=>{
  'use strict';
  if(location.origin!=='https://miafan.ru')return;
  const app=document.getElementById('app');
