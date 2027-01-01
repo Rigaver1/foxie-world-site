@@ -346,6 +346,11 @@ function drainThumbnails(){
  }
 }
 function frameCover(a){
+ if(a.allowed===false){
+  const shot=String(a.shot||'');
+  const src=teaserPath(shot)||teaserPath(shot.replace(/\/(image|cover)$/,'/teaser'));
+  return src?`<span class="pack-cover"><img class="fm3-lock-soft" alt="" src="${src}"></span>`:'';
+ }
  if(a.tier>0)return `<span class="pack-cover"><img alt="" data-pack-allowed="${a.id}"></span>`;
  return cover({path:a.shot,x:50,y:50});
 }
@@ -529,7 +534,9 @@ window.foxieGalleryPacks=Object.freeze({
    return {locked:true,src,title:slide?.whole?'Коллекция':'Закрытые арты',tiers:slide?.tiers||[]};
   }
   if(slide.allowed===false){
-   return {locked:true,src:teaserPath(slide.shot)||safePath(slide.shot),title:frameTitle(slide.title,slide.id),tiers:[slide.tier].filter(Boolean)};
+   const shot=String(slide.shot||'');
+   const teaser=teaserPath(shot)||teaserPath(shot.replace(/\/(image|cover)$/,'/teaser'));
+   return {locked:true,src:teaser,title:frameTitle(slide.title,slide.id),tiers:[slide.tier].filter(Boolean)};
   }
   if(slide.tier>0){
    const blob=await call('asset/'+packId+'/'+slide.id+'/image',undefined,true);
@@ -550,7 +557,7 @@ window.foxieGalleryPacks=Object.freeze({
   if(!pack||!viewer?.open)return;
   const jobs=[];
   for(const a of slides){
-   if(a.gate||a.isVideo)continue;
+   if(a.gate||a.isVideo||a.allowed===false)continue;
    if(a.tier>0)jobs.push(frameMedia(pack.id,a.id).then(src=>{if(!src)return;const im=new Image();im.src=src;return im.decode?.().catch(()=>{});}));
    else{const src=safePath(a.shot);if(src)jobs.push(new Promise(r=>{const im=new Image();im.onload=im.onerror=()=>{(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(r)};im.src=src;}));}
   }
@@ -603,10 +610,13 @@ const lockIcon='<svg class="pack-lock-icon" aria-hidden="true" viewBox="0 0 24 2
 const artCount=n=>n+' '+(n%100>=11&&n%100<=14?'артов':n%10===1?'арт':n%10>=2&&n%10<=4?'арта':'артов');
 const mediaCount=(n,v)=>artCount(n)+(Number.isInteger(v)&&v>0&&v<=8?' · '+v+' видео':'');
 function projection(p){
- if(!p.allows)return [{gate:true,whole:true,count:p.count,tiers:[p.tier],cover:p.lockedCover??p.covers.default??{}}];
- const locked=p.entries.filter(a=>!a.allowed);
- const group=locked.length?{gate:true,count:locked.length,tiers:[...new Set(locked.map(a=>a.tier))].sort((a,b)=>a-b),cover:{path:locked[0].shot,x:50,y:50},ids:locked.map(a=>a.id)}:null;
- return p.entries.flatMap(a=>a.allowed?[a]:a===locked[0]?[group]:[]);
+ // Locked frames stay in the swipe order. Collapsing them into one gate made
+ // a guest skip every paid frame.
+ if(!p.allows){
+  if(Array.isArray(p.entries)&&p.entries.length)return p.entries.map(a=>({...a,allowed:false}));
+  return [{gate:true,whole:true,count:p.count,tiers:[p.tier],cover:p.lockedCover??p.covers.default??{}}];
+ }
+ return (p.entries||[]).map(a=>a.allowed?a:{...a,allowed:false});
 }
 function currentFocus(){
  const a=slides[index];return a?.gate?{gate:true,ids:a.ids||[]}:a?{id:a.id}:pendingFocus;
@@ -659,14 +669,17 @@ function showFrame(i){
  const title=a.gate?(a.whole?'Коллекция · '+artCount(a.count):'Ещё '+artCount(a.count)):frameTitle(a.title,a.id);
  const tierText=a.gate?a.tiers.map(t=>labels[t]).join(' · '):'';
  const previous=viewer.querySelector('.fm3-film')?.contains(document.activeElement);
- const gate=a.gate?`<div class="fm3-lock fm3-studio-lock-glass pack-native-lock"><div class="pack-native-stack">${lockIcon}<strong>${title}</strong><span>${tierText}</span><button type="button" class="fx5-lock-cta" data-pclub>Открыть FOXIE CLUB</button></div></div>`:'';
- const src=a.gate?teaserPath(a.cover.path):'';
- const stage=a.isVideo?window.foxieVideo.slideMarkup(a):a.gate?`${src?`<img class="pack-native-teaser" alt="" src="${src}" style="object-position:${Number(a.cover.x??50)}% ${Number(a.cover.y??50)}%" data-pack-img>`:''}${gate}`:'<div class="fm3-no-art" role="status" data-pack-photo>Загружаю арт…</div>';
- const film=slides.length>1?slides.map((v,j)=>`<button type="button" data-pframe="${j}" aria-label="${esc(v.gate?'Ещё '+artCount(v.count):frameTitle(v.title,v.id)||'Кадр '+(j+1))}" ${j===i?'aria-current="true"':''}>${v.gate?`<span class="pack-strip-more">+${v.count}</span>`:v.isVideo?`<span class="pack-video-thumb"><img alt="" src="${esc(v.poster)}"><small>▶</small></span>`:frameCover(v)}</button>`).join(''):'';
+ const lockedSlide=!!a.gate||a.allowed===false;
+ const need=a.gate?(a.tiers||[])[0]:a.tier;
+ const tierName=['','Basic','Premium','VIP'][need]||'';
+ const gate=lockedSlide?`<div class="fm3-lock fm3-studio-lock-glass pack-native-lock"><div class="pack-native-stack">${lockIcon}<strong>${esc(title||'Закрытый арт')}</strong><span>${tierName?'Доступно в '+tierName:esc(tierText)}</span><button type="button" class="fx5-lock-cta" data-pclub>Открыть FOXIE CLUB</button></div></div>`:'';
+ const lockedSrc=a.gate?teaserPath(a.cover?.path):teaserPath(a.shot)||teaserPath(String(a.shot||'').replace(/\/(image|cover)$/,'/teaser'));
+ const stage=a.isVideo?window.foxieVideo.slideMarkup(a):lockedSlide?`${lockedSrc?`<img class="pack-native-teaser fm3-lock-soft" alt="" src="${lockedSrc}" data-pack-img>`:''}${gate}`:'<div class="fm3-no-art" role="status" data-pack-photo>Загружаю арт…</div>';
+ const film=slides.length>1?slides.map((v,j)=>`<button type="button" data-pframe="${j}" aria-label="${esc(v.gate||v.allowed===false?'Закрытый арт':frameTitle(v.title,v.id)||'Кадр '+(j+1))}" ${j===i?'aria-current="true"':''}>${v.gate&&!v.shot?`<span class="pack-strip-more">+${v.count}</span>`:v.isVideo?`<span class="pack-video-thumb"><img alt="" src="${esc(v.poster)}"><small>▶</small></span>`:frameCover(v)}</button>`).join(''):'';
  paint({title:pack.title,label:a.gate?'Коллекция · '+artCount(pack.count):title?'Коллекция · '+title:'Коллекция',meta:a.isVideo?'Видео':a.gate?tierText:artCount(pack.count),position:slides.length>1?`${i+1} / ${slides.length}`:'',stage,film,nav:[slides.length>1,slides.length>1],actions:'<button type="button" data-pinfo>О коллекции</button><button type="button" data-pshare>Поделиться</button>'+(window.foxieVideo?.hasPack(pack.id)?'<button type="button" data-pplay-video>Смотреть видео</button>':'')});
  if(previous)$('[aria-current=true]')?.focus({preventScroll:true});else if(!viewer.contains(document.activeElement))$('[data-g-action=dismiss]')?.focus({preventScroll:true});
  if(a.isVideo)stopSlide=window.foxieVideo.mountSlide(a,$('.fm3-stage'));
- else if(!a.gate){
+ else if(!lockedSlide){
   const ready=a.tier>0?frameMedia(pack.id,a.id):Promise.resolve(safePath(a.shot));
   void ready.then(src=>{
    if(t!==ticket||!viewer?.open)return;

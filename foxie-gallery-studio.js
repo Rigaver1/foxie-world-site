@@ -90,7 +90,7 @@
     if(location.hash!=='#feed')return [current.id];
     const posts=window.foxieLivingFeedServer?.posts?.();
     if(!Array.isArray(posts))return [current.id];
-    const free=new Map(posts.filter(p=>p?.locked===false&&typeof p.artId==='string'&&uuid.test(p.artId))
+    const free=new Map(posts.filter(p=>typeof p?.artId==='string'&&uuid.test(p.artId))
       .map(p=>[p.artId.toLowerCase(),p]));
     const ids=[...new Set([...document.querySelectorAll('#lf2 [data-studio-art-id]')]
       .map(card=>card.dataset.studioArtId?.toLowerCase()).filter(id=>id&&free.has(id)))];
@@ -100,7 +100,6 @@
     return ids.slice(from,Math.max(from+20,at+1)).flatMap(id=>{
       if(id===current.studioArtId)return [current.id];
       const p=free.get(id), existing=entries.get(prefix+id);
-      if(existing?.serverLocked)return [];
       const record=normalize({artId:id,title:p.title,body:p.desc,publishedAt:new Date(p.publishedAt).toJSON(),width:p.width,height:p.height},api);
       if(!record)return [];
       if(!existing)entries.set(record.id,record);
@@ -125,7 +124,7 @@
       const items=[];
       for(const p of arts){
         const locked=p.locked===true||p.access==='club'||p.access==='paid';
-        const row={artId:p.artId,title:p.title||'Арт',body:p.desc||'',publishedAt:new Date(p.publishedAt||Date.now()).toJSON(),width:p.width,height:p.height,access:locked?(p.access==='paid'?'paid':'club'):'free',clubTier:p.clubTier,heroIds:p.heroIds};
+        const row={artId:p.artId,title:p.title||'Арт',body:p.desc||'',publishedAt:new Date(p.publishedAt||Date.now()).toJSON(),width:p.width,height:p.height,access:locked?(p.access==='paid'?'paid':'club'):'free',clubTier:p.clubTier,heroIds:p.heroIds||p.heroineIds||p.heroes||[]};
         const a=api?.previewURL?normalize(row,api):null;
         if(a)entries.set(a.id,a);
         items.push({kind:'art',id:a?.id||('studio-'+p.artId.toLowerCase()),title:p.title||'Арт',publishedAt:p.publishedAt||0,locked});
@@ -572,12 +571,18 @@
   image-rendering:auto;filter:blur(clamp(5px,1.3vw,10px));transform:scale(1.08)
  }
  dialog.fm3-view-dialog.fm3-studio-teaser-view .fm3-stage > ${publicTeaser},
+ dialog.fm3-view-dialog .fm3-stage > img.fm3-lock-soft,
  #fsap-view .fsap-figure > [data-foxie-locked-showcase] > ${publicTeaser},
  #lf2 .lf-post.lf-studio-art .lf-locked-teaser > ${publicTeaser}.lf-locked-preview{
-  image-rendering:auto;filter:blur(clamp(12px,4.2vw,28px))
+  image-rendering:auto;filter:blur(3.5px);transform:scale(1.02)
  }
- dialog.fm3-view-dialog .fm3-film > button > ${publicTeaser}{
-  image-rendering:auto;filter:blur(3px)
+ dialog.fm3-view-dialog .fm3-film > button > img.fm3-lock-soft,
+ dialog.fm3-view-dialog .fm3-pack-strip > button > img.fm3-lock-soft{
+  image-rendering:auto;filter:blur(4px)
+ }
+ dialog.fm3-view-dialog .fm3-stage > img.foxie-club-image,
+ dialog.fm3-view-dialog .fm3-stage > img:not(.fm3-lock-soft):not(.fm3-studio-teaser){
+  filter:none
  }
  `;
  document.head.append(style);
