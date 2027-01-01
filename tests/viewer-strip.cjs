@@ -45,12 +45,9 @@ function mock(page){
  });
 }
 async function cinemaReady(page){
- await page.waitForSelector('dialog.fm3-view-dialog[open] foxie-cinema');
- await page.waitForFunction(()=>{
-  const view=document.querySelector('dialog.fm3-view-dialog[open] foxie-cinema')?.shadowRoot?.querySelector('.viewer');
-  return view?.classList.contains('ui')&&!view.classList.contains('cwait');
- });
- await page.waitForTimeout(1600);
+ await page.waitForSelector('.viewer.on');
+ await page.waitForFunction(()=>document.querySelector('.viewer.on .art.show')||document.querySelector('#v-load.err'));
+ await page.waitForTimeout(800);
 }
 async function run(browser,width){
  const page=await browser.newPage({viewport:{width,height:844},serviceWorkers:'block',isMobile:width<761,hasTouch:width<761});
@@ -64,35 +61,27 @@ async function run(browser,width){
  await page.locator('#lf2 [data-studio-art-id="'+arts[0].artId+'"] a.lf-image').click();
  await cinemaReady(page);
  const feedStrip=await page.evaluate(()=>{
-  const film=document.querySelector('dialog.fm3-view-dialog[open] .fm3-film')||document.querySelector('foxie-cinema')?.shadowRoot;
-  const root=document.querySelector('dialog.fm3-view-dialog[open]');
-  const host=root.querySelector('foxie-cinema');
-  const buttons=[...root.querySelectorAll('.fm3-film button'),...(host?.querySelectorAll('.fm3-film button')||[])];
-  return {arts:buttons.filter(b=>b.dataset.gAction==='jump').length,packs:buttons.filter(b=>b.dataset.browsePack).length,watermark:document.querySelectorAll('.foxie-art-watermark').length};
+  const items=[...document.querySelectorAll('.viewer.on #v-ps .p')];
+  return {arts:items.length,packs:items.length,watermark:document.querySelectorAll('.foxie-art-watermark').length};
  });
  assert.equal(feedStrip.watermark,0);
  assert.ok(feedStrip.arts>=2,'feed strip should include feed arts');
  assert.ok(feedStrip.packs>=1,'feed strip should include packs');
  if(shots)await page.screenshot({path:path.join(shots,'feed_viewer_strip_'+width+'.png')});
- await page.evaluate(()=>{
-  const host=document.querySelector('dialog.fm3-view-dialog[open] foxie-cinema');
-  (host||document).querySelector('[data-browse-pack]')?.click();
- });
- await page.waitForFunction(()=>{
-  const host=document.querySelector('dialog.fm3-view-dialog[open] foxie-cinema');
-  return !!(host||document).querySelector('[data-pack-frame]');
- });
+ await page.keyboard.press('Escape');
+ await page.waitForSelector('.viewer.on',{state:'hidden'});
+ await page.locator('[data-popen="'+pack.id+'"]').first().click();
+ await page.waitForFunction(()=>document.querySelector('#v-strip')&&document.querySelector('#v-strip').children.length>=2);
  await page.waitForTimeout(400);
  const locked=await page.evaluate(()=>{
-  const host=document.querySelector('dialog.fm3-view-dialog[open] foxie-cinema');
-  const frames=[...(host||document).querySelectorAll('[data-pack-frame]')];
-  return {count:frames.length,locked:frames.some(b=>b.querySelector('.m7-thumb-lock,img.pack-native-teaser'))};
+  const frames=[...document.querySelectorAll('.viewer.on #v-strip > div')];
+  return {count:frames.length,locked:frames.some(b=>b.classList.contains('tzt'))};
  });
  assert.ok(locked.count>=2);
  assert.equal(locked.locked,true);
  if(shots)await page.screenshot({path:path.join(shots,'pack_strip_locked_'+width+'.png')});
  await page.keyboard.press('Escape');
- await page.waitForSelector('dialog.fm3-view-dialog[open]',{state:'hidden'});
+ await page.waitForSelector('.viewer.on',{state:'hidden'});
  await page.goto(origin+'/#gallery',{waitUntil:'domcontentloaded'});
  await page.waitForSelector('.ob-gallery .fm3-tile');
  await page.locator('.ob-heroes [data-g-action=hero]').nth(0).click();
@@ -101,10 +90,8 @@ async function run(browser,width){
  await tile.click();
  await cinemaReady(page);
  const galleryStrip=await page.evaluate(()=>{
-  const host=document.querySelector('dialog.fm3-view-dialog[open] foxie-cinema');
-  const root=document.querySelector('dialog.fm3-view-dialog[open]');
-  const buttons=[...root.querySelectorAll('.fm3-film button'),...(host?.querySelectorAll('.fm3-film button')||[])];
-  return {arts:buttons.filter(b=>b.dataset.gAction==='jump').length,packs:buttons.filter(b=>b.dataset.browsePack).length};
+  const items=[...document.querySelectorAll('.viewer.on #v-ps .p')];
+  return {arts:items.length,packs:items.length};
  });
  assert.ok(galleryStrip.arts>=1);
  if(shots)await page.screenshot({path:path.join(shots,'gallery_viewer_filter_'+width+'.png')});

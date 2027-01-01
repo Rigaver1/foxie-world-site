@@ -52,7 +52,7 @@
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "gallery": [
-    "./app/pages/gallery.js?v=perf1",
+    "./app/pages/gallery.js?v=perf6",
     "./foxie-gallery-packs.css?v=feedMedia1",
     "./foxie-gallery-packs.js?v=cine9",
     "./foxie-video.js?v=stableFeedNoir21b"
@@ -71,7 +71,8 @@
     "./app/styles/feed.css?v=perf5",
     "./app/styles/timeline.css?v=stableFeed3",
     "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=cine9"
+    "./foxie-gallery-packs.js?v=cine9",
+    "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "manage": [
     "./foxie-gallery-manage.js?v=sion1"
@@ -85,7 +86,10 @@
   function assets(key) {
     if (key === 'gallery' && window.foxieAccount?.isAdmin()) return ['gallery','manage'];
     if (key === 'admin') return ['studio'];
-    if (key === 'feed' || key.startsWith('post-')) return ['feed'];
+    if (key === 'feed' || key.startsWith('post-')) {
+      try { if (sessionStorage.getItem('foxie.viewer.return.v1') || sessionStorage.getItem('foxie.mia.return.v1')) return ['gallery','feed']; } catch {}
+      return ['feed'];
+    }
     if (/^(gallery|art-|studio-art-|collection-|video-)/.test(key)) return ['gallery'];
     if (/^(characters|hero-)/.test(key)) return ['gallery','feed','characters'];
     if (/^(shop|cart|product-|fox-order)/.test(key)) return ['shop'];

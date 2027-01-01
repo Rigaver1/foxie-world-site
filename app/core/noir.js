@@ -654,12 +654,12 @@ function syncTimeline(){
  const free=stream.querySelectorAll(':scope > .lf-studio-art:not(:has(.lf-locked-link)),:scope > .lf-type-news[data-studio-feed-id]');
  const anchor=free[1]||free[0];
  if(!smallRail.matches||exclusive){offer.remove();return}
+ // A club member must not insert and remove the offer in one turn: that mutation retriggers this observer forever.
+ if(api?.isSignedIn?.()===true&&(api.clubCurrent?.()||0)>0){offer.remove();return}
  if(!anchor)return;
  // Reserve the club slot in the same turn as the posts, before the account snapshot arrives.
  if(offer.previousElementSibling!==anchor)anchor.after(offer);
- if(!api||!club||club.hidden)return;
- // Unknown account state must keep the reserved slot. Removing it and putting it back is the feed CLS.
- if(api.isSignedIn?.()===true&&(api.clubCurrent?.()||0)>0){offer.remove();return}
+ if(!api||!club||club.hidden||api.isSignedIn?.()!==false)return;
  if(offerDirty){
   const copy=club.cloneNode(true);
   copy.removeAttribute('id');

@@ -43,10 +43,10 @@ async function check(browser,width){
  assert.match(await hero.innerText(),/19 артов · 2 видео/);
  assert(await hero.evaluate(e=>e.parentElement.classList.contains('ob-gallery')&&e.getBoundingClientRect().right<=innerWidth&&e.getBoundingClientRect().top<document.querySelector('.ob-intro').getBoundingClientRect().top));
  await hero.click();
- await page.waitForSelector('.fm3-collection-view[open] .fm3-stage img');
+ await page.waitForSelector('.viewer.on');
  assert.equal(opened,latest.id);
  await page.keyboard.press('Escape');
- await page.waitForSelector('.fm3-collection-view[open]',{state:'hidden'});
+ await page.waitForSelector('.viewer.on',{state:'hidden'});
  const update=()=>page.evaluate(()=>dispatchEvent(new Event('foxie:studio-public-change')));
  const next=pack(3,'Алые тории');
  next.description='<b>Новая серия</b>';

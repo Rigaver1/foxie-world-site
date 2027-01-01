@@ -13,8 +13,8 @@ const origin='https://miafan.ru';
   for(const plan of ['BASIC','PREMIUM']){
    await p.goto(origin+'/#club');await p.reload();
    await p.waitForSelector('#foxie-startup',{state:'hidden',timeout:16000});
-   const btn=p.locator('[data-roy=pick][data-key="'+plan+'"]');
-   assert.equal(await btn.innerText().then(x=>x.toLowerCase()),'подробнее');
+   const btn=p.locator('[data-roy=pick][data-key="'+plan+'"]').first();
+   assert.match(await btn.innerText().then(x=>x.toLowerCase()),/подробнее|посмотреть состав|что входит/);
    await btn.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
    await p.waitForTimeout(100);
    await btn.evaluate(el=>{

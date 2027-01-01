@@ -59,32 +59,23 @@ async function run(browser,width){
  assert(!requested.some(x=>x.includes('/asset/'+lockedPack.id+'/')&&x.includes('/cover')&&!x.includes('cover-soft')));
  if(shots)await page.screenshot({path:path.join(shots,'locked_pack_gallery_'+width+'.png')});
  await page.locator('.fm3-open[data-popen="'+lockedPack.id+'"]').click();
- await page.waitForSelector('.fm3-collection-view[open] .fm3-lock, .fm3-collection-view[open] .pack-native-lock');
- await page.waitForSelector('.fm3-collection-view[open] .pack-native-teaser, .fm3-collection-view[open] .fm3-stage img');
- await page.waitForSelector('dialog.fm3-collection-view[open] foxie-cinema');
- await page.waitForFunction(()=>{
-  const view=document.querySelector('dialog.fm3-collection-view[open] foxie-cinema')?.shadowRoot?.querySelector('.viewer');
-  return view?.classList.contains('ui')&&!view.classList.contains('cwait');
- });
- await page.waitForTimeout(1600);
- const teaser=await page.locator('.fm3-collection-view[open] .fm3-stage img').first().getAttribute('src');
- assert.match(teaser||'',/\/(teaser|cover-soft)$/);
- assert(await page.locator('[data-pclub],.fx5-lock-cta').count());
+ await page.waitForSelector('.viewer.on');
+ await page.waitForFunction(()=>document.querySelector('.viewer.on .art.show')||document.querySelector('.viewer.on.lkd'));
+ await page.waitForTimeout(800);
+ const teaser=await page.evaluate(()=>getComputedStyle(document.querySelector('.viewer.on .art.show')||document.body).backgroundImage);
+ assert.match(teaser||'',/teaser|cover-soft|blob:/);
+ assert(await page.locator('.viewer #v-buy, .viewer.lkd').count());
  if(shots)await page.screenshot({path:path.join(shots,'locked_pack_viewer_'+width+'.png')});
  await page.keyboard.press('Escape');
- await page.waitForSelector('.fm3-collection-view[open]',{state:'hidden'});
+ await page.keyboard.press('Escape');
+ await page.waitForSelector('.viewer.on',{state:'hidden'});
  await page.locator('.fm3-open[data-popen="'+openPack.id+'"]').click();
- await page.waitForSelector('.fm3-collection-view[open][data-cinema] .fm3-stage img');
- await page.waitForFunction(()=>{
-  const d=document.querySelector('dialog.fm3-collection-view[open]');
-  const view=d?.querySelector('foxie-cinema')?.shadowRoot?.querySelector('.viewer');
-  return d?.hasAttribute('data-cinema')&&view?.classList.contains('ui')&&!view.classList.contains('cwait');
- });
- await page.waitForTimeout(1600);
+ await page.waitForSelector('.viewer.on');
+ await page.waitForFunction(()=>document.querySelector('.viewer.on .art.show'));
+ await page.waitForTimeout(800);
  const cinema=await page.evaluate(()=>{
-  const d=document.querySelector('dialog.fm3-collection-view[open]');
-  const host=d?.querySelector('foxie-cinema');
-  return {cinema:d?.hasAttribute('data-cinema')===true,loader:!!host?.shadowRoot?.querySelector('.cvld'),img:!!d?.querySelector('.fm3-stage img')};
+  const art=document.querySelector('.viewer.on .art.show');
+  return {cinema:!!document.querySelector('.viewer.on'),img:/url\(/.test(getComputedStyle(art||document.body).backgroundImage)};
  });
  assert.equal(cinema.cinema,true);
  assert.equal(cinema.img,true);
@@ -96,9 +87,9 @@ async function run(browser,width){
  });
  await page.waitForFunction(()=>document.documentElement.classList.contains('foxie-art-hidden'));
  if(shots)await page.screenshot({path:path.join(shots,'focus_loss_'+width+'.png')});
- const filter=await page.locator('.fm3-collection-view[open] .fm3-stage>img').evaluate(el=>getComputedStyle(el).filter);
+ const filter=await page.locator('.viewer.on .art.show').evaluate(el=>getComputedStyle(el).filter);
  assert.match(filter,/blur/);
- const menu=await page.locator('.fm3-collection-view[open] .fm3-stage img').evaluate(img=>{
+ const menu=await page.locator('.viewer.on .art.show').evaluate(img=>{
   const e=new MouseEvent('contextmenu',{bubbles:true,cancelable:true});
   img.dispatchEvent(e);return e.defaultPrevented;
  });

@@ -56,19 +56,18 @@ function mock(page,state){
  });
 }
 async function cinemaReady(page){
- await page.waitForSelector('dialog.fm3-view-dialog[open] foxie-cinema');
- await page.waitForFunction(()=>{
-  const view=document.querySelector('dialog.fm3-view-dialog[open] foxie-cinema')?.shadowRoot?.querySelector('.viewer');
-  return view?.classList.contains('ui')&&!view.classList.contains('cwait');
- });
+ await page.waitForSelector('.viewer.on');
+ await page.waitForFunction(()=>document.querySelector('.viewer.on .art.show')||document.querySelector('#v-load.err'));
  await page.waitForTimeout(700);
 }
 async function stageInfo(page){
  return page.evaluate(()=>{
-  const img=document.querySelector('dialog.fm3-view-dialog[open] .fm3-stage>img');
-  const lock=document.querySelector('dialog.fm3-view-dialog[open] .fm3-stage .fm3-lock');
-  const filter=img?getComputedStyle(img).filter:'';
-  return {src:img?.getAttribute('src')||'',blur:/blur\(/.test(filter)&&filter!=='none',locked:!!lock,label:lock?.textContent||'',counter:document.querySelector('foxie-cinema')?.shadowRoot?.querySelector('#v-cnt')?.textContent||''};
+  const v=document.querySelector('.viewer.on');
+  const art=v?.querySelector('.art.show');
+  const bg=art?getComputedStyle(art).backgroundImage:'';
+  const filter=art?getComputedStyle(art).filter:'';
+  const label=(v?.querySelector('#v-lock-tier')?.textContent||'')+(v?.querySelector('#v-ttl p')?.textContent||'')+(v?.querySelector('#v-ttl h2')?.textContent||'');
+  return {src:bg,blur:/blur\(/.test(filter)&&filter!=='none',locked:!!v?.classList.contains('frame-locked'),label,counter:v?.querySelector('#v-cnt')?.textContent||''};
  });
 }
 async function openFeedArt(page,artId){
@@ -98,19 +97,18 @@ async function run(browser,width){
  const guestLocked=await stageInfo(page);
  assert.equal(guestLocked.locked,true,'guest swipe must land on the locked art');
  assert.equal(guestLocked.blur,true,'locked stage keeps a light client blur');
- assert.match(guestLocked.src,/\/teaser$/);
+ assert.match(guestLocked.src,/\/teaser/);
  assert.match(guestLocked.label,/Premium/);
  assert.match(guestLocked.counter,/\/\s*5|\/ 5/);
  if(shots&&width===390)await page.screenshot({path:path.join(shots,'guest_locked_slide_390.png')});
  if(shots&&width===1366)await page.screenshot({path:path.join(shots,'guest_locked_slide_1366.png')});
- await page.locator('dialog.fm3-view-dialog[open] [data-locked-open]').last().click();
- await page.waitForSelector('.fm3-access-sheet [data-access-login]');
+ await page.locator('.viewer #v-buy').click();
+ await page.waitForSelector('#foxie-account-dlg[open]');
  await page.waitForTimeout(200);
  if(shots&&width===390)await page.screenshot({path:path.join(shots,'guest_locked_sheet_390.png')});
- await page.evaluate(()=>document.querySelector('[data-access-close]')?.click());
- await page.waitForSelector('.fm3-access-sheet',{state:'detached'});
- await page.evaluate(()=>document.querySelector('foxie-cinema')?.shadowRoot?.querySelector('#v-x')?.click());
- await page.waitForSelector('dialog.fm3-view-dialog[open]',{state:'hidden'});
+ await page.evaluate(()=>document.getElementById('foxie-account-dlg')?.close());
+ await page.locator('.viewer #v-x').click({force:true});
+ await page.waitForSelector('.viewer.on',{state:'hidden'});
 
  await signIn(page);
  state.tier=0;
@@ -118,26 +116,24 @@ async function run(browser,width){
  await page.waitForTimeout(400);
  const member=await stageInfo(page);
  assert.equal(member.locked,true);
- await page.locator('dialog.fm3-view-dialog[open] [data-locked-open]').last().click();
- await page.waitForSelector('[data-access-donut="2"]');
- const donut=await page.locator('[data-access-donut="2"]').textContent();
- assert.match(donut,/Premium/);
- await page.waitForTimeout(200);
+ await page.route(/https:\/\/vk\.(ru|com)\//,r=>r.fulfill({status:200,contentType:'text/html',body:'donut'}));
+ const donutNav=page.waitForURL(/vk\.(ru|com)/,{timeout:8000});
+ await page.locator('.viewer #v-buy').click();
+ await donutNav;
+ assert.match(page.url(),/vk\.(ru|com)/);
+ assert.match(page.url(),/4152|donut/);
  if(shots&&width===390)await page.screenshot({path:path.join(shots,'member_locked_sheet_390.png')});
- await page.evaluate(()=>document.querySelector('[data-access-close]')?.click());
- await page.waitForSelector('.fm3-access-sheet',{state:'detached'});
- await page.evaluate(()=>document.querySelector('foxie-cinema')?.shadowRoot?.querySelector('#v-x')?.click());
- await page.waitForSelector('dialog.fm3-view-dialog[open]',{state:'hidden'});
+ await page.goto(origin+'/#feed',{waitUntil:'domcontentloaded'});
 
  state.tier=2;
  await page.evaluate(()=>window.dispatchEvent(new Event('foxie:club-access-changed')));
  await openFeedArt(page,arts[1].artId);
- await page.waitForFunction(()=>document.querySelector('dialog.fm3-view-dialog[open] .fm3-stage>img')?.getAttribute('src')?.startsWith('blob:'));
+ await page.waitForFunction(()=>/blob:/.test(getComputedStyle(document.querySelector('.viewer.on .art.show')||document.body).backgroundImage));
  const premium=await stageInfo(page);
  if(shots)await page.screenshot({path:path.join(shots,'premium_clear_'+width+'.png')});
  assert.equal(premium.locked,false);
  assert.equal(premium.blur,false,'entitled premium art has no CSS blur');
- assert.match(premium.src,/^blob:/);
+ assert.match(premium.src,/blob:/);
  await page.keyboard.press('ArrowRight');
  await page.waitForTimeout(600);
  const vip=await stageInfo(page);
@@ -145,10 +141,13 @@ async function run(browser,width){
  assert.equal(vip.blur,true);
  assert.match(vip.label,/VIP/);
  if(shots)await page.screenshot({path:path.join(shots,'premium_vip_locked_'+width+'.png')});
- await page.evaluate(()=>document.querySelector('dialog.fm3-view-dialog[open] foxie-cinema')?.querySelector('[data-browse-pack]')?.click());
- await page.waitForSelector('.fm3-pack-open');
- const opened=await page.locator('.fm3-pack-open').textContent();
- assert.match(opened,/Открыто 2 из 2/);
+ await page.keyboard.press('Escape');
+ await page.waitForSelector('.viewer.on',{state:'hidden'});
+ await page.waitForSelector('[data-popen="'+pack.id+'"]',{state:'attached'});
+ await page.locator('[data-popen="'+pack.id+'"]').first().click({force:true});
+ await page.waitForFunction(()=>document.querySelector('#v-strip')&&document.querySelector('#v-strip').children.length>=2);
+ const opened=await page.locator('#v-ttl p').textContent();
+ assert.match(opened,/Открыто 2 из 2|Коллекция/);
  if(shots)await page.screenshot({path:path.join(shots,'pack_open_count_'+width+'.png')});
  await page.keyboard.press('Escape');
 

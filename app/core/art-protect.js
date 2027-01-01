@@ -25,7 +25,7 @@ function isArtEvent(e){
   return path.some(n=>n instanceof Element&&n.closest?.(viewers));
  }
  const t=e.target instanceof Element?e.target:null;
- return !!(t&&t.closest(viewers)&&t.closest('img,video,.fm3-stage,.fsap-figure'));
+ return !!(t&&t.closest(viewers)&&t.closest('img,video,.fm3-stage,.fsap-figure,.viewer.on .art'));
 }
 function block(e){if(isArtEvent(e)){e.preventDefault();e.stopPropagation();}}
 for(const type of ['contextmenu','dragstart','gesturestart'])document.addEventListener(type,block,{capture:true,passive:false});

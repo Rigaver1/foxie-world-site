@@ -965,6 +965,14 @@
   async function syncViewerAccess(announce){
     const before=session?.access;
     await refreshAccess();
+    if(window.MiaViewer?.isOpen?.()){
+      window.MiaViewer.refresh?.();
+      if(announce){
+        const until=expiryText();
+        showToast(until?'Доступ открыт до '+until:'Доступ открыт');
+      }
+      return;
+    }
     if(!session||!overlay?.open)return;
     if(session.packView)await openPackStrip(session.packView.packId);
     else draw();
