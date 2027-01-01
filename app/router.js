@@ -45,14 +45,14 @@
   ],
   "home": [
     "./app/pages/home.js?v=routes1",
-    "./foxie-living-feed-experience5.js?v=cine9",
+    "./foxie-living-feed-experience5.js?v=perf5",
     "./app/styles/home.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
     "./foxie-gallery-packs.js?v=cine9",
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "gallery": [
-    "./app/pages/gallery.js?v=cine9",
+    "./app/pages/gallery.js?v=perf7",
     "./foxie-gallery-packs.css?v=feedMedia1",
     "./foxie-gallery-packs.js?v=cine9",
     "./foxie-video.js?v=stableFeedNoir21b"
@@ -65,11 +65,14 @@
     "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "feed": [
-    "./app/pages/feed.js?v=cine9",
-    "./app/pages/feed-midnight.js?v=noir21b",
-    "./foxie-living-feed-experience5.js?v=cine9",
-    "./app/styles/feed.css?v=stableFeedNoir21b",
-    "./app/styles/timeline.css?v=stableFeed3"
+    "./app/pages/feed.js?v=perf3",
+    "./app/pages/feed-midnight.js?v=perf3",
+    "./foxie-living-feed-experience5.js?v=perf5",
+    "./app/styles/feed.css?v=perf5",
+    "./app/styles/timeline.css?v=stableFeed3",
+    "./foxie-gallery-packs.css?v=feedMedia1",
+    "./foxie-gallery-packs.js?v=cine9",
+    "./foxie-video.js?v=stableFeedNoir21b"
   ],
   "manage": [
     "./foxie-gallery-manage.js?v=sion1"
@@ -83,7 +86,10 @@
   function assets(key) {
     if (key === 'gallery' && window.foxieAccount?.isAdmin()) return ['gallery','manage'];
     if (key === 'admin') return ['studio'];
-    if (key === 'feed' || key.startsWith('post-')) return ['gallery','feed'];
+    if (key === 'feed' || key.startsWith('post-')) {
+      try { if (sessionStorage.getItem('foxie.viewer.return.v1') || sessionStorage.getItem('foxie.mia.return.v1')) return ['gallery','feed']; } catch {}
+      return ['feed'];
+    }
     if (/^(gallery|art-|studio-art-|collection-|video-)/.test(key)) return ['gallery'];
     if (/^(characters|hero-)/.test(key)) return ['gallery','feed','characters'];
     if (/^(shop|cart|product-|fox-order)/.test(key)) return ['shop'];
@@ -147,6 +153,7 @@
       ensure(name).then(()=>{
         if(hash===location.hash && window[api]!==shell)window[api][method](...args);
       },error=>failure(error,()=>shell[method](...args)));
+      return true;
     };
     window[api]=shell;
   }
@@ -154,7 +161,7 @@
   bridge('manga','fm4Reader',['start']);
   bridge('profile','fm6Profile',['focusEdit']);
   window.fm6Profile.isRoute=key=>/^profile(?:-|$)/.test(key);
-  bridge('gallery','fm2Gallery',['view','openHero','openClubWorks']);
+  bridge('gallery','fm2Gallery',['view','browse','openHero','openClubWorks']);
   bridge('feed','foxieLivingFeed',['subscriptions','hero']);
   window.foxieLivingFeed.serverRefresh=()=>{};
   bridge('home','fm2Editorial',['openHero']);
@@ -162,7 +169,17 @@
   function warm(){
     for(const name of assets(route()))ensure(name).catch(()=>{});
   }
-  addEventListener('hashchange',warm,true);
+  function lazySection(){
+    const key=route();
+    if(/^(shop|cart|product-|fox-order)/.test(key)&&!document.querySelector('script[data-fox-shop-load]')){
+      const s=document.createElement('script');s.defer=true;s.dataset.foxShopLoad='1';s.src='./foxie-shop-load.js?v=noir21d';document.head.append(s);
+    }
+    if(/^(gallery|admin|art-|studio-art-)/.test(key)&&!document.querySelector('script[data-fox-interface]')){
+      const s=document.createElement('script');s.type='module';s.dataset.foxInterface='1';s.src='./foxie-interface-bootstrap.mjs?v=studio22';document.head.append(s);
+    }
+  }
+  addEventListener('hashchange',()=>{lazySection();warm();},true);
+  lazySection();
   addEventListener('foxie:studio-session-change',()=>{if(['admin','gallery'].includes(route()))view(false);});
   if(route()!=='home')warm();
 })();

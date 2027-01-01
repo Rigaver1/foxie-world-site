@@ -651,14 +651,15 @@ function syncTimeline(){
  }
  const api=window.foxieAccount,club=$('#membership');
  const exclusive=document.querySelector('#lf2 .noir-tabs .sel[data-v="Эксклюзив"]');
- if(!smallRail.matches||!api||!club||club.hidden||exclusive||
-    api.clubCurrent?.()>0||!(api.isSignedIn?.()===false||api.clubCurrent?.()===0)){
-  offer.remove();return;
- }
  const free=stream.querySelectorAll(':scope > .lf-studio-art:not(:has(.lf-locked-link)),:scope > .lf-type-news[data-studio-feed-id]');
  const anchor=free[1]||free[0];
- if(!anchor){offer.remove();return}
+ if(!smallRail.matches||exclusive){offer.remove();return}
+ // A club member must not insert and remove the offer in one turn: that mutation retriggers this observer forever.
+ if(api?.isSignedIn?.()===true&&(api.clubCurrent?.()||0)>0){offer.remove();return}
+ if(!anchor)return;
+ // Reserve the club slot in the same turn as the posts, before the account snapshot arrives.
  if(offer.previousElementSibling!==anchor)anchor.after(offer);
+ if(!api||!club||club.hidden||api.isSignedIn?.()!==false)return;
  if(offerDirty){
   const copy=club.cloneNode(true);
   copy.removeAttribute('id');
@@ -670,6 +671,7 @@ const smallRail=matchMedia('(max-width:915px)');
 const offer=document.createElement('aside');
 offer.setAttribute('aria-label','Foxy Club');
 offer.setAttribute('data-noir-feed-offer','');
+offer.style.minHeight='308px';
 const offerRoot=offer.attachShadow({mode:'open'});
 offerRoot.innerHTML='<style>'+styles+':host{display:block;position:relative;inset:auto;z-index:auto;pointer-events:auto;width:100%;height:auto}</style><div class="clubAccents color"><div class="mobileOffer"></div></div>';
 const offerBox=offerRoot.querySelector('.mobileOffer');

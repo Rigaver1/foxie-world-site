@@ -80,12 +80,12 @@ async function run(browser,width){
  await tile.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
  const y=await page.evaluate(()=>scrollY);
  await tile.click();await page.waitForTimeout(500);
- await $('.fm3-collection-view.noir-viewer[open] .fm3-stage img').waitFor();
+ await $('.viewer.on').waitFor();
  await page.waitForTimeout(500);await shot('Viewer');
  await page.keyboard.press('ArrowRight');
- await $('.fm3-film [data-pframe="1"][aria-current=true]').waitFor();
+ await page.waitForFunction(()=>document.querySelector('#v-cnt')?.textContent?.includes('2'));
  await page.keyboard.press('Escape');
- await $('.fm3-collection-view[open]').waitFor({state:'hidden'});
+ await $('.viewer.on').waitFor({state:'hidden'});
  await page.waitForFunction(y=>Math.abs(window.scrollY-y)<3,y);
  assert.deepEqual(errors,[]);
  console.log('PASS',width,'feed modes, locked art, columns, gallery filters, viewer, scroll return');

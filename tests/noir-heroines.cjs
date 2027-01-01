@@ -46,7 +46,7 @@ try{for(const width of [390,1366]){
  await $('.nh-profile [data-hero-live=arts]').waitFor();
  await $('.nh-profile [data-nh-tab="0"]').click();
  await $('.nh-profile .lf-post[data-lf-post="'+id(2)+'"]').waitFor();
- await $('.nh-profile a.noir-author-link[href="#hero-EMI"]').click();
+ await $('.nh-profile a.noir-author-link[href="#hero-EMI"]').first().click();
  await $('.nh-profile[data-nh-hero="EMI"] .lf-post[data-lf-post="'+id(2)+'"]').waitFor();
  assert.equal(await $('.nh-profile .lf-post').count(),1);
  await p.evaluate(()=>location.hash='feed');

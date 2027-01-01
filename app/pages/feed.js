@@ -128,7 +128,7 @@ function waitingForSources(){
    first.waiting=false;
    syncStream();
   },3200);
-  Promise.allSettled([window.foxieGalleryPacks?.prepareFeed?.(),window.foxieVideo?.prepareFeed?.()]).then(()=>{
+  Promise.allSettled([window.foxieGalleryPacks?.prepareFeed?.()||Promise.resolve(),window.foxieVideo?.prepareFeed?.()||Promise.resolve()]).then(()=>{
    if(batch!==first||!first.waiting)return;
    first.mediaReady=true;
    syncStream();
@@ -154,10 +154,11 @@ function page(){restorePrefs();state.count=Math.max(pagesize,state.count);
  rendered.clear();
  const tabs=[['Новое','Новинки'],['Подписки','Подписки'],['Эксклюзив','Эксклюзив']];
  const sections=tabs.map(([value,label])=>btn('mode','<span>'+label+'</span>',value,state.mode===value,'tab lf-feed-tab'+(state.mode===value?' sel':''))).join('');
+ const skeleton=waiting?'<div class="lf-skel" aria-hidden="true"><i></i><i></i><i></i></div>':'';
  return `<div id="lf2"><main class="lf-main"><section class="lf-feed-toolbar" aria-label="Навигация по ленте">
  <div class="noir-ui"><div class="home"><div class="sticky"><div class="tabs noir-tabs" role="group" aria-label="Раздел ленты">${sections}</div>
  <button type="button" class="icon noir-toggle" aria-label="Фильтры ленты" aria-controls="noir-tools" aria-expanded="false" data-lf="noir-tools">${window.foxNoirView?.ic('settings',22)||I('settings')}</button></div></div></div>
- <div id="noir-tools" hidden><div class="lf-feed-toolbar-top"><div><h1>Лента FOXIE</h1><p class="fx5-feed-lead">Будь в курсе жизни любимых героинь.</p></div><div class="lf-feed-toolbar-actions"><button type="button" data-lf="search" aria-label="Найти публикацию" title="Найти публикацию"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button><button type="button" data-lf="filters" aria-label="Фильтры и настройки" title="Фильтры"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg></button></div></div></div><div class="lf-feed-sort"><span aria-live="polite"></span><label hidden><select data-lf-select="sort" aria-label="Сортировка публикаций">${options(feedSort(),state.sort)}</select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></label></div>${activeFilters()}</section><div class="lf-stream">${waiting?'':rows.slice(0,state.count).map(renderCard).join('')||emptyStream()}</div><div class="lf-end" aria-live="polite">${renderFooter(waiting)}</div></main></div>`}
+ <div id="noir-tools" hidden><div class="lf-feed-toolbar-top"><div><h1>Лента FOXIE</h1><p class="fx5-feed-lead">Будь в курсе жизни любимых героинь.</p></div><div class="lf-feed-toolbar-actions"><button type="button" data-lf="search" aria-label="Найти публикацию" title="Найти публикацию"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button><button type="button" data-lf="filters" aria-label="Фильтры и настройки" title="Фильтры"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg></button></div></div></div><div class="lf-feed-sort"><span aria-live="polite"></span><label hidden><select data-lf-select="sort" aria-label="Сортировка публикаций">${options(feedSort(),state.sort)}</select><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></label></div>${activeFilters()}</section><div class="lf-stream">${waiting?skeleton:rows.slice(0,state.count).map(renderCard).join('')||emptyStream()}</div><div class="lf-end" aria-live="polite">${renderFooter(waiting)}</div></main></div>`}
 function end(){const remote=window.foxieLivingFeedServer;if(remote?.pending?.()&&state.count>=rows.length)return loading;return remote?.failed()?'<button type="button" class="lf-btn" data-lf="server-retry">Обновить ленту</button>':state.count<rows.length||remote?.hasMore()?btn('more','Показать ещё')+`<label><input type="checkbox" data-lf-auto ${state.auto?'checked':''}> Авто</label>`:`<small>${rows.length?'Ты посмотрел все новые публикации.':'Нет публикаций'}</small>`}
 function connect(){if(!root())return;obs?.disconnect();views?.disconnect();vidObs?.disconnect();if('IntersectionObserver'in window){obs=new IntersectionObserver(es=>{if(state.auto&&es.some(e=>e.isIntersecting&&e.target.isConnected))append()},{rootMargin:'200px'});const b=root().querySelector('[data-lf=more]');if(b)obs.observe(b);views=new IntersectionObserver(es=>{for(const e of es){if(e.isIntersecting){const id=e.target.dataset.lfPost;markSeen(id);const v=e.target.querySelector('[data-lf-view]');if(v)v.textContent='1';views.unobserve(e.target)}}},{threshold:.6});root().querySelectorAll('[data-lf-post]').forEach(e=>{if(!viewed(e.dataset.lfPost))views.observe(e)});vidObs=new IntersectionObserver(es=>es.forEach(e=>{const v=e.target;if(!e.isIntersecting||e.intersectionRatio<.65)v.pause();else if(prefs.autoplay===true&&!document.hidden&&!dialog?.open){root()?.querySelectorAll('video').forEach(x=>{if(x!==v)x.pause()});v.muted=true;v.play().catch(()=>{})}}),{threshold:[0,.65]});root().querySelectorAll('video:not([data-fox-media] video)').forEach(e=>vidObs.observe(e));}setTimeout(makeThumbs,80)}
 function append(){
@@ -221,6 +222,7 @@ function updateReaction(article,before,next){
 function syncStream(reveal=false){
  const stream=root()?.querySelector('.lf-stream');
  if(!stream||route()!=='feed'||waitingForSources())return;
+ stream.querySelector('.lf-skel')?.remove();
  const prev=new Map([...stream.querySelectorAll(':scope > [data-lf-post]')].map(node=>[node.dataset.lfPost,node]));
  // A late collection or another page of artwork can sort ahead of a video
  // already on screen. Keep the post nearest the viewport centre mounted.
@@ -320,6 +322,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-lf]'
   const tools=root().querySelector('#noir-tools');
   tools.hidden=!tools.hidden;
   b.setAttribute('aria-expanded',String(!tools.hidden));
+  if(!tools.hidden)for(const img of tools.querySelectorAll('img[data-mn-src]')){img.src=img.dataset.mnSrc;img.removeAttribute('data-mn-src');}
   return;
  }
  if(a==='server-retry')window.foxieLivingFeedServer?.retry();else if(a==='search')searchDialog();else if(a==='filters')compactSettings();else if(a==='comment-open'&&p){const card=b.closest('[data-lf-post]'),form=card?.querySelector('[data-lf-form=inline-comment]'),trigger=card?.querySelector('[data-lf=comment-open]');if(form){form.hidden=false;if(trigger)trigger.hidden=true;form.querySelector('textarea')?.focus({preventScroll:true})}}else if(a==='comment-cancel'&&p){const card=b.closest('[data-lf-post]'),form=card?.querySelector('[data-lf-form=inline-comment]'),trigger=card?.querySelector('[data-lf=comment-open]');if(form){form.reset();form.hidden=true;if(trigger)trigger.hidden=false}}else if(a==='mode'){

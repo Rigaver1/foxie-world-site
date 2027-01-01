@@ -166,6 +166,7 @@ async function run(browser,width,height){
    await page.locator('.viewer #v-x').click({force:true});
    await page.waitForSelector('.viewer.on',{state:'hidden',timeout:4000});
   }
+  await page.waitForSelector('[data-popen="'+pack.id+'"]',{state:'attached'});
   await page.locator('[data-popen="'+pack.id+'"]').first().click();
   await page.waitForSelector('.viewer.on #v-strip',{timeout:20000});
   await page.waitForFunction(()=>document.querySelector('#v-strip')?.children.length===4,null,{timeout:20000});

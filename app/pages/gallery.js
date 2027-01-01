@@ -105,6 +105,10 @@
   const studioTierName=a=>['','Basic','Premium','VIP'][studioLockTier(a)]||'FOXIE CLUB';
   const tierLabel=n=>({1:'Basic',2:'Premium',3:'VIP'}[n]||'FOXIE CLUB');
   const clearArt=new Map();
+  function dropClearArt(){
+    for(const url of clearArt.values())try{URL.revokeObjectURL(url);}catch{}
+    clearArt.clear();
+  }
   let accessRank=null,accessPending=null,unlockToast='',sheet=null;
   function viewerRank(){
     const account=window.foxieAccount;
@@ -131,7 +135,7 @@
   }
   function refreshAccess(){
     const account=window.foxieAccount;
-    if(account?.isSignedIn?.()!==true){accessRank=0;return Promise.resolve(0);}
+    if(account?.isSignedIn?.()!==true){accessRank=0;dropClearArt();return Promise.resolve(0);}
     if(accessPending)return accessPending;
     accessPending=Promise.resolve().then(()=>account.clubTier({fresh:true})).then(tier=>{
       accessRank=[0,1,2,3].includes(tier)?tier:0;
@@ -144,7 +148,8 @@
     if(!id||!artOpen(a)||clearArt.has(id)||!window.foxieAccount?.clubPreview)return;
     try{
       const blob=await window.foxieAccount.clubPreview(id,false);
-      if(!blob?.size)return;
+      if(!blob?.size||window.foxieAccount?.isSignedIn?.()!==true||!artOpen(a))return;
+      if(clearArt.has(id))return;
       clearArt.set(id,URL.createObjectURL(blob));
       if(session&&overlay?.open)draw();
     }catch{}
@@ -965,6 +970,14 @@
   async function syncViewerAccess(announce){
     const before=session?.access;
     await refreshAccess();
+    if(window.MiaViewer?.isOpen?.()){
+      window.MiaViewer.refresh?.();
+      if(announce){
+        const until=expiryText();
+        showToast(until?'Доступ открыт до '+until:'Доступ открыт');
+      }
+      return;
+    }
     if(!session||!overlay?.open)return;
     if(session.packView)await openPackStrip(session.packView.packId);
     else draw();
@@ -976,7 +989,10 @@
       showToast(until?'Доступ открыт до '+until:'Доступ открыт');
     }
   }
-  for(const name of ['foxie:studio-session-change','foxie:club-access-changed','foxie:club-status-confirmed','foxie:feed-account-change'])window.addEventListener(name,()=>{void syncViewerAccess(true);});
+  for(const name of ['foxie:studio-session-change','foxie:club-access-changed','foxie:club-status-confirmed','foxie:feed-account-change','foxie:club-session-cleared'])window.addEventListener(name,()=>{
+    if(window.foxieAccount?.isSignedIn?.()!==true)dropClearArt();
+    void syncViewerAccess(true);
+  });
   function restoreViewerReturn(){
     let memo=null;try{memo=JSON.parse(sessionStorage.getItem('foxie.viewer.return.v1')||'null');}catch{}
     if(!memo||!memo.id||Date.now()-memo.at>45*60000||overlay?.open)return;

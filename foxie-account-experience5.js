@@ -1623,7 +1623,7 @@ if(signupsEnabled&&!resumeToken&&new URLSearchParams(location.search).get('studi
  if(location.origin!=='https://miafan.ru'||window.foxieStudioConfig?.enabled!==true)return;
  let bootstrap;
  const load=()=>{
-  if(bootstrap||!/^#(?:manga|kiri|chapter|series|admin|profile|search|feed)(?:$|[-/?])/.test(location.hash))return;
+  if(bootstrap||!/^#(?:manga|kiri|chapter|series|admin)(?:$|[-/?])/.test(location.hash))return;
   bootstrap=document.createElement('script');bootstrap.src='/manga-bootstrap.js?v=2026d';
   bootstrap.onerror=()=>{bootstrap.remove();bootstrap=null;window.dispatchEvent(new Event('foxie:manga-unavailable'));};
   document.head.append(bootstrap);

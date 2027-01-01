@@ -9,6 +9,23 @@ const TIER=['','Basic','Premium','VIP'];
 const HERO=window.FoxRoster?.names||{MIA:'Мия',EMI:'Эми',RIN:'Рин',AKANE:'Акане',YUNA:'Юна',AYAME:'Аяме',ALICE:'Элис',SI:'Сион'};
 const S={posts:[],media:[],rank:0,liked:new Set(),pv:{},viewer:{},free:[],pick:{credit:false,unlocked:new Set()}};
 const blobs=new Map();
+const blobJobs=new Map();
+let blobEpoch=0;
+async function rememberBlob(key,load){
+  if(blobs.has(key))return blobs.get(key);
+  if(blobJobs.has(key))return blobJobs.get(key);
+  const epoch=blobEpoch;
+  const job=(async()=>{
+    const blob=await load();
+    if(epoch!==blobEpoch)return '';
+    if(blobs.has(key))return blobs.get(key);
+    const url=URL.createObjectURL(blob);
+    blobs.set(key,url);
+    return url;
+  })().finally(()=>{if(blobJobs.get(key)===job)blobJobs.delete(key);});
+  blobJobs.set(key,job);
+  return job;
+}
 const packCache=new Map();
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<10||h>=20)?b:c;};
@@ -120,13 +137,12 @@ function teaserShot(shot){
 }
 async function entitledPackUrl(packId,slide){
   const key=packId+':'+slide.id;
-  if(blobs.has(key))return blobs.get(key);
-  const req=window.foxieAccount?.galleryPackRequest;
-  const res=req?await req('asset/'+packId+'/'+slide.id+'/image'):await fetch(PACK+'asset/'+packId+'/'+slide.id+'/image',{credentials:'omit',cache:'no-store'});
-  if(!res.ok)throw new Error('frame');
-  const url=URL.createObjectURL(await res.blob());
-  blobs.set(key,url);
-  return url;
+  return rememberBlob(key,async()=>{
+    const req=window.foxieAccount?.galleryPackRequest;
+    const res=req?await req('asset/'+packId+'/'+slide.id+'/image'):await fetch(PACK+'asset/'+packId+'/'+slide.id+'/image',{credentials:'omit',cache:'no-store'});
+    if(!res.ok)throw new Error('frame');
+    return res.blob();
+  });
 }
 async function videoPlayUrl(row){
   if(row.access==='free'){
@@ -236,11 +252,7 @@ async function clearArtUrl(a){
   if(!a?.studioArtId)return a?.preview||a?.image||'';
   if(!canOpen(artTier(a)))return teaserArt(a.studioArtId);
   if(!artLocked(a))return a.preview||previewArt(a.studioArtId);
-  if(blobs.has(a.studioArtId))return blobs.get(a.studioArtId);
-  const blob=await window.foxieAccount.clubPreview(a.studioArtId,false);
-  const url=URL.createObjectURL(blob);
-  blobs.set(a.studioArtId,url);
-  return url;
+  return rememberBlob(a.studioArtId,()=>window.foxieAccount.clubPreview(a.studioArtId,false));
 }
 async function loadImgs(id){
   const post=S.posts.find(p=>p.id==id);if(!post)throw new Error('missing');
@@ -399,13 +411,36 @@ async function openPack(id,items){
   openViewer('pack:'+id,0,true);
   return true;
 }
+function forgetBlobPaths(){
+  for(const post of S.posts||[]){
+    if(String(post.cover_path||'').startsWith('blob:'))post.cover_path='';
+    for(const frame of post.fox?.frames||[]){
+      if(String(frame.url||'').startsWith('blob:'))frame.url='';
+      if(String(frame.poster||'').startsWith('blob:'))frame.poster='';
+    }
+  }
+  for(const media of S.media||[]){
+    if(String(media.preview_path||'').startsWith('blob:'))media.preview_path='';
+  }
+}
 function releaseBlobs(){
+  blobEpoch++;
+  blobJobs.clear();
   for(const url of blobs.values())try{URL.revokeObjectURL(url);}catch{}
   blobs.clear();
+  forgetBlobPaths();
+  for(const art of document.querySelectorAll('.viewer .art'))art.style.backgroundImage='';
+  for(const thumb of document.querySelectorAll('.viewer #v-ps .p, .viewer #v-ps .pg, .viewer #v-strip i, .viewer #v-strip .fr'))thumb.style.backgroundImage='';
 }
 async function hydrateThumbs(posts){
-  for(const post of posts||[]){
-    if(post.fox?.kind!=='art')continue;
+  const list=posts||[];
+  const current=window.MiaViewer?.isOpen?.()?list.findIndex(p=>p.id===session?.id):-1;
+  const pick=new Set();
+  if(current>=0){pick.add(current);pick.add((current+1)%list.length);pick.add((current-1+list.length)%list.length);}
+  else list.slice(0,2).forEach((_,i)=>pick.add(i));
+  for(const i of pick){
+    const post=list[i];
+    if(post?.fox?.kind!=='art')continue;
     const art=post.fox.art;
     if(!art?.studioArtId||!canOpen(artTier(art))||!artLocked(art))continue;
     try{
@@ -597,11 +632,19 @@ function drawPacks() {
   center(ps, ps.querySelector(".cur"));
 }
 function lazyThumbs(ps) {
-  const paint = d => { const src = d.dataset.src || d.querySelector("[data-src]")?.dataset.src; if (!src) return; const img = d.querySelector(".pg"); if (img) img.style.backgroundImage = `url('${src}')`; else d.style.backgroundImage = `url('${src}')`; d.dataset.ready = "1"; };
-  const cur = ps.querySelector(".cur"); if (cur) paint(cur);
-  if (!("IntersectionObserver" in window)) { [...ps.children].forEach(paint); return; }
-  const io = new IntersectionObserver(entries => { for (const e of entries) if (e.isIntersecting) { paint(e.target); io.unobserve(e.target); } }, { root: ps, rootMargin: "80px" });
-  [...ps.children].forEach(d => { if (d.dataset.ready !== "1") io.observe(d); });
+  const paint = d => { const src = d.dataset.src || d.querySelector("[data-src]")?.dataset.src; if (!src || d.dataset.ready === "1") return; const img = d.querySelector(".pg"); if (img) img.style.backgroundImage = `url('${src}')`; else d.style.backgroundImage = `url('${src}')`; d.dataset.ready = "1"; };
+  const kids = [...ps.children];
+  const cur = Math.max(0, kids.findIndex(d => d.classList.contains("cur")));
+  [cur - 1, cur, cur + 1].forEach(i => { if (kids[i]) paint(kids[i]); });
+  const more = () => {
+    const box = ps.getBoundingClientRect();
+    for (const d of kids) {
+      if (d.dataset.ready === "1") continue;
+      const r = d.getBoundingClientRect();
+      if (r.right >= box.left - 40 && r.left <= box.right + 40) paint(d);
+    }
+  };
+  ps.addEventListener("scroll", more, { passive: true });
 }
 // стрелки паков: по кругу, закрытые паки не пропускаем — показываем карточку с замком
 function pack(d) { const P = window.Mia.S.posts, n = P.length; if (!n) return; const k = P.findIndex(p => p.id == st.post.id); goPack(P[(k + d + n) % n]); }
@@ -853,9 +896,9 @@ function close(fromPop) {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (!fromPop) window.foxieMiaSession?.back();
   const g = ++vGen; const wait = RM ? 0 : 220;
-  setTimeout(() => { if (g != vGen) return; killVid(el("a1")); killVid(el("a2")); vidUi(null); V.className = "viewer"; V.setAttribute("aria-hidden", "true"); document.documentElement.classList.remove("v-open"); st.post = null; window.Mia.releaseBlobs?.(); window.foxieMiaSession?.closed(); }, wait);
+  setTimeout(() => { if (!V.classList.contains("closing")) return; if (g != vGen && !V.classList.contains("closing")) return; killVid(el("a1")); killVid(el("a2")); vidUi(null); V.className = "viewer"; V.setAttribute("aria-hidden", "true"); document.documentElement.classList.remove("v-open"); st.post = null; window.Mia.releaseBlobs?.(); window.foxieMiaSession?.closed(); }, wait);
 }
-window.MiaViewer = { open, close, DEFV, free: () => {}, frame: () => st.i || 0, showFrame: k => { if (st.imgs) show(k); else st.start = k; }, paintBot: () => { if (st.post) drawBot(); }, redrawPacks: () => { if (st.post) drawPacks(); }, reload: () => { if (V?.classList.contains("on") && st.post) goPack(st.post, st.i || st.start || 0); }, refresh: () => { if (V?.classList.contains("on") && st.post) goPack(st.post, st.i || 0); }, isOpen: () => V?.classList.contains("on") };
+window.MiaViewer = { open, close, DEFV, free: () => {}, frame: () => st.i || 0, showFrame: k => { if (st.imgs) show(k); else st.start = k; }, paintBot: () => { if (st.post) drawBot(); }, redrawPacks: () => { if (st.post) drawPacks(); }, reload: () => { if (V?.classList.contains("on") && !V.classList.contains("closing") && st.post) goPack(st.post, st.i || st.start || 0); }, refresh: () => { if (V?.classList.contains("on") && !V.classList.contains("closing") && st.post) goPack(st.post, st.i || 0); }, isOpen: () => !!V?.classList.contains("on") && !V.classList.contains("closing") };
 })();
 // Intro wait is disabled: the artwork and strips appear as soon as the frame is ready.
 (()=>{return;const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
