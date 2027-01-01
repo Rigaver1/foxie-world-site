@@ -87,7 +87,7 @@
   }
   // Preserve the visible Feed order; do not bring locked artworks or off-screen pages into the swipe queue.
   function mobileFeedQueue(current,api){
-    if(location.hash!=='#feed'||!document.documentElement.hasAttribute('data-fox-mobile2'))return [current.id];
+    if(location.hash!=='#feed')return [current.id];
     const posts=window.foxieLivingFeedServer?.posts?.();
     if(!Array.isArray(posts))return [current.id];
     const free=new Map(posts.filter(p=>p?.locked===false&&typeof p.artId==='string'&&uuid.test(p.artId))

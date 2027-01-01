@@ -416,7 +416,7 @@
     if(show('filter',button))el.querySelector('[data-g-action=dismiss]')?.focus();
   }
   function view(id,ids,button){
-    if((!active()&&!((route()==='feed'||route()==='characters'||/^hero-(?:MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI|H[0-9A-F]{12})$/.test(route()))&&window.foxieGalleryStudio?.record(id)?.studioPublicArt))||!record(id)||overlay?.open)return false;
+    if((!active()&&route()!=='feed'&&!route().startsWith('post-')&&!((route()==='characters'||/^hero-(?:MIA|EMI|AKANE|RIN|YUNA|AYAME|ALICE|SI|H[0-9A-F]{12})$/.test(route()))&&window.foxieGalleryStudio?.record(id)?.studioPublicArt))||!record(id)||overlay?.open)return false;
     const queue=[...new Set((ids?.length?ids:artList().map(a=>a.id)).filter(x=>record(x)))];
     if(!queue.includes(id))queue.unshift(id);
     const source=(button?.closest?.('[data-g-card]')||button)?.getBoundingClientRect?.();
@@ -487,7 +487,7 @@
     }
     stage?.setAttribute('aria-label',session.clean?'Показать панели просмотра':'Скрыть панели просмотра');
   }
-  function toggleClean(fromTouch=false){if(!session)return;session.clean=!session.clean;applyClean(true,fromTouch);}
+  function toggleClean(fromTouch=false){if(!session||window.foxieCinemaToggle?.(overlay))return;session.clean=!session.clean;applyClean(true,fromTouch);}
   function draw(){
     if(!session||!overlay?.open)return;
     if(session.collection)return;
@@ -646,7 +646,7 @@
     }
   },true);
   const oldShow=showArt,oldGo=openHeroGallery;
-  showArt=function(id){if(active()&&record(id)){view(id);return;}if(!active())return oldShow(id);};
+  showArt=function(id){if((active()||route()==='feed'||route().startsWith('post-'))&&record(id)){view(id);return;}if(!active())return oldShow(id);};
   openHeroGallery=function(hero){
     
     setSingleHero(String(hero));shown=bat;
