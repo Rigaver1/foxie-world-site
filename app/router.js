@@ -70,13 +70,35 @@
     "./foxie-gallery-manage.js?v=sion1"
   ]
 };
+  const packFiles=pages.gallery.filter(url=>url.startsWith('./foxie-gallery-packs.'));
+  pages.galleryIndex=pages.gallery.filter(url=>!packFiles.includes(url));
+  let packJob;
+  function showPacks(){
+    if(packJob)return;
+    const run=()=>Promise.all(packFiles.map(load));
+    packJob=run().catch(error=>{
+      if(route()!=='gallery'){packJob=null;return;}
+      console.warn(error);
+      const note=document.createElement('div'),button=document.createElement('button');
+      note.className='wrap';note.role='status';
+      note.textContent='Подборки не загрузились. ';
+      button.className='btn';button.textContent='Загрузить подборки';
+      button.onclick=()=>{
+        button.disabled=true;
+        run().then(()=>{note.remove();if(route()==='gallery')view(false);},()=>{button.disabled=false;});
+      };
+      note.append(button);app.before(note);
+      addEventListener('hashchange',()=>{note.remove();packJob=null;},{once:true});
+    });
+  }
   const pending = new Map(), ready = new Set();
   const app = document.getElementById('app');
   const original = render;
   let revision = 0;
 
   function assets(key) {
-    if (key === 'gallery' && window.foxieAccount?.isAdmin()) return ['gallery','manage'];
+    if(key==='gallery'&&!new URLSearchParams(location.search).has('collection'))
+      return window.foxieAccount?.isAdmin()?['galleryIndex','manage']:['galleryIndex'];
     if (key === 'admin') return ['studio'];
     if (key === 'feed' || key.startsWith('post-')) {
       try { if (sessionStorage.getItem('foxie.viewer.return.v1') || sessionStorage.getItem('foxie.mia.return.v1')) return ['gallery','feed']; } catch {}
@@ -135,7 +157,9 @@
     const id=++revision, key=route(), needed=assets(key);
     if (needed.every(name=>ready.has(name))) {
       app.removeAttribute('aria-busy');
-      return original.apply(this,args);
+      const result=original.apply(this,args);
+      if(needed.includes('galleryIndex'))showPacks();
+      return result;
     }
     app.setAttribute('aria-busy','true');
     const current=()=>id===revision && key===route();
