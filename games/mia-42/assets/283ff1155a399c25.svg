@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 90" color="#f34d34"><symbol id="fox" viewBox="0 0 100 90">
+          <path
+            fill="currentColor"
+            d="M1 2L38 24 24 34 46 65 21 51 9 23 14 46 4 38ZM99 2L62 24 76 34 54 65 79 51 91 23 86 46 96 38ZM30 34L50 20 70 34 58 32 50 55 42 32ZM14 56L40 67 50 82 60 67 86 56 50 90Z"
+          />
+        </symbol><use href="#fox"/></svg>
