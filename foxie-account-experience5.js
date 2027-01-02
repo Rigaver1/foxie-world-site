@@ -239,7 +239,30 @@ async function studioRequest(path,{method='GET',body,headers,onUploadProgress,si
 const clubId=new RegExp('^'+STUDIO_UUID+'$');
 const CLUB_LOOK_KEY='foxie.club.display.v1';
 const CLUB_HINT_MS=24*60*60*1000, CLUB_CHECK_MS=30*1000;
-let clubMemo=null, clubRequest=null, clubExpiry=null;
+let clubMemo=null, clubRequest=null, clubExpiry=null,clubEndTimer;
+function warmClubStatus(){
+ if(!isSignedIn()||restoring||clubRequest?.epoch===epoch||clubMemo?.epoch===epoch)return;
+ void clubTier().catch(()=>{});
+}
+function watchClubEnd(memo){
+ clearTimeout(clubEndTimer);
+ if(!memo.tier||!memo.expiresAt)return;
+ const left=Date.parse(memo.expiresAt)-Date.now();
+ if(left>0){
+  clubEndTimer=setTimeout(()=>{if(clubMemo===memo&&memo.epoch===epoch)watchClubEnd(memo);},Math.min(left+1,2147483647));
+  return;
+ }
+ clubMemo={epoch,tier:0,at:Date.now(),expiresAt:null};
+ saveClubHint(0);
+ window.dispatchEvent(new Event('foxie:club-status-confirmed'));
+ void clubTier({fresh:true}).catch(()=>{});
+}
+window.addEventListener('online',warmClubStatus);
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden||!isSignedIn()||restoring)return;
+ if(clubMemo?.epoch===epoch&&clubMemo.tier&&Date.parse(clubMemo.expiresAt)<=Date.now())watchClubEnd(clubMemo);
+ else void clubTier().catch(()=>{});
+});
 function clubIdentity(){
  // The existing random browser session rotates on login/account change; no
  // email, access token, refresh token or media is put in the display record.
@@ -264,6 +287,7 @@ function saveClubHint(tier){
  }catch{}
 }
 function clearClubCheck(removeHint=false){
+ clearTimeout(clubEndTimer);
  if(removeHint)saveClubHint(0);
  clubMemo=null;clubRequest=null;
 }
@@ -277,8 +301,9 @@ function clubTier(options){
  const job={epoch:id,promise:null};
  job.promise=readClubTier().then(tier=>{
   if(id!==epoch||!isSignedIn()||clubRequest!==job)throw Error('Account changed');
+  if(clubExpiry&&Date.parse(clubExpiry)<=Date.now())tier=0;
   const changed=clubMemo?.tier!==tier;
-  clubMemo={epoch:id,tier,at:Date.now(),expiresAt:clubExpiry};saveClubHint(tier);
+  clubMemo={epoch:id,tier,at:Date.now(),expiresAt:clubExpiry};saveClubHint(tier);watchClubEnd(clubMemo);
   if(changed)window.dispatchEvent(new Event('foxie:club-status-confirmed'));
   return tier;
  }).catch(error=>{
@@ -390,6 +415,7 @@ function syncFeedAccount(){
  const signed=isSignedIn();
  if(lastFeedSigned===signed)return;
  lastFeedSigned=signed;
+ if(signed)warmClubStatus();
  window.dispatchEvent(new Event('foxie:feed-account-change'));
 }
 /* Included inside the existing, private Account closure. Not a generic authenticated fetch. */
@@ -1597,7 +1623,7 @@ const profileMembership=(()=>{
 
 let studioPhase='neither';
 function sync(){
- profileMembership.sync();syncEntries();syncStudio();syncFeedAccount();
+ warmClubStatus();profileMembership.sync();syncEntries();syncStudio();syncFeedAccount();
  const next=admin()?'ready':isStudioRecovering()?'recovering':'neither';
  if(next!==studioPhase){studioPhase=next;window.dispatchEvent(new Event('foxie:studio-session-change'));}
 }
