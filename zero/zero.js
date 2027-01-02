@@ -94,27 +94,9 @@
   skipNews();
   const originalMovie = new URL('./assets/mia-world.mp4', doc.currentScript.src).href;
   const originalPoster = new URL('./assets/mia-world.webp', doc.currentScript.src).href;
-  const mediaBase='https://msrbkztfdemgntujpygh.supabase.co/storage/v1/object/public/foxie-zero-public/';
-  let source=originalMovie,poster=originalPoster,mediaTicket=0,posterTicket=0;
-  function setMovie(file){
-    if(file!==null&&!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.mp4$/.test(file))return;
-    ++mediaTicket;
-    const url=file?mediaBase+file:originalMovie;
-    if(url===source)return;
-    source=url;
-    if(video){video.pause();video.removeAttribute('src');video.load();if(!surface.hidden)play();}
-    global.dispatchEvent(new Event('foxie:zero-media'));
-  }
-  async function loadMovie(){
-    if(!isWorld(location)&&location.hash!=='#admin')return;
-    const id=++mediaTicket;
-    try{
-      const r=await fetch(mediaBase+'current.json?v='+Math.floor(Date.now()/30000),{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(6000)});
-      if(!r.ok)return;
-      const data=await r.json();if(id===mediaTicket)setMovie(data.file);
-    }catch{/* The bundled video stays available offline. */}
-  }
-  global.FoxieZeroMedia=Object.freeze({current:()=>source,apply:setMovie});
+  const source=originalMovie;
+  let poster=originalPoster,posterTicket=0;
+  global.FoxieZeroMedia=Object.freeze({current:()=>source});
   global.addEventListener('foxie:zero-cover',event=>{
     const url=event.detail||originalPoster,ticket=++posterTicket;
     if(url===poster)return;
@@ -185,7 +167,7 @@
     surface.hidden = true;
     video = doc.createElement('video');
     video.className = 'fox-zero-video';
-    video.addEventListener('error',()=>{if(source!==originalMovie&&video.src===source)setMovie(null);});
+
     video.muted = true;
     video.defaultMuted = true;
     video.loop = true;
@@ -290,9 +272,9 @@
   reduce.addEventListener?.('change',() => {if (reduce.matches&&!playingByChoice) video?.pause();else play()});
   // When the real menu is opened, update its quick links after its synchronous render.
   doc.addEventListener('click',e=>{if(e.target.closest('.fm2-dock button'))schedule()});
-  global.addEventListener('hashchange',loadMovie);
-  global.addEventListener('focus',loadMovie);
-  loadMovie();
+
+
+
   sync();
   global.FoxieZeroWorld = Object.freeze({refresh:schedule,isCurrent:()=>isWorld(location),show:()=>{location.hash=WORLD},isVisible:()=>!!surface&&!surface.hidden});
 })(typeof window !== 'undefined' ? window : globalThis);
