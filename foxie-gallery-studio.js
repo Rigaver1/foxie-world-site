@@ -42,7 +42,8 @@
       const edge=location.origin==='https://miafan.ru'&&window.foxieStudioConfig?.enabled===true&&
         url.origin==='https://msrbkztfdemgntujpygh.supabase.co'&&
         url.pathname==='/functions/v1/foxie-studio-art'+publicPath;
-      if(!local&&!edge||url.username||url.password||url.hash||url.search)return null;
+      const mirror=location.origin==='https://miafan.ru'&&url.origin==='https://storage.yandexcloud.net'&&/^\/miafan-public-interface\/foxie-interface\/catalog\/[a-f0-9]{64}\.webp$/.test(url.pathname);
+      if(!local&&!edge&&!mirror||url.username||url.password||url.hash||url.search)return null;
     } catch {return null;}
     const size=n=>Number.isInteger(n)&&n>0&&n<=8192?n:0;
     return Object.freeze({
