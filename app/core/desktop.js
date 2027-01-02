@@ -4,7 +4,7 @@
 (()=>{
   const fx44Desktop=()=>matchMedia('(min-width:941px)').matches&&!document.documentElement.classList.contains('fox-phone')&&!document.documentElement.classList.contains('fox-compact');
   Object.assign(paths,{home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5M9 21v-7h6v7"/>',check:'<path d="m5 12 4 4L19 6"/>',images:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="2"/><path d="m3 17 6-6 4 4 3-3 5 5"/>',edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/>',flag:'<path d="M5 21V4"/><path d="M5 4c6-4 8 4 14 0v10c-6 4-8-4-14 0"/>','message-circle':'<path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 3.9a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z"/>',share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.7 6.8-4.4m-6.8 9 6.8 4.1"/>',bookmark:'<path d="M6 3h12v18l-6-4-6 4Z"/>',flame:'<path d="M12 22c4 0 7-3 7-7 0-3-2-5-4-7 0 3-2 4-2 4 0-5-3-8-5-10 0 5-4 8-4 13 0 4 3 7 8 7Z"/>',sparkles:'<path d="m12 3 1.4 5.6L19 10l-5.6 1.4L12 17l-1.4-5.6L5 10l5.6-1.4Z"/><path d="m19 16 .7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7Z"/>',users:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 6"/>',history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5m4-1v5l4 2"/>',pin:'<path d="m16 3 5 5-4 1-4 4 1 4-2 2-3-6-6-3 2-2 4 1 4-4Z"/>',layers:'<path d="m12 3 9 5-9 5-9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',award:'<circle cx="12" cy="8" r="6"/><path d="m8 13-1 8 5-3 5 3-1-8"/>',unlock:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/>',gem:'<path d="M3 8 7 3h10l4 5-9 13Z"/><path d="M3 8h18M7 3l5 18 5-18"/>',film:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/>',video:'<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3Z"/>',layout:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',infinity:'<path d="M6.5 16a4.5 4.5 0 1 1 3.2-7.7l4.6 7.4a4.5 4.5 0 1 0 0-6.4l-4.6 7.4A4.5 4.5 0 1 1 6.5 8"/>',expand:'<path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',chart:'<path d="M4 20V10m5 10V4m5 16v-7m5 7V7"/>'});
-  const fx44HomeMobile=home;
+
   const fx44FeedMobile=feedPageV2;
   const fx44GalleryMobile=galleryPageV2;
   const fx44GalleryListMobile=galleryList;
@@ -186,18 +186,7 @@
     if(c){const page=Math.min((S.progress[c.id]||0)+1,c.pages.length),pct=Math.round(page/Math.max(1,c.pages.length)*100),bookmarked=S.mrBookmarks?.[c.id]!=null;return `<div class="fx44-personal-card"><div class="fx44-personal-cover">${img(foxDesktop()?foxMangaChapterCover(c):c.image,c.title)}</div><div class="fx44-personal-copy"><span class="kicker">ВАША БИБЛИОТЕКА</span><h3>${esc(c.title)}</h3><p>Продолжить с страницы ${page}</p><div class="fx44-progress"><span style="width:${pct}%"></span></div><small>${page} / ${c.pages.length} страниц · ${pct}%</small></div><div class="fx44-personal-actions"><button class="fx44-bookmark ${bookmarked?'on':''}" onclick="fx44BookmarkChapter('${c.id}')" aria-label="Закладка">${I('bookmark')}</button><button class="btn" onclick="openChapter('${c.id}')">${I('book')} Продолжить →</button></div></div>`;}
     return `<div class="fx44-personal-card fx44-personal-empty"><div class="fx44-personal-cover">${img(start&&foxDesktop()?foxMangaChapterCover(start):start?.image||A.manga,'Мир лисичек')}</div><div class="fx44-personal-copy"><span class="kicker">ВАША БИБЛИОТЕКА</span><h3>Начните свою первую историю</h3><p>Ваш прогресс чтения будет сохранён в этом браузере, если доступно постоянное хранилище.</p></div><div class="fx44-personal-actions"><button class="btn" onclick="${start?`openChapter('${start.id}',0)`:`go('manga')`}">${I('book')} ${start?(access(start)?'Читать бесплатно':'Читать фрагмент'):'Открыть мангу'} →</button></div></div>`;
   }
-  function fx44HomePostCard(p){const cat=fx44PostCategory(p);if(foxDesktop())return foxHomeArtPost(p,cat,fx44DateLabel(p));return `<article class="card fx44-home-post"><button class="cover" onclick="fx44PostOpen('${p.id}')">${img(p.image,p.title)}<span class="tag">${esc(p.type||cat)}</span></button><div class="card-body"><h3><button data-home-post="${esc(p.id)}" onclick="showPost(this.dataset.homePost)">${esc(p.title)}</button></h3><p>${esc(p.desc||'')}</p><div class="meta"><span>${I('calendar')} ${fx44DateLabel(p)}</span><button data-like="${p.id}" onclick="like('${p.id}')" aria-label="Нравится">${I('heart')} ${S.likes.includes(p.id)?1:0}</button></div></div></article>`}
-  function fx44Home(){
-    const fallback=fx44FeaturedChapter(),featured=foxDesktop()?foxHomeRecommendation(fallback):fallback,fresh=foxPublicServerOnly?[]:orderedPosts().filter(p=>!p.archived&&!p.pinned&&!p.designDemo&&!fx44IsFuture(p)).slice(0,4),products=foxContentRepository.published(['products']).slice(0,4);
-    return `<div class="fx44-home"><div class="hero"><img class="heroart" data-fui-image="home.hero" src="${foxieAppearanceBlank}" alt="Мия, Эми, Акане, Рин и Юна в ночной студии"><div class="hero-copy"><span class="eyebrow">АВТОРСКАЯ АНИМЕ-ВСЕЛЕННАЯ</span><h1>Foxy <em>Club</em></h1><p>Увлекательные истории, манга и премиальные иллюстрации из мира FOXIE Studio.</p><div class="actions">${btn('▶ Исследовать мир','characters')}${btn(I('book')+' Читать мангу','manga','outline')}</div></div></div>
-      <div class="wrap fx44-home-wrap"><section class="fx44-personal-row"><div class="fx44-personal-title"><h2>ВАШ МИР FOXIE</h2><p>Продолжить чтение и вернуться к любимым историям.</p></div>${fx44HomeResume()}</section>${foxHome711Quick()}
-      ${section(heading('Лента FOXIE','Новости, обновления, релизы и закулисье создания вселенной.','Все новости','feed')+`<div class="cards feed-grid">${fresh.map(fx44HomePostCard).join('')||'<p class="empty">Новые публикации появятся здесь.</p>'}</div>`)}
-      <div class="manga-feature fx44-manga-feature">${(foxDesktop()?img(featured&&foxDesktop()?foxMangaChapterCover(featured):featured?.image||A.manga,'Панели манги').replace('<img ','<img data-fox-featured-cover="'+esc(featured?.id||'')+'" '):img(featured&&foxDesktop()?foxMangaChapterCover(featured):featured?.image||A.manga,'Панели манги'))}<div class="manga-copy"><span class="kicker">РЕКОМЕНДУЕМАЯ МАНГА</span><h2>${esc(featured?.title||'Мир лисичек')}</h2><p>${foxDesktop()?foxHomeFeaturedDescription(featured):esc(featured?.desc||'Маленькие истории и приключения любимых героинь.')}</p><button class="btn" onclick="${featured?foxDesktop()?`foxHomeReadAction('${esc(featured.id)}')`:`openChapter('${featured.id}',${S.progress[featured.id]??0})`:`go('manga')`}">${I('book')} ${!featured?'Открыть каталог':access(featured)?'Читать главу':mrLimit(featured)>0?'Читать фрагмент':'Открыть главу'} →</button></div></div>
-      <section class="section home-gallery" id="home-gallery">${heading('Галерея','Подборка лучших иллюстраций из мира FOXIE. Высокое качество, авторский стиль, эксклюзивные работы.','В галерею','gallery')}${homeFilterbar()}${mosaic()}</section>
-      ${section(heading('Цифровой магазин','Премиальные цифровые материалы: иллюстрации, артбуки, обои и манга.','В магазин','shop')+`<div class="cards shop-grid fx44-home-shop">${(foxPublicServerOnly||window.foxieStudioPublic?.shopSetsActive?.()===true)?'<div data-foxie-shop-home><p role="status">Загружаем наборы…</p></div>':products.map(productCard).join('')}</div>`)}
-      ${section(heading('Наши героини','Восемь героинь, восемь характеров. Один мир.','Все героини','characters')+`<div class="cards characters-grid">${foxHome711Heroes()}</div>`)}
-      </div>${foxClubPremiumCard('home')}</div>`;
-  }
+
 
   // Gallery filters: purchased is a real access filter, separate from favorites and premium.
   fxGalleryCard=function(x,i,editorial){
@@ -275,7 +264,7 @@
   }
 
   // Desktop-only page switching. The mobile implementations remain the V4.3.1 functions.
-  home=function(){return fx44Desktop()?fx44Home():fx44HomeMobile();};
+
   feedPageV2=function(){return fx44Desktop()?fx44FeedPage():fx44FeedMobile();};
   galleryPageV2=function(){return fx44Desktop()?fx44GalleryPage():fx44GalleryMobile();};
   galleryList=function(){return fx44Desktop()?fx44GalleryList():fx44GalleryListMobile();};
@@ -664,18 +653,7 @@
   fx44PinnedCard=function(post){
     return fx49FeedScoped()&&!post.pinnedDemo?fx44PostCard(post,0):fx49LegacyPinnedCard(post);
   };
-  function foxHomeRefreshResume(){
-    const card=document.querySelector('#app .fx44-personal-card');
-    if(!card||!fx44Desktop()||route()!=='home')return;
-    const restoreFocus=card.contains(document.activeElement);
-    const template=document.createElement('template');
-    template.innerHTML=fx44HomeResume().trim();
-    const next=template.content.firstElementChild;
-    card.replaceWith(next);
-    if(typeof foxHomeActionKeys==='function')foxHomeActionKeys();
-    if(restoreFocus)next.querySelector('.fx44-personal-actions .btn')?.focus({preventScroll:true});
-  }
-  Object.assign(window,{fx49FeedFavorite,fx49FeedOpenStudio,foxHomeRefreshResume});
+  Object.assign(window,{fx49FeedFavorite,fx49FeedOpenStudio});
   fx44UpcomingItems = function() {
     if (!fx44Desktop() || route() !== 'feed') return fx49FeedUpcoming();
     return fx49FeedUpcoming().flatMap(item=>{

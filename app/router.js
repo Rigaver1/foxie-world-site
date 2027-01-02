@@ -27,7 +27,7 @@
     "./app/styles/profile.css?v=routes1"
   ],
   "studio": [
-    "./app/pages/studio.js?v=routes1",
+    "./app/pages/studio.js?v=noir21single",
     "./foxie-club-members.js?v=owners1",
     "./foxie-studio-news.js?v=sion1",
     "./foxie-mobile-preview.js?v=1",
@@ -39,14 +39,6 @@
     "./foxie-club-members.css?v=owners1",
     "./foxie-studio-news.css?v=1",
     "./foxie-studio-shell.css?v=3",
-    "./foxie-gallery-packs.css?v=feedMedia1",
-    "./foxie-gallery-packs.js?v=thumb270102",
-    "./foxie-video.js?v=stableFeedNoir21b"
-  ],
-  "home": [
-    "./app/pages/home.js?v=routes1",
-    "./foxie-living-feed-experience5.js?v=perf5",
-    "./app/styles/home.css?v=routes1",
     "./foxie-gallery-packs.css?v=feedMedia1",
     "./foxie-gallery-packs.js?v=thumb270102",
     "./foxie-video.js?v=stableFeedNoir21b"
@@ -98,7 +90,6 @@
     if (/^profile(?:-|$)/.test(key)) return ['profile'];
     if (key.startsWith('info-')) return ['info'];
     if (key === 'search') return ['search'];
-    if (key === 'home' && !window.FoxieZeroWorld?.isCurrent?.()) return ['home'];
     return [];
   }
   function load(url) {
@@ -182,7 +173,7 @@
   bridge('gallery','fm2Gallery',['view','browse','openHero','openClubWorks']);
   bridge('feed','foxieLivingFeed',['subscriptions','hero']);
   window.foxieLivingFeed.serverRefresh=()=>{};
-  bridge('home','fm2Editorial',['openHero']);
+
   render=view;
   function warm(){
     for(const name of assets(route()))ensure(name).catch(()=>{});
@@ -199,5 +190,5 @@
   addEventListener('hashchange',()=>{lazySection();warm();},true);
   lazySection();
   addEventListener('foxie:studio-session-change',()=>{if(['admin','gallery'].includes(route()))view(false);});
-  if(route()!=='home')warm();
+  warm();
 })();

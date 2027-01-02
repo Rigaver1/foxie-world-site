@@ -3285,15 +3285,7 @@ function foxRouteMissing(title='Страница не найдена',target='ho
   return page(title,'Проверьте ссылку или выберите раздел в меню.',btn(target==='characters'?'Все героини':'На главную',target));
 }
 
-const foxHomePublicBase=home;
-home=function(){
-  if(!foxDesktop())return foxHomePublicBase();
-  const saved=[S.arts,S.posts,S.products,S.chapters];
-  try{
-    [S.arts,S.posts,S.products,S.chapters]=saved.map(list=>list.filter(foxPublic));
-    return foxHomePublicBase();
-  }finally{ [S.arts,S.posts,S.products,S.chapters]=saved; }
-};
+
 
 /* One overlay is interactive at a time. Chapter-related artwork uses the
    ordinary Viewer with a scoped collection and a reversible Reader handoff. */

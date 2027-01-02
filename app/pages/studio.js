@@ -71,10 +71,7 @@ function foxStudioCalendarEdit(button){
 ;
 function foxStudioWorkspaceForm(){
   const post=foxStudioActivePost(), types=[...new Set([...foxStudioPostTypes,post?.type].filter(Boolean))];
-  const authorOptions=['studio',...foxListMap(hero=>hero[1])];
-  const savedHero=heroes.find(hero=>hero[1]===post?.authorHero||
-    (!post?.authorRole&&!post?.teamPost&&hero[0]===post?.author));
-  const choice=post?.authorRole==='team'?'studio':savedHero?.[1]||'studio';
+
   const links=[...S.arts,...S.chapters,...S.products].filter(item=>!item.archived);
   const drafts=S.posts.filter(item=>!item.archived&&foxStudioDraft(item));
   const scheduled=S.posts.filter(item=>!item.archived&&foxStudioScheduled(item)).sort((a,b)=>Date.parse(a.releaseAt)-Date.parse(b.releaseAt));
@@ -84,8 +81,8 @@ function foxStudioWorkspaceForm(){
   <label class="field">Заголовок<input id="fox-studio-post-title" name="title" maxlength="120" required value="${esc(post?.title||'')}"></label>
   <label class="field">Текст публикации<textarea name="desc" maxlength="4000" rows="7" required>${esc(post?.desc||'')}</textarea></label>
   <div class="fox-studio-columns fox-studio-fields"><label class="field">Тип<select name="type">${v2Options(types,post?.type||types[0])}</select></label>
-  <label class="field">Героиня<select name="hero">${v2Options(['Без героини',...foxListMap(h=>h[0])],post?.hero||'Без героини')}</select></label></div>
-  <label class="field">От чьего имени публикация<select name="voice">${authorOptions.map(value=>`<option value="${esc(value)}" ${value===choice?'selected':''}>${value==='studio'?'FOXIE Studio · новость':esc(heroes.find(hero=>hero[1]===value)[0])+' · личный блог'}</option>`).join('')}</select><small>Автор поста и героиня, о которой он рассказывает, могут различаться.</small></label>
+  <label class="field">Героиня и автор<select name="hero">${v2Options(['Без героини',...foxListMap(h=>h[0])],post?.hero||'Без героини')}</select></label></div>
+
   <label class="field">Связанный материал<select name="target"><option value="">Не связывать</option>${links.map(item=>`<option value="${esc(item.id)}" ${post?.target===item.id?'selected':''}>${esc(item.title)}${foxPublic(item)?'':' · ещё не опубликован'}</option>`).join('')}</select></label>
   <label class="field">Обложка<input name="cover" type="file" accept="image/png,image/jpeg,image/webp,image/gif" aria-describedby="fox-studio-cover-help"><small id="fox-studio-cover-help">${help}</small></label>
   <label class="field">Дата публикации (местное время)<input name="release" type="datetime-local" value="${esc(foxStudioLocalDate(post?.releaseAt))}"><small>Нужна только для запланированной публикации.</small></label>
@@ -124,9 +121,10 @@ async function foxStudioWorkspaceSubmit(event){
   const fields=new FormData(form), prior=foxStudioActivePost();
   const title=String(fields.get('title')||'').trim(),desc=String(fields.get('desc')||'').trim(),type=String(fields.get('type')||'');
   const hero=String(fields.get('hero')||''),target=String(fields.get('target')||'');
-  const voice=String(fields.get('voice')||'studio'),speaker=heroes.find(row=>row[1]===voice);
-  if(voice!=='studio'&&!speaker){status.textContent='Выберите автора публикации.';return;}
-  const author=speaker?.[0]||'FOXIE Studio', subject=heroes.find(row=>row[0]===hero)?.[0]||'';
+  const subject=heroes.find(row=>row[0]===hero)?.[0]||'';
+  const keep=prior&&subject===(prior.hero||'');
+  const speaker=keep?heroes.find(row=>row[1]===prior.authorHero||(!prior.authorRole&&!prior.teamPost&&row[0]===prior.author)):heroes.find(row=>row[0]===subject);
+  const author=speaker?.[0]||'FOXIE Studio';
   const mentioned=[...new Set([subject,speaker?.[0]].filter(Boolean))];
   const release=Date.parse(String(fields.get('release')||''));
   if(action==='schedule'&&(!Number.isFinite(release)||release<=Date.now())){status.textContent='Выберите будущие дату и время публикации.';return;}
