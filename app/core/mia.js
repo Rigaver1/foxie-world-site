@@ -135,6 +135,106 @@ function teaserShot(shot){
   if(/\/teaser$/.test(path))return path;
   return path.replace(/\/(image|cover)$/,'/teaser');
 }
+
+// Keep public teasers until the account endpoint authorizes this exact frame.
+const thumbSelector='[data-mia-preview]';
+const previewQueue=new Set(), previewJobs=new Map(),painted=new Map();
+let previewVersion=0,previewBusy=0;
+function resetPreviews(){
+  previewVersion++;
+  previewQueue.clear();
+  previewJobs.clear();
+  for(const [node,restore] of painted)restore();
+  painted.clear();
+  previewObserver?.disconnect();
+}
+async function smallPreview(path,version){
+  const [,packId,id]=path.split('/');
+  const account=window.foxieAccount;
+  if(!account?.isSignedIn?.()||!(rankNow()>0||S.rank>0))return;
+  const response=await account.galleryPackRequest('asset/'+packId+'/'+id+'/image');
+  if(!response.ok||version!==previewVersion)return;
+  const blob=await response.blob();
+  if(!blob.type.startsWith('image/')||!blob.size||version!==previewVersion)return;
+  const image=new Image(),src=URL.createObjectURL(blob);
+  try{
+    image.src=src;await image.decode();
+    if(version!==previewVersion)return;
+    const canvas=document.createElement('canvas');
+    const scale=Math.min(1,768/Math.max(image.naturalWidth,image.naturalHeight));
+    canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+    canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+    return await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.88));
+  }finally{URL.revokeObjectURL(src);}
+}
+async function paintPreview(node){
+  const path=node.dataset.miaPreview,version=previewVersion;
+  if(!node.isConnected||painted.has(node)||!/^asset\/[a-f0-9-]{36}\/[a-f0-9-]{36}\//i.test(path))return;
+  const key=path.split('/').slice(0,3).join('/');
+  let job=previewJobs.get(key);
+  if(!job){
+    job=smallPreview(path,version);
+    previewJobs.set(key,job);
+    if(previewJobs.size>40)previewJobs.delete(previewJobs.keys().next().value);
+  }
+  let blob;
+  try{blob=await job;}finally{if(!blob&&previewJobs.get(key)===job)previewJobs.delete(key);}
+  if(!blob||version!==previewVersion||!node.isConnected||node.dataset.miaPreview!==path||painted.has(node)||!window.foxieAccount?.isSignedIn?.())return;
+  const url=URL.createObjectURL(blob);
+  const target=node.querySelector('.pg')||node;
+  const img=node.tagName==='IMG',prior=img?node.src:target.style.backgroundImage;
+  const parent=node.parentElement,blur=parent?.classList.contains('pack-cover-blurred'),soft=node.hasAttribute('data-soft');
+  if(img){
+    node.src=url;
+    if(blur)parent.classList.remove('pack-cover-blurred');
+    if(soft)node.removeAttribute('data-soft');
+  }else{
+    target.style.backgroundImage='url("'+url+'")';
+    node.dataset.ready='1';
+  }
+  painted.set(node,()=>{
+    if(img){
+      if(node.src===url)node.src=prior;
+      if(blur)parent.classList.add('pack-cover-blurred');
+      if(soft)node.setAttribute('data-soft','');
+    }else if(target.style.backgroundImage.includes(url))target.style.backgroundImage=prior;
+    URL.revokeObjectURL(url);
+  });
+}
+function drainPreviews(){
+  while(previewBusy<3&&previewQueue.size){
+    const node=previewQueue.values().next().value;
+    previewQueue.delete(node);previewBusy++;
+    paintPreview(node).catch(()=>{}).finally(()=>{previewBusy--;drainPreviews();});
+  }
+}
+const previewObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+  for(const entry of entries){
+    if(entry.isIntersecting)previewQueue.add(entry.target);
+    else previewQueue.delete(entry.target);
+  }
+  drainPreviews();
+},{rootMargin:'90px'}):null;
+function watchPreviews(root){
+  if(root.nodeType!==1&&root!==document)return;
+  const watch=node=>previewObserver?previewObserver.observe(node):previewQueue.add(node);
+  if(root.matches?.(thumbSelector))watch(root);
+  root.querySelectorAll(thumbSelector).forEach(watch);
+  drainPreviews();
+}
+new MutationObserver(records=>{
+  for(const record of records){
+    for(const root of record.removedNodes)if(root.nodeType===1&&!root.isConnected){
+      const drop=node=>{previewObserver?.unobserve(node);previewQueue.delete(node);painted.get(node)?.();painted.delete(node);};
+      if(root.matches(thumbSelector))drop(root);
+      root.querySelectorAll(thumbSelector).forEach(drop);
+    }
+    for(const root of record.addedNodes)if(root.isConnected)watchPreviews(root);
+  }
+}).observe(document.documentElement,{childList:true,subtree:true});
+watchPreviews(document);
+
 async function entitledPackUrl(packId,slide){
   const key=packId+':'+slide.id;
   return rememberBlob(key,async()=>{
@@ -199,7 +299,7 @@ async function framesForPack(packId,detail){
     if(locked)url=packAsset(teaserShot(slide.shot))||packAsset(detail.covers?.gallery?.path);
     else if(tier>0||slide.allowed===false){
       url=packAsset(teaserShot(slide.shot))||packAsset(detail.covers?.gallery?.path);
-      frames.push({url,poster:url,tier,video:false,locked:false,resolve:async()=>({url:await entitledPackUrl(packId,slide)})});
+      frames.push({url,poster:url,tier,previewPath:'asset/'+packId+'/'+slide.id+'/image',video:false,locked:false,resolve:async()=>({url:await entitledPackUrl(packId,slide)})});
       continue;
     }else url=packAsset(slide.shot);
     frames.push({url,locked:locked||(!url&&locked),tier,video:false,poster:url});
@@ -513,8 +613,12 @@ window.foxieMiaSession={
   closed(){clearHistory();releaseBlobs();const y=scrollY;requestAnimationFrame(()=>window.scrollTo(0,y));try{opener?.focus?.({preventScroll:true});}catch{}},
   back(){if(pushed){pushed=false;history.back();return true;}return false;}
 };
-for(const name of ['foxie:club-status-confirmed','foxie:club-access-changed','foxie:feed-account-change','foxie:studio-session-change']){
-  window.addEventListener(name,()=>{void refreshAccess();});
+for(const name of ['foxie:club-session-cleared','foxie:club-status-confirmed','foxie:club-access-changed','foxie:feed-account-change','foxie:studio-session-change']){
+  window.addEventListener(name,()=>{
+    resetPreviews();
+    const version=previewVersion;
+    void refreshAccess().finally(()=>{if(version===previewVersion)watchPreviews(document);});
+  });
 }
 addEventListener('popstate',()=>{
   if(window.MiaViewer?.isOpen()&&history.state?.foxieViewer!==1){
@@ -635,6 +739,11 @@ function center(box, c, behavior) { if (!c) return; const b = box.getBoundingCli
 function drawPacks() {
   const M = window.Mia, ps = el("ps");
   ps.innerHTML = M.S.posts.map(p => { const u = M.pub(p.cover_path), lk = locked(p); return `<div data-p="${p.id}" data-src="${M.esc(u)}" class="p${p.id == st.post.id ? " cur" : ""}${lk ? " lk" : ""}" title="${M.esc(p.title)}">${lk ? `<i class="pg" data-src="${M.esc(u)}"></i>` : ""}</div>`; }).join("");
+  Array.from(ps.children).forEach((node,i)=>{
+    const pack=M.S.posts[i]?.fox?.pack;
+    const path=pack?.lockedCover?.path||pack?.covers?.feed?.path||pack?.covers?.default?.path||pack?.covers?.gallery?.path||pack?.poster?.path;
+    if(path&&/\/(cover-soft|teaser)$/.test(path))node.dataset.miaPreview=path;
+  });
   lazyThumbs(ps);
   center(ps, ps.querySelector(".cur"));
 }
@@ -773,6 +882,7 @@ function fill(post, imgsP, then) {
       const d = document.createElement("div");
       if (fr.locked) { d.className = "tzt"; d.innerHTML = `<i style="background-image:url('${fr.poster || fr.url}')"></i>`; }
       else thumbBg(d, fr.video ? (fr.poster || fr.url) : fr.url, live, k);
+      if (!fr.locked && fr.previewPath) d.dataset.miaPreview=fr.previewPath;
       if (fr.video) d.classList.add("vd");
       d.onclick = () => { show(k); hideBar(); }; el("strip").append(d);
     });
