@@ -145,8 +145,22 @@
     pending.set(url,task);
     return task;
   }
+  let workspaceTask;
+  function ensureWorkspace(){
+    if(!workspaceTask){
+      workspaceTask=Promise.all([
+        load('./foxie-studio-workspace.css?v=desk22'),
+        import('./foxie-studio-workspace.mjs?v=single23')
+          .catch(()=>import('./foxie-studio-workspace.mjs?retry='+Date.now()))
+      ]).then(([,workspace])=>workspace.mountStudioWorkspace())
+        .catch(error=>{workspaceTask=null;throw error;});
+    }
+    return workspaceTask;
+  }
   async function ensure(name) {
-    await Promise.all(pages[name].map(load));
+    const files=pages[name].map(load);
+    if(name==='studio'&&location.origin==='https://miafan.ru')files.push(ensureWorkspace());
+    await Promise.all(files);
     ready.add(name);
   }
   let routeError;
@@ -209,7 +223,7 @@
       const s=document.createElement('script');s.defer=true;s.dataset.foxShopLoad='1';s.src='./foxie-shop-load.js?v=noir21d';document.head.append(s);
     }
     if(/^(gallery|admin|art-|studio-art-)/.test(key)&&!document.querySelector('script[data-fox-interface]')){
-      const s=document.createElement('script');s.type='module';s.dataset.foxInterface='1';s.src='./foxie-interface-bootstrap.mjs?v=studio22';document.head.append(s);
+      const s=document.createElement('script');s.type='module';s.dataset.foxInterface='1';s.src='./foxie-interface-bootstrap.mjs?v=single23';document.head.append(s);
     }
   }
   addEventListener('hashchange',()=>{lazySection();warm();},true);

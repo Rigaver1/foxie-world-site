@@ -10,16 +10,16 @@ function start(){
   if(adminLoading||mountInterfaceEditor)return;
   adminLoading=true;
   try {
-   const [editor,workflows,workspace,transport]=await Promise.all([
+   const [editor,workflows,transport]=await Promise.all([
     import('./foxie-interface-editor.mjs?v=zero26'),
     import('./foxie-studio-workflows.mjs?v=desk22'),
-    import('./foxie-studio-workspace.mjs?v=desk22'),
+
     import('./foxie-interface-transport.mjs?v=sion1')
    ]);
    mountInterfaceEditor=editor.mountInterfaceEditor;
    interfaceTransport=transport.interfaceTransport;
-   document.head.append(css);
-   workspace.mountStudioWorkspace();
+
+
    workflows.mountStudioWorkflows();
    queue();
   } catch(error){console.error('Studio modules unavailable',error);}
@@ -106,7 +106,7 @@ function start(){
   refresh();
  }
  function queue(){if(!queued){queued=true;requestAnimationFrame(repaint);}}
- const css=document.createElement('link');css.rel='stylesheet';css.href=new URL('./foxie-studio-workspace.css?v=desk22',import.meta.url);
+
  function bind(){
   new MutationObserver(queue).observe(document.documentElement,{attributes:true,attributeFilter:['data-fox-zero-world','data-fox-mobile2']});
   new MutationObserver(changes=>{

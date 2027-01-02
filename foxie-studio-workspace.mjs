@@ -110,9 +110,11 @@ function sync(){
  if(current==='interface'&&interfacePanel&&!interfacePanel.open)interfacePanel.open=true;
 }
 function queue(){if(!queued){queued=true;requestAnimationFrame(sync);}}
+let mounted=false;
 export function mountStudioWorkspace(){
- const app=doc.getElementById('app');if(!app)return;
- new MutationObserver(queue).observe(app,{childList:true,subtree:true});
+ if(mounted)return;
+ const app=doc.getElementById('app');if(!app)throw Error('Studio root unavailable');mounted=true;
+ new MutationObserver(()=>{if(!app.querySelector(".foxie-studio-shell:not([data-fox-workspace])"))queue();else sync();}).observe(app,{childList:true,subtree:true});
  for(const type of ['hashchange','foxie:account','foxie:studio-ready','foxie:studio-session-change'])window.addEventListener(type,queue);
  window.addEventListener('foxie:studio-published',showPublished);
  window.addEventListener('scroll',()=>{
