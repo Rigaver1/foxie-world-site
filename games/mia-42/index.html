@@ -3,7 +3,10 @@ const miaStorage=(()=>{
  const id=location.hash.slice(1),prefix='foxie.mia42.'+(/^[a-f0-9-]{36}$/i.test(id)?id:'guest')+'.';
  return {getItem:k=>localStorage.getItem(prefix+k),setItem:(k,v)=>localStorage.setItem(prefix+k,v),removeItem:k=>localStorage.removeItem(prefix+k)}
 })();
-</script><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="assets/283ff1155a399c25.svg"><style>@layer velvet;</style><title>FOXIE 4.2 RC7 · Лисья хитрость</title><style>
+</script><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="assets/283ff1155a399c25.svg"><style>#midnight#midnight .mast .post41,#midnight#midnight [data-act=eye],#midnight#midnight .story,#midnight#midnight .shortcuts,#midnight#midnight .dock [data-act=goal],#midnight#midnight .dock [data-act=box]{display:none!important}
+#midnight#midnight .dock button{flex:1 1 0!important;min-width:0!important}
+#midnight#midnight .dock [data-act=profile]{flex-grow:1.25!important}
+</style><style>@layer velvet;</style><title>FOXIE 4.2 RC7 · Лисья хитрость</title><style>
 @layer foxBoot { html body main #intro {display:none!important} }
 
 html[data-fox-cut]::after{
@@ -3452,6 +3455,57 @@ const club42=(()=>{
  }
  return {today,visit,normalize,create,settle,caption,rules,record,active,wagers,bet,take,pace,assist,possible,showProof,guide,options,order,xp,offerReport,report,get fast(){return fast}}
 })()
+
+const studio42=(()=>{
+ let api;try{api=parent.foxieRewards}catch{}
+ let state=null, task=Promise.resolve(), ticket=null, previous='';
+ const badge=()=>parent.document.querySelector('[data-series42]');
+ function note(s){if(api&&badge())badge().textContent=s}
+ function paint(){
+  const a=state?.pool.find(a=>a.id===state.target);
+  note(a?(a.title||'Арт')+' · '+state.wins+'/5 · '+state.losses+'/2':'Нет новых артов');
+ }
+ async function start(){
+  if(!api)return;
+  await task;
+  try{
+   state=await api.play();paint();
+   if(!state.target||previous===state.target)return;
+   previous=state.target;
+   const panel=document.createElement('dialog');
+   panel.style.cssText='background:#18121d;color:white;width:min(88vw,390px);border:1px solid #ffc87a55;border-radius:20px;text-align:center;padding:16px;margin:auto';
+   const title=document.createElement('strong'),img=document.createElement('img'),btn=document.createElement('button');
+   title.textContent='Приз за 5 побед до второго поражения';
+   img.style.cssText='display:block;width:100%;object-fit:contain;height:42dvh;margin:12px auto';
+   btn.textContent='Играем';btn.disabled=true;btn.onclick=()=>panel.close();
+   panel.append(title,img,btn);document.body.append(panel);panel.showModal();
+   const closed=new Promise(done=>panel.onclose=done);
+   const candidates=state.pool;
+   for(let n=0;n<(matchMedia('(prefers-reduced-motion: reduce)').matches?0:7)&&panel.open;n++){
+    img.src=api.thumb(candidates[n%candidates.length]);await new Promise(r=>setTimeout(r,65+n*14));
+   }
+   const chosen=candidates.find(a=>a.id===state.target);
+   img.src=api.thumb(chosen);img.alt=chosen.title||'Арт';btn.disabled=false;
+   await closed;panel.remove();
+  }catch{state=null;note('Призы недоступны')}
+ }
+ function begin(slot,defense){
+  ticket=null;if(!state?.target)return;
+  const seq=state.seq;
+  ticket=api.begin(seq,slot,defense).then(()=>seq,()=>{note('Раунд без награды');return null});
+ }
+ function finish(won,path){
+  if(!ticket)return;
+  const moves=JSON.parse(JSON.stringify(path)),pending=ticket;ticket=null;
+  task=pending.then(async seq=>{
+   if(seq===null)return;
+   const old=state.target;state=await api.round(seq,!!won,moves);
+   if(state.target)paint();else note(state.album.some(a=>a.id===old)?'Арт в альбоме!':'Новая серия');
+  }).catch(()=>note('Счёт не подтверждён'));
+ }
+ return {start,begin,finish};
+})();
+
 async function spin68(){
  if(D98.prize68&&!D98.prize68.end)return
  club42.create(D98,pick)
@@ -3851,7 +3905,7 @@ const p=D98.prize68
 async function roundStart(){
  clear74();once74=false
  document.querySelector('#review73').hidden=true
- await spin68();ui.info.style.visibility=D98.prize68.pending?"hidden":""
+ await studio42.start();await spin68();ui.info.style.visibility=D98.prize68.pending?"hidden":""
  table77.querySelectorAll('.reward66').forEach(x=>x.remove())
  reset86()
  ticket77++;flash77.hidden=true;table77.classList.remove('finished')
@@ -3890,7 +3944,7 @@ function award(player,place=goal,def=null){
  if(results.length!==turn)return
  table77.classList.add('finished')
 
-club42.settle(D98,player);
+studio42.finish(player,path67);club42.settle(D98,player);
  if(D98.prize68.l===2)(D98.lost73??={})[D98.prize68.id]=true
  document.querySelector('#rule73').hidden=true
  recap73(); results.push(player);score[player?0:1]++
@@ -5749,7 +5803,7 @@ async function demo(i,id){
  await mix(true);if(id!==run)return
  ui.board.classList.remove('dealing')
  const original=hand.indexOf(target)
- goal=engine50.hide(decoy,score)
+ goal=engine50.hide(decoy,score);studio42.begin(goal,false)
  motion81.action(2)
  ;[hand[original],hand[goal]]=[hand[goal],hand[original]]
  noteMove('Мия спрятала '+label()+' на месте №'+(goal+1)+'.')
@@ -6110,7 +6164,7 @@ async function startFox(){
  async function hide(i){
   if(!active||!alive())return
   ;[hand[target],hand[i]]=[hand[i],hand[target]]
-  target=i;placed=true
+  target=i;placed=true;studio42.begin(target,true)
  sound82.play('slide')
   if(hintToken87&&hintToken87===ticket77){ticket77++;flash77.hidden=true}
   active=false
@@ -6980,6 +7034,8 @@ function sheet98(i,card=-1){
  backs63();extra98.setAttribute('aria-labelledby','label99')
  extra98.querySelectorAll('.close99,.back99').forEach(b=>b.onclick=()=>close63(extra98))
  extra98.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>sheet98(+b.dataset.page))
+ const albumButton=extra98.querySelector('[data-studio-album]')
+ if(albumButton)albumButton.onclick=()=>parent.foxieRewards.show(document)
  extra98.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>sheet98(2,+b.dataset.card))
  atelier.pages(extra98,i,card);if(i===2)salon41.album(extra98,card);if(!extra98.open)extra98.showModal()
  else if(!reduced)extra98.animate([{opacity:.42,translate:'12px 0'},{opacity:1,translate:'0 0'}],280)
@@ -7333,6 +7389,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @media(prefers-reduced-motion:no-preference){#art65[open] section{animation:rise63 .25s ease-out}}
 </style>`)
 function album65(){
+ if(parent.foxieRewards)return '<button data-studio-album>Альбом · Выигранные арты ↗</button><p>5 побед до второго поражения</p>'
 return '<button onclick="kits.art()">Мия · '+(D98.kitArt?'Особый выпуск ↗':'Арт из сейфа 🔒')+'</button><p>'+(D98.artCards65?.length===10?'Автографы Мии · '+D98.mia42.signed.length+'/10':'Первая карта за 2 победы, следующие за 3')+'</p>'+sets65.map((s,j)=>{const count=+!locked65(j*2)+ +!locked65(j*2+1);return '<button class="sets65" data-set65="'+j+'"><img alt="" src="'+images[2*j]+'">'+s+'<span>'+count+'/2 ›</span></button>'}).join('')
 }
 function inspect65(index,source=null){

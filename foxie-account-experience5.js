@@ -864,6 +864,90 @@ signup.addEventListener('submit',async e=>{
 });
 // The site owns authentication. Only a local save namespace goes to the frame.
 let activeMia=null
+
+// Studio rewards. Keep the access token in the account module.
+let rewards=null, rewardJob=Promise.resolve(), rewardVersion=0;
+async function rewardRPC(name,body={}){
+ const ticket=epoch;
+ if(!isSignedIn()||location.origin!=='https://miafan.ru')throw Error('Sign in');
+ const value=await request('/rest/v1/rpc/foxie_mia_'+name,{method:'POST',token:current.token,body});
+ if(ticket!==epoch)throw Error('Session changed');
+ return value;
+}
+function rewardUI(){
+ const signed=isSignedIn();
+ for(const el of document.querySelectorAll('[data-meow]')){
+  const value='🐾 '+(rewards?.balance??(signed?'—':0))+' Мяукойнов';
+  if(el.textContent!==value)el.textContent=value;
+ }
+ const profile=document.querySelector('#app .pw-profile');
+ if(profile&&signed&&!profile.querySelector('[data-mia-album]')){
+  const button=document.createElement('button');button.dataset.miaAlbum='';
+  button.textContent='Мои арты · Лисья хитрость';button.className='btn';
+  button.onclick=()=>showRewards(document);profile.prepend(button);
+ }
+}
+function setRewards(v){
+ const changed=JSON.stringify(rewards?.album)!==JSON.stringify(v?.album);
+ rewards=v;rewardUI();
+ if(changed)window.dispatchEvent(new Event('foxie:club-access-changed'));
+ return v;
+}
+function rewardRun(name,body){
+ const ticket=epoch;
+ const job=rewardJob.then(async()=>{
+  if(ticket!==epoch)throw Error('Session changed');
+  return setRewards(await rewardRPC(name,body));
+ });
+ rewardJob=job.catch(()=>{});return job;
+}
+function refreshRewards(){
+ rewardVersion++;setRewards(null);
+ if(isSignedIn())rewardRun('state',{}).catch(()=>{});
+}
+const artBase=STUDIO_ORIGIN+'/functions/v1/foxie-studio-art/artworks/';
+function thumb(a){return artBase+a.id+(a.art_access==='club'?'/teaser':'/preview')}
+async function showRewards(doc){
+ const box=doc.createElement('dialog'), close=doc.createElement('button'),grid=doc.createElement('div'),photo=doc.createElement('img');
+ box.style.cssText='margin:auto;padding:18px;background:#121119;color:white;border:1px solid #ffffff30;border-radius:20px;width:min(94vw,720px);max-height:90dvh;overflow:auto';
+ close.textContent='Закрыть ×';close.onclick=()=>box.close();
+ grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:14px 0';
+ photo.style.cssText='width:100%;max-height:72vh;object-fit:contain';photo.hidden=true;
+ box.append(close,photo,grid);doc.body.append(box);box.showModal();
+ let url='',rev=0;
+ const dispose=()=>{rev++;if(url)URL.revokeObjectURL(url);box.remove();window.removeEventListener('foxie:feed-account-change',dispose)};
+ box.onclose=dispose;window.addEventListener('foxie:feed-account-change',dispose);
+ grid.textContent='Загрузка…';
+ try{
+  const v=await rewardRun('state',{});
+  grid.textContent=v.album.length?'':'Выиграй пять раз до второго поражения, чтобы получить арт.';
+  for(const a of v.album){
+   const b=doc.createElement('button'),img=doc.createElement('img');
+   img.src=thumb(a);img.style.cssText='width:100%;height:145px;object-fit:cover;border-radius:10px';b.append(img,a.title||'Арт');grid.append(b);
+   b.onclick=async()=>{
+    const r=++rev;
+    try{
+     const blob=a.art_access==='club'?await clubPreview(a.id,true).catch(()=>clubPreview(a.id).catch(()=>null)):null;
+     if(r!==rev||!box.isConnected)return;
+     if(url)URL.revokeObjectURL(url);
+     photo.src=blob?(url=URL.createObjectURL(blob)):thumb(a);photo.hidden=false;box.scrollTop=0;
+    }catch{b.title='Не удалось открыть арт';b.append(' · Повторить')}
+   }
+  }
+ }catch{grid.textContent='Не удалось загрузить альбом. Открой его ещё раз.'}
+}
+window.foxieRewards=Object.freeze({
+ 
+ enable:async(id,enabled=true)=>{await rewardRPC('pool',{p_art:id,p_enabled:enabled});return rewardRun('state',{})},
+ catalog:()=>rewardRun('state',{}),
+ play:()=>rewardRun('state',{p_start:true}),thumb,show:showRewards,
+ begin:(seq,slot,defense)=>rewardRPC('begin',{p_seq:seq,p_slot:slot,p_defense:defense}),
+ round:(seq,won,moves)=>rewardRun('round',{p_seq:seq,p_won:won,p_evidence:{moves}})
+});
+window.addEventListener('foxie:feed-account-change',()=>{activeMia?.close();refreshRewards()});
+new MutationObserver(rewardUI).observe(document.body,{childList:true,subtree:true});
+queueMicrotask(refreshRewards);
+
 function clearGame100(){activeMia?.close()}
 window.addEventListener('foxie-play-mia',event=>{
  if(activeMia)return
@@ -874,16 +958,11 @@ window.addEventListener('foxie-play-mia',event=>{
  const modal=document.createElement('dialog'), frame=document.createElement('iframe'), exit=document.createElement('button')
  modal.setAttribute('aria-label','Игры · Лисья хитрость')
  modal.style.cssText='padding:0;border:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:#100e17;color:white;overflow:hidden'
- exit.textContent='‹  Вернуться на сайт'
- const wallet=document.createElement('span')
- wallet.textContent='🐾 0 Мяукойнов'
- wallet.style.cssText='float:right;margin-inline:10px;color:#ffd892;pointer-events:none;font-size:12px'
- exit.style.display='flex';exit.style.justifyContent='space-between';exit.style.alignItems='center'
- exit.append(wallet)
+ exit.textContent='‹ На сайт'
  exit.style.cssText='display:block;width:100%;height:calc(38px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);border:0;background:#100e17;color:white;cursor:pointer'
  frame.title='Лисья хитрость'
  frame.style.cssText='display:block;border:0;width:100%;height:calc(100% - 38px - env(safe-area-inset-top))'
- frame.src='/games/mia-42/#'+uid
+ frame.src='/games/mia-42/?v=clean42c#'+uid
  exit.onclick=()=>modal.close()
  const movie=document.querySelector('#foxie-zero-world:not([hidden]) video'),resume=movie&&!movie.paused
  if(resume)movie.pause()
@@ -897,7 +976,13 @@ window.addEventListener('foxie-play-mia',event=>{
   if(resume&&movie.isConnected)movie.play().catch(()=>{})
   event.detail?.focus?.()
  }
- modal.append(exit,frame);document.body.append(modal);activeMia=modal;modal.showModal()
+ const line=document.createElement('div'),meter=document.createElement('button'),wallet=document.createElement('span')
+ line.style.cssText='display:flex;align-items:center;gap:6px;color:#ffda98;font-size:11px;padding-right:6px'
+ exit.style.width='auto';exit.style.flexShrink='0';exit.style.fontSize='12px'
+ meter.dataset.series42='';meter.textContent='Альбом';meter.onclick=()=>showRewards(document)
+ meter.style.cssText='flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:white;font-size:12px'
+ wallet.dataset.meow='';line.append(exit,meter,wallet)
+ modal.append(line,frame);document.body.append(modal);activeMia=modal;modal.showModal()
  history.pushState({mia:state},'',location.href)
 })
 
