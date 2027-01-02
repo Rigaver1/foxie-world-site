@@ -16,7 +16,7 @@ button{border:0;border-radius:28px;padding:15px 20px;font:inherit;font-weight:65
  <path fill="#000000" d="M15 17l3 13 6-7zm34 0-3 13-6-7zM20 33q7-1 9 5-6 2-9-5zm24 0q-7-1-9 5 6 2 9-5zM28 45q4-3 8 0l-4 4z"/>
 </svg>
 <section hidden role="alert"><h1>Включите VPN</h1><p>Не удалось подключиться к серверу.</p>
-<button>Повторить подключение</button></section>
+<button>Повторить запрос</button></section>
 <noscript>Для загрузки сайта включите JavaScript.</noscript></main>
 <textarea hidden id="site-source"><!doctype html><html lang="ru"><head><meta charset="utf-8">
 <link rel="preconnect" href="https://msrbkztfdemgntujpygh.supabase.co" crossorigin>
@@ -266,7 +266,57 @@ function foxHome711Heroes(){const images=["https://storage.yandexcloud.net/miafa
 <script defer src="./app/core/mia.js?v=rank270102"></script>
 <script defer src="./app/core/art-protect.js?v=protect8"></script>
 <script defer src="./app/core/noir.js?v=perf6"></script>
-</head><body><div id="foxie-startup" role="status" aria-label="Загрузка FOXIE"><svg aria-hidden="true" focusable="false" viewBox="0 0 64 64">
+</head><body><script>
+(()=>{
+ if(location.origin!=='https://miafan.ru'||self!==top)return;
+ function saved(){
+  try{
+   if(navigator.locks?.request&amp;&amp;typeof crypto.randomUUID==='function'){
+    const row=JSON.parse(localStorage.getItem('foxie.auth.browser.v1'));
+    if(typeof row?.id==='string'&amp;&amp;typeof row.refresh==='string')return !!row.refresh;
+   }
+  }catch{}
+  try{return !!sessionStorage.getItem('foxie.auth.tab.v1')}catch{return true}
+ }
+ const gate=document.createElement('div'),root=gate.attachShadow({mode:'closed'});
+ root.innerHTML=`<style>:host{position:fixed;inset:0;z-index:2147483647;background:black;color:white;display:grid;place-items:center;text-align:center;font:16px system-ui}svg{width:90px}section{margin:20px}button{padding:14px 22px;border-radius:28px;font:inherit;cursor:pointer}</style><main aria-label="Загрузка FOXIE">
+<svg aria-hidden="true" focusable="false" viewBox="0 0 64 64">
+ <path fill="currentColor" d="M9 10l15 10a24 24 0 0 1 16 0L55 10l-2 23c-3 15-13 18-21 23C24 51 14 48 11 33z"/>
+ <path fill="#000000" d="M15 17l3 13 6-7zm34 0-3 13-6-7zM20 33q7-1 9 5-6 2-9-5zm24 0q-7-1-9 5 6 2 9-5zM28 45q4-3 8 0l-4 4z"/>
+</svg>
+<section hidden role="alert"><h1>Включите VPN</h1><p>Не удалось загрузить профиль. Проверьте соединение и повторите запрос.</p>
+<button>Повторить запрос</button></section>
+</main>`;
+ const panel=root.querySelector('section'),button=root.querySelector('button');
+ let attempt=0;
+ function check(){
+  const id=++attempt;
+  if(!saved()&amp;&amp;!window.foxieAccount?.isSignedIn()){if(gate.isConnected){gate.remove();document.body.inert=false}return;}
+  document.body.inert=true;
+  document.documentElement.appendChild(gate);
+  panel.hidden=true;
+  const timer=setTimeout(fail,5000);
+  function fail(){if(attempt===id)panel.hidden=false}
+  function done(){
+   if(attempt!==id)return;
+   clearTimeout(timer);
+   gate.remove();document.body.inert=false;
+  }
+  async function poll(){
+   if(id!==attempt)return;
+   const account=window.foxieAccount;
+   if(account?.isSignedIn()){
+    try{await account.profileCard('read');done()}catch{fail()}
+   }else if(account&amp;&amp;!saved())done();
+   else setTimeout(poll,150);
+  }
+  poll();
+ }
+ button.onclick=()=>{window.dispatchEvent(new Event('online'));check()};
+ check();
+ window.addEventListener('pageshow',event=>{if(event.persisted)check()});
+})();
+</script><div id="foxie-startup" role="status" aria-label="Загрузка FOXIE"><svg aria-hidden="true" focusable="false" viewBox="0 0 64 64">
  <path fill="currentColor" d="M9 10l15 10a24 24 0 0 1 16 0L55 10l-2 23c-3 15-13 18-21 23C24 51 14 48 11 33z"/>
  <path fill="#000000" d="M15 17l3 13 6-7zm34 0-3 13-6-7zM20 33q7-1 9 5-6 2-9-5zm24 0q-7-1-9 5 6 2 9-5zM28 45q4-3 8 0l-4 4z"/>
 </svg></div><script>(()=>{
