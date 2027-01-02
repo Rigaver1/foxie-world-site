@@ -354,7 +354,7 @@ function frameCover(a){
  if(a.tier>0)return `<span class="pack-cover"><img alt="" data-pack-allowed="${a.id}"></span>`;
  return cover({path:a.shot,x:50,y:50});
 }
-const safePath=s=>typeof s==='string'&&/^asset\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/(?:image|teaser|cover|cover-soft)$/.test(s)?endpoint+s:'';
+const safePath=s=>typeof s==='string'&&/^asset\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/(?:image|teaser|cover|cover-soft)$/.test(s)?(window.foxiePublicPacks?.asset(s)||endpoint+s):'';
 const teaserPath=s=>typeof s==='string'&&/\/(teaser|cover-soft)$/.test(s)?safePath(s):'';
 function lockedPackCover(v,pack){
  if(!v?.path||pack?.allows!==false)return v;
@@ -524,7 +524,7 @@ window.foxieGalleryPacks=Object.freeze({
  },
  async viewerPack(id){
   if(!idOK(id))throw Error('Коллекция недоступна.');
-  const p=await call('detail/'+id);
+  const p=window.foxiePublicPacks?.detail(id)||await call('detail/'+id);
   const slides=Array.isArray(p.entries)&&p.entries.length?p.entries:projection(p);
   return {detail:p,slides};
  },
@@ -570,7 +570,7 @@ function refresh(force=false){
  if(job){if(force)reloadQueued=true;return;}
  if(!force&&Date.now()-stamp<30000)return;stamp=Date.now();
  const active=heartAccount,revision=heartRevision;
- job=call('list').then(r=>{
+ job=(async()=>await window.foxiePublicPacks?.list()||call('list'))().then(r=>{
   if(reloadQueued||active!==heartAccount)return;
   if(revision!==heartRevision){reloadQueued=true;return;}
   if(!Array.isArray(r.items))throw Error('catalog');

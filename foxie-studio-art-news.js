@@ -467,7 +467,8 @@ async function livingFeed(cursor=null){
 }
 async function publicDetail(id){
  if(!enabled||!idOK(id))throw new Error('Invalid Studio artwork');
- return publicArtLabel(await publicJSON('artworks/'+id));
+ const row=mirrorPhoto(id)&&Object.values(catalog.pages).flatMap(p=>p.items||[]).find(a=>a.artId===id&&a.access==='free');
+ return publicArtLabel(row||await publicJSON('artworks/'+id));
 }
 async function publicList(mode,cursor=null){
  if(!enabled||!['gallery','feed'].includes(mode)||(cursor!==null&&(typeof cursor!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(cursor))))throw new Error('Invalid Studio catalogue request');
@@ -943,6 +944,11 @@ function publicArtNode(row,small=false){
 }
 const hdSeen=new WeakSet(), hdLoading=new Map(), hdObjectURLs=new Map();
 const hdSelector='#fsap-view .fsap-public-item .fsap-figure>img, dialog.fm3-dialog[open] .fm3-stage>img';
+window.foxiePublicPacks=Object.freeze({
+ asset:mirrorPhoto,
+ async list(){await mirrorPage('studio-art-health');return catalog?.packs?structuredClone(catalog.packs):null},
+ detail(id){const d=catalog?.details?.[id];return d?structuredClone(d):null}
+});
 function syncPublicHd(){
  if(!viewerHdEnabled)return;
  for(const [img,controller] of hdLoading)if(!img.isConnected||!img.matches(hdSelector))controller.abort();
@@ -950,7 +956,7 @@ function syncPublicHd(){
  for(const img of document.querySelectorAll(hdSelector)){
   if(hdSeen.has(img))continue;
   const src=img.getAttribute('src')||'', id=src.startsWith(mirrorBase+'catalog/')?Object.keys(catalog?.photos||{}).find(k=>mirrorPhoto(k)===src):src.split('/').at(-2);
-  if(!idOK(id)||src!==publicPreviewURL(id))continue;
+  if(mirrorPhoto(id)||!idOK(id)||src!==publicPreviewURL(id))continue;
   hdSeen.add(img);const controller=new AbortController();hdLoading.set(img,controller);
   void (async()=>{
    let local='';

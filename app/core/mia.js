@@ -92,7 +92,7 @@ function previewArt(id){return ART+id+'/preview';}
 function packAsset(path){
   if(!path)return '';
   if(/^(https?:|blob:)/.test(path))return path;
-  return PACK+String(path).replace(/^\//,'');
+  return window.foxiePublicPacks?.asset(path)||PACK+String(path).replace(/^\//,'');
 }
 function feedRow(a){
   const posts=window.foxieLivingFeedServer?.posts?.()||[];
@@ -165,11 +165,7 @@ function videoPoster(row){
 async function framesForPack(packId,detail){
   const entries=Array.isArray(detail.entries)?detail.entries:[];
   const byId=new Map(entries.map(slide=>[slide.id,slide]));
-  let videos=[];
-  if((detail.videoCount||detail.videoSlots?.length)&&window.foxieVideo?.collectionSlides){
-    try{videos=await window.foxieVideo.collectionSlides(packId);}catch{videos=[];}
-  }
-  const videoById=new Map(videos.map(row=>[row.id,row]));
+  let videos;
   const order=Array.isArray(detail.timeline)&&detail.timeline.length?detail.timeline:[
     ...entries.map(slide=>({type:'art',id:slide.id})),
     ...(detail.videoSlots||[]).map(slot=>({type:'video',id:slot.id}))
@@ -181,15 +177,18 @@ async function framesForPack(packId,detail){
     if(seen.has(key))continue;
     seen.add(key);
     if(ref.type==='video'){
-      const row=videoById.get(ref.id)||(detail.videoSlots||[]).find(slot=>slot.id===ref.id);
-      if(!row)continue;
-      const locked=row.access!=='free'&&S.rank<3;
-      const poster=videoPoster(row);
-      let url=poster,video=false;
-      if(!locked){
-        try{const play=await videoPlayUrl(row);if(play){url=play;video=true;}}catch{}
-      }
-      frames.push({url,locked,tier:locked?3:0,video,poster});
+      const poster=videoPoster(ref);
+      const frame={url:poster,poster,video:false,locked:false,tier:0};
+      frame.resolve=async()=>{
+        videos??=window.foxieVideo.collectionSlides(packId);
+        const row=(await videos).find(v=>v.id===ref.id);
+        if(!row)throw Error('video');
+        const locked=row.access!=='free'&&S.rank<3;
+        const url=locked?videoPoster(row):await videoPlayUrl(row);
+        if(!url)throw Error('video');
+        return {url,locked,tier:locked?3:0,video:!locked};
+      };
+      frames.push(frame);
       continue;
     }
     const slide=byId.get(ref.id);
@@ -197,9 +196,11 @@ async function framesForPack(packId,detail){
     const tier=tierNum(slide.tier)||0;
     const locked=!canOpen(tier);
     let url='';
-    if(locked)url=packAsset(teaserShot(slide.shot));
+    if(locked)url=packAsset(teaserShot(slide.shot))||packAsset(detail.covers?.gallery?.path);
     else if(tier>0||slide.allowed===false){
-      try{url=await entitledPackUrl(packId,slide);}catch{url=packAsset(slide.shot&&!/\/teaser$/.test(slide.shot)?slide.shot:teaserShot(slide.shot));}
+      url=packAsset(teaserShot(slide.shot))||packAsset(detail.covers?.gallery?.path);
+      frames.push({url,poster:url,tier,video:false,locked:false,resolve:async()=>({url:await entitledPackUrl(packId,slide)})});
+      continue;
     }else url=packAsset(slide.shot);
     frames.push({url,locked:locked||(!url&&locked),tier,video:false,poster:url});
   }
@@ -210,7 +211,7 @@ async function framesForPack(packId,detail){
 }
 async function ensurePack(packId){
   const cacheKey=packId+'@'+S.rank+'@'+(window.foxieAccount?.isSignedIn?.()===true?'1':'0');
-  let detail=packCache.get(cacheKey);
+  let detail=window.foxiePublicPacks?.detail(packId)||packCache.get(cacheKey);
   if(!detail){
     const req=window.foxieAccount?.galleryPackRequest;
     const res=req?await req('detail/'+packId):await fetch(PACK+'detail/'+packId,{headers:{Accept:'application/json'},credentials:'omit',cache:'no-store'});
@@ -251,7 +252,7 @@ function frameLocked(post,i){
 async function clearArtUrl(a){
   if(!a?.studioArtId)return a?.preview||a?.image||'';
   if(!canOpen(artTier(a)))return teaserArt(a.studioArtId);
-  if(!artLocked(a))return a.preview||previewArt(a.studioArtId);
+  if(!artLocked(a))return window.foxieStudioPublic?.previewURL(a.studioArtId)||a.preview||previewArt(a.studioArtId);
   return rememberBlob(a.studioArtId,()=>window.foxieAccount.clubPreview(a.studioArtId,false));
 }
 async function loadImgs(id){
@@ -360,7 +361,7 @@ function clearHistory(){
   history.replaceState(history.state,'',url.pathname+url.search+url.hash);
 }
 async function openFromBrowseReady(start,items){
-  await ensureRank();
+  preparePublicRank();
   return openFromBrowseNow(start,items);
 }
 function openFromBrowse(start,items){
@@ -384,8 +385,14 @@ function openFromBrowseNow(start,items){
   if(pack)void ensurePack(pack.fox.pack.id).then(()=>{if(window.MiaViewer?.isOpen())window.MiaViewer.reload?.();});
   return true;
 }
+function preparePublicRank(){
+ refreshRank();
+ const rank=S.rank;
+ void ensureRank().then(next=>{if(next!==rank&&window.MiaViewer?.isOpen())void refreshAccess()});
+}
 async function openPack(id,items){
-  await ensureRank();
+  preparePublicRank();
+  if(!window.foxiePublicPacks?.detail(id))await window.foxiePublicPacks?.list();
   const list=(items&&items.length)?items:sequenceItems();
   if(list?.length){
     browseItems=list;
@@ -399,8 +406,8 @@ async function openPack(id,items){
     void hydrateThumbs(posts);
     return true;
   }
-  let listed=[];
-  try{
+  let listed=(await window.foxiePublicPacks?.list())?.items||[];
+  if(!listed.length)try{
     const res=await fetch(PACK+'list',{headers:{Accept:'application/json'},credentials:'omit',cache:'no-store'});
     if(res.ok)listed=(await res.json()).items||[];
   }catch{}
@@ -844,6 +851,18 @@ function show(k, slow) {
   center(el("strip"), el("strip").children[i], RM ? "auto" : "smooth");
   paintLock(post, i);
   window.foxieMiaSession?.moved(post, i);
+  if(frame?.resolve){
+    el("load").textContent="Загрузка…";el("load").classList.add("on");
+    frame.resolve().then(result=>{
+      if(tok!==loadTok||st.post!==post)return;
+      Object.assign(frame,result,{resolve:null});st.imgs[i]=frame.url;show(i,slow);
+    }).catch(()=>{
+      if(tok!==loadTok||st.post!==post)return;
+      el("load").innerHTML='<button type="button">Повторить загрузку</button>';
+      el("load").firstChild.onclick=()=>show(i,slow);
+    });
+    return;
+  }
   const im = vid ? document.createElement("video") : new Image();
   if (vid) { Object.assign(im, { muted: vMuted, playsInline: true, loop: true, preload: "auto", poster: frame?.poster || poster(post, i) }); im.setAttribute("playsinline", ""); im.src = url; }
   else im.src = url;
