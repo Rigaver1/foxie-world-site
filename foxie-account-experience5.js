@@ -875,6 +875,8 @@ async function rewardRPC(name,body={}){
  return value;
 }
 function rewardUI(){
+ const mc=activeMia?.querySelector('iframe')?.contentDocument?.querySelector('[data-mc42]')
+ if(mc)mc.textContent=String(rewards?.balance??'—')
  const signed=isSignedIn();
  for(const el of document.querySelectorAll('[data-meow]')){
   const value='🐾 '+(rewards?.balance??(signed?'—':0))+' Мяукойнов';
@@ -955,15 +957,16 @@ window.addEventListener('foxie-play-mia',event=>{
  const part=current.token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')
  const uid=JSON.parse(atob(part)).sub
  if(!/^[a-f0-9-]{36}$/i.test(uid))return
- const modal=document.createElement('dialog'), frame=document.createElement('iframe'), exit=document.createElement('button')
+ const modal=document.createElement('dialog'), frame=document.createElement('iframe')
  modal.setAttribute('aria-label','Игры · Лисья хитрость')
  modal.style.cssText='padding:0;border:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:#100e17;color:white;overflow:hidden'
- exit.textContent='‹ На сайт'
- exit.style.cssText='display:block;width:100%;height:calc(38px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);border:0;background:#100e17;color:white;cursor:pointer'
  frame.title='Лисья хитрость'
- frame.style.cssText='display:block;border:0;width:100%;height:calc(100% - 38px - env(safe-area-inset-top))'
- frame.src='/games/mia-42/?v=clean42c#'+uid
- exit.onclick=()=>modal.close()
+ frame.style.cssText='display:block;border:0;width:100%;height:100%;max-height:none;max-width:none'
+ frame.src='/games/mia-42/?v=coin42d#'+uid
+ frame.onload=rewardUI
+ const lock=document.createElement('style')
+ lock.textContent='html:has(dialog[open].miaFull42),html:has(dialog[open].miaFull42) body{overflow:hidden!important;overscroll-behavior:none}dialog.miaFull42[open]{position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;margin:0!important;box-sizing:border-box!important}'
+ modal.className='miaFull42';document.head.append(lock)
  const movie=document.querySelector('#foxie-zero-world:not([hidden]) video'),resume=movie&&!movie.paused
  if(resume)movie.pause()
  const back=()=>modal.close()
@@ -971,18 +974,12 @@ window.addEventListener('foxie-play-mia',event=>{
  window.addEventListener('popstate',back,{once:true})
  modal.onclose=()=>{
   window.removeEventListener('popstate',back)
-  modal.remove();activeMia=null
+  lock.remove();modal.remove();activeMia=null
   if(history.state?.mia===state)history.back()
   if(resume&&movie.isConnected)movie.play().catch(()=>{})
   event.detail?.focus?.()
  }
- const line=document.createElement('div'),meter=document.createElement('button'),wallet=document.createElement('span')
- line.style.cssText='display:flex;align-items:center;gap:6px;color:#ffda98;font-size:11px;padding-right:6px'
- exit.style.width='auto';exit.style.flexShrink='0';exit.style.fontSize='12px'
- meter.dataset.series42='';meter.textContent='Альбом';meter.onclick=()=>showRewards(document)
- meter.style.cssText='flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:white;font-size:12px'
- wallet.dataset.meow='';line.append(exit,meter,wallet)
- modal.append(line,frame);document.body.append(modal);activeMia=modal;modal.showModal()
+ modal.append(frame);document.body.append(modal);activeMia=modal;modal.showModal()
  history.pushState({mia:state},'',location.href)
 })
 

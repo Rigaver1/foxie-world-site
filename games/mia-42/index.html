@@ -3,7 +3,19 @@ const miaStorage=(()=>{
  const id=location.hash.slice(1),prefix='foxie.mia42.'+(/^[a-f0-9-]{36}$/i.test(id)?id:'guest')+'.';
  return {getItem:k=>localStorage.getItem(prefix+k),setItem:(k,v)=>localStorage.setItem(prefix+k,v),removeItem:k=>localStorage.removeItem(prefix+k)}
 })();
-</script><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="assets/283ff1155a399c25.svg"><style>#midnight#midnight .mast .post41,#midnight#midnight [data-act=eye],#midnight#midnight .story,#midnight#midnight .shortcuts,#midnight#midnight .dock [data-act=goal],#midnight#midnight .dock [data-act=box]{display:none!important}
+</script><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="assets/283ff1155a399c25.svg"><style>
+#midnight .mast .mc42{display:flex;align-items:center;gap:.45em;color:#ffdf9b;font-weight:650;padding:0 1em;white-space:nowrap;line-height:1.1;border-right:1px solid #ffffff42}
+#midnight .mast .mc42 svg{width:1.65em;height:1.65em}
+#midnight .mc42 b{color:#fff1cd;font-variant-numeric:tabular-nums}
+#midnight .mast .siteReturn{width:auto;gap:.25em;padding:0 .85em 0 .5em;border-radius:40px;color:#ffdfac}
+#midnight .mast .siteReturn svg{width:1.25em}
+#midnight .balance button:nth-child(2) svg{transform:rotate(-25deg);color:#ffb8a5}
+#midnight [data-series42]{text-align:center;color:#ffdfa6;overflow-wrap:anywhere}
+#midnight [data-series42]:empty{display:none}
+@media(max-width:900px){#midnight .mast .siteReturn span{display:none}#midnight .mast .siteReturn{padding:0;width:auto}#midnight .mast .mc42{font-size:clamp(10px,2.7vw,14px);padding:0 .55em;gap:.3em}}
+@media(max-width:600px){#midnight#midnight .mast .wordmark{font-size:0!important}#midnight#midnight .wordmark i{font-size:15px!important}#midnight#midnight .mast{gap:4px!important}#midnight#midnight .mast .balance button{padding-inline:4px!important;gap:3px!important;min-width:0!important;font-size:11px!important}}
+@media(max-width:370px){#midnight#midnight .wordmark i{display:none}#midnight .mast .mc42{padding:0 3px}}
+#midnight#midnight .mast .post41,#midnight#midnight [data-act=eye],#midnight#midnight .story,#midnight#midnight .shortcuts,#midnight#midnight .dock [data-act=goal],#midnight#midnight .dock [data-act=box]{display:none!important}
 #midnight#midnight .dock button{flex:1 1 0!important;min-width:0!important}
 #midnight#midnight .dock [data-act=profile]{flex-grow:1.25!important}
 </style><style>@layer velvet;</style><title>FOXIE 4.2 RC7 · Лисья хитрость</title><style>
@@ -3459,7 +3471,7 @@ const club42=(()=>{
 const studio42=(()=>{
  let api;try{api=parent.foxieRewards}catch{}
  let state=null, task=Promise.resolve(), ticket=null, previous='';
- const badge=()=>parent.document.querySelector('[data-series42]');
+ const badge=()=>document.querySelector('[data-series42]');
  function note(s){if(api&&badge())badge().textContent=s}
  function paint(){
   const a=state?.pool.find(a=>a.id===state.target);
@@ -12229,8 +12241,8 @@ hub.id='midnight'
 hub.innerHTML=`
  <div class="lamps"></div><div class="veil"></div><canvas aria-hidden="true"></canvas>
  <div class="mast">
- <div class="wordmark"><i></i>FOXIE</div>
- <div class="balance"><button data-act="box" title="Билеты · Сейф">${icon('tickets')}<span id="tickets30"></span></button><button data-act="box" title="Монеты · Сейф">${icon('coin')}<span id="coins30"></span></button></div>
+ <button type="button" class="siteReturn" aria-label="На сайт"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 5l-7 7 7 7"/></svg><span>На сайт</span></button><div class="wordmark"><i></i>FOXIE</div>
+ <div class="balance"><div class="mc42"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="mcGold" x2=".65" y2="1"><stop stop-color="#fff5cf"/><stop offset=".48" stop-color="#ffd57f"/><stop offset=".76" stop-color="#c77a2c"/><stop offset="1" stop-color="#ffe3a4"/></linearGradient></defs><circle cx="20" cy="20" r="19" fill="url(#mcGold)"/><circle cx="20" cy="20" r="16" fill="#562817" stroke="#9e571f"/><g fill="url(#mcGold)"><ellipse cx="10.6" cy="17.8" rx="2.6" ry="3.6" transform="rotate(-25 10.6 17.8)"/><ellipse cx="16.6" cy="12.7" rx="2.7" ry="3.9"/><ellipse cx="23.4" cy="12.7" rx="2.7" ry="3.9"/><ellipse cx="29.4" cy="17.8" rx="2.6" ry="3.6" transform="rotate(25 29.4 17.8)"/><path d="M20 18c-3 0-9 6-9 9.5 0 5.7 6 2 9 2s9 3.7 9-2C29 24 23 18 20 18"/></g></svg><span>MeowCoin</span><b data-mc42>0</b></div><button data-act="box" title="Билеты · Сейф">${icon('tickets')}<span id="tickets30"></span></button><button data-act="box" title="Монеты · Сейф">${icon('coin')}<span id="coins30"></span></button></div>
  <button data-act="eye" aria-label="Скрыть интерфейс">${icon('eye')}</button>
  <button data-act="sound" aria-label="Звук"></button>
  <button data-act="settings" aria-label="Настройки">${icon('options')}</button>
@@ -12238,7 +12250,7 @@ hub.innerHTML=`
  <div class="modes">
  <div class="mastTitle"><span><i></i>В гостях у Мии<i></i></span><h1>Лисья хитрость</h1></div>
  <button data-act="duel" class="duel"><i class="fan"><i></i><i></i><i></i></i><span><b>Дуэль с Мией</b><em></em></span>${icon('arrow')}</button>
- <button data-act="story" class="story"><span><em></em><b>Пропавший туз</b></span>${icon('next')}<i></i></button>
+ <small data-series42></small><button data-act="story" class="story"><span><em></em><b>Пропавший туз</b></span>${icon('next')}<i></i></button>
  <div class="shortcuts">
  <button data-act="sense">${icon('fox')}<span>Лисье чутьё<em></em></span></button>
  <button data-act="day">${icon('sun')}<span>Загадка дня<em></em></span></button>
@@ -12246,7 +12258,7 @@ hub.innerHTML=`
  </div>
  <button data-act="fresh">Начать новый матч</button>
  </div>
- <button class="miaTalk" data-act="chat"><span>Мия ${icon('chat')}</span><b></b></button>
+
  <div class="dock">
  <button data-act="profile"><i></i><span>Профиль<em></em><u></u></span></button>
  ${['goal','album','box','award','help'].map((k,i)=>'<button data-act="'+k+'">'+icon(k)+['Задания','Коллекция','Сейф','Достижения','Правила'][i]+'</button>').join('')}
@@ -12274,10 +12286,7 @@ let activated=false
 function gesture(name){
  if(!reduced&&!intro.hidden&&motion81.settled97())motion81.add(source92(name),40,name)
 }
-const visit=document.createElement('button')
-visit.className='visit';visit.setAttribute('aria-label','Поговорить с Мией')
-visit.onclick=()=>$('.miaTalk').click()
-hub.prepend(visit)
+hub.querySelector('.siteReturn').onclick=()=>{if(window.frameElement?.closest('dialog'))window.frameElement.closest('dialog').close();else location.href='/'}
 let visits=0
 setInterval(()=>{
  if(!document.hidden&&!intro.hidden&&!document.querySelector('dialog[open]')&&!hub.classList.contains('thinking')){
@@ -12310,7 +12319,7 @@ full.onclick=async()=>{try{if(document.fullscreenElement)await document.exitFull
 document.addEventListener('fullscreenchange',()=>full.textContent=document.fullscreenElement?'Выйти из полного экрана':'На весь экран')
 const action={
  profile:()=>$('#level98').click(),day:()=>{action.story();$('#case21 .daily').click()},run:()=>{action.story();$('#case21 .endless').click()},
- sense:()=>intuition(),chat:()=>$('#quote98').click(),duel:()=>$('#start').click(),story:()=>$('#caseLink').click(),fresh:()=>$('#freshMatch')?.click(),
+ sense:()=>intuition(),duel:()=>$('#start').click(),story:()=>$('#caseLink').click(),fresh:()=>$('#freshMatch')?.click(),
  goal:()=>nav[1].click(),box:()=>nav[0].click(),album:()=>nav[2].click(),award:()=>nav[3].click(),help:()=>nav[4].click(),
  sound:()=>$('#mute82').click(),settings:()=>pref.showModal(),eye:()=>hub.classList.toggle('clean')
 }
@@ -12331,12 +12340,8 @@ function refresh(){
  const greet=recent?.feats?.includes('catchLie')?'В прошлый раз ты поймал меня на лжи. А сейчас?':
  recent?.feats?.includes('hit')?'С первой попытки… До сих пор не верю. Реванш?':
  recent?.win?'Твоя взяла. Дашь мне отыграться?':recent?'Ещё одну? Я даже подскажу. Если поверишь…':'Я спрячу карту. Поймаешь меня на лжи?'
- set('.miaTalk b',club42.greeting?.(D98)||($('#freshMatch')?$('#quote98').textContent:greet))
- const freshScene=!!club42.ready?.(D98)
- const talk=hub.querySelector('.miaTalk')
- talk.classList.toggle('hasScene42',freshScene)
- talk.querySelector('span').firstChild.nodeValue=freshScene?'МИЯ · НОВЫЙ РАЗГОВОР ':'Мия '
- talk.setAttribute('aria-label',(freshScene?'Новый разговор с Мией. ':'Поговорить с Мией. ')+talk.querySelector('b').textContent)
+
+
  set('[data-act=sense] em',D98.instinct?.games?'Рекорд · '+D98.instinct.best+'/5':'Верю / не верю')
  hub.style.setProperty('--fan',D98.skin63?art63(D98.skin63):'var(--originalBack)')
  const sub=$('#start small')?.textContent||'Пять карт · Две попытки'
