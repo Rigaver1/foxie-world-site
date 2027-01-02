@@ -179,13 +179,6 @@
   function fx44BookmarkChapter(id){
     commitV4(()=>{S.mrBookmarks??={};if(S.mrBookmarks[id]!=null)delete S.mrBookmarks[id];else S.mrBookmarks[id]=S.progress[id]??0;}).then(ok=>{if(ok){render(false);toast(S.mrBookmarks?.[id]!=null?'Закладка сохранена':'Закладка удалена')}});
   }
-  function fx44HomeResume(){
-    if(foxDesktop())return foxHomeResumeCard();
-    const started=S.chapters.filter(c=>S.progress[c.id]!=null&&!c.archived&&!fx44IsFuture(c)).sort((a,b)=>(Number(S.readingState?.[b.id]?.updatedAt)||0)-(Number(S.readingState?.[a.id]?.updatedAt)||0));
-    const c=started[0],start=S.chapters.find(x=>!x.archived&&!fx44IsFuture(x)&&access(x))||S.chapters.find(x=>!x.archived&&!fx44IsFuture(x)&&mrLimit(x)>0)||S.chapters.find(x=>!fx44IsFuture(x));
-    if(c){const page=Math.min((S.progress[c.id]||0)+1,c.pages.length),pct=Math.round(page/Math.max(1,c.pages.length)*100),bookmarked=S.mrBookmarks?.[c.id]!=null;return `<div class="fx44-personal-card"><div class="fx44-personal-cover">${img(foxDesktop()?foxMangaChapterCover(c):c.image,c.title)}</div><div class="fx44-personal-copy"><span class="kicker">ВАША БИБЛИОТЕКА</span><h3>${esc(c.title)}</h3><p>Продолжить с страницы ${page}</p><div class="fx44-progress"><span style="width:${pct}%"></span></div><small>${page} / ${c.pages.length} страниц · ${pct}%</small></div><div class="fx44-personal-actions"><button class="fx44-bookmark ${bookmarked?'on':''}" onclick="fx44BookmarkChapter('${c.id}')" aria-label="Закладка">${I('bookmark')}</button><button class="btn" onclick="openChapter('${c.id}')">${I('book')} Продолжить →</button></div></div>`;}
-    return `<div class="fx44-personal-card fx44-personal-empty"><div class="fx44-personal-cover">${img(start&&foxDesktop()?foxMangaChapterCover(start):start?.image||A.manga,'Мир лисичек')}</div><div class="fx44-personal-copy"><span class="kicker">ВАША БИБЛИОТЕКА</span><h3>Начните свою первую историю</h3><p>Ваш прогресс чтения будет сохранён в этом браузере, если доступно постоянное хранилище.</p></div><div class="fx44-personal-actions"><button class="btn" onclick="${start?`openChapter('${start.id}',0)`:`go('manga')`}">${I('book')} ${start?(access(start)?'Читать бесплатно':'Читать фрагмент'):'Открыть мангу'} →</button></div></div>`;
-  }
 
 
   // Gallery filters: purchased is a real access filter, separate from favorites and premium.

@@ -1674,14 +1674,8 @@ mrSaveProgress=function() {
   foxReaderFlushTimer=setTimeout(foxReaderFlush,250);
 };
 mrClose=function(back=true) {
-  const home=foxDesktop()&&MR?.origin==='home'&&route()==='home';
-  const saving=foxDesktop()?foxReaderFlush():null;
-  const result=foxReaderLegacyClose(back);
-  if(home&&!MR&&typeof foxHomeRefreshResume==='function'){
-    foxHomeRefreshResume();
-    saving.then(ok=>{if(ok&&!MR&&route()==='home')foxHomeRefreshResume();});
-  }
-  return result;
+  if(foxDesktop())foxReaderFlush();
+  return foxReaderLegacyClose(back);
 };
 function foxReaderRefreshRights() {
   if(!foxDesktop()||!MR||foxReaderInStudio())return false;
@@ -3468,191 +3462,6 @@ async function foxReaderShare(){
   mr.querySelector('[data-reader-share]')?.select();
 }
 
-/* Desktop Home reading path. Keep both canonical Hero actions and use real
- * chapter/access data for the guest, return and Studio recommendation cards. */
-const foxHomePublishedChapter=chapter=>!!chapter&&recordKind(chapter)==='chapters'&&foxPublic(chapter)&&
-  Array.isArray(chapter.pages)&&chapter.pages.length>0;
-const foxHomeFeaturedId=()=>typeof S.homeFeaturedChapter==='string'?S.homeFeaturedChapter:'';
-function foxHomeRecommendation(fallback){
-  if(foxPublicServerOnly)return null;
-  const chosen=byId(foxHomeFeaturedId());
-  return foxHomePublishedChapter(chosen)?chosen:foxHomePublishedChapter(fallback)?fallback:null;
-}
-function foxHomeGuestChapter(){
-  if(foxPublicServerOnly)return null;
-  const published=S.chapters.filter(foxHomePublishedChapter);
-  const free=c=>foxEntitlement(c).basis==='free';
-  const featured=byId(foxHomeFeaturedId());
-  if(foxHomePublishedChapter(featured)&&free(featured))return featured;
-  return published.find(free)||published.find(c=>foxEntitlement(c).pageLimit>0&&!foxEntitlement(c).unlocked)||null;
-}
-function foxHomeReadAction(id,start=false){
-  const live=byId(id), saved=foxLicensedRecord(id,live);
-  if(!foxDesktop()||!foxReaderCanOpen(saved)||(!foxHomePublishedChapter(live)&&!isOwned(id))||
-      !Array.isArray(saved.pages)||!saved.pages.length){go('manga');return;}
-  if(start){openReader(id,0,'home');return;}
-  openReader(id,undefined,'home');
-}
-function foxHomeResumeCard(){
-  const rows=foxMangaReadingRows().filter(row=>!row.finished);
-  // Legacy entries can have a timestamp before the split-track mode existed.
-  const lastSeen=row=>Math.max(Number(row.at)||0,Number(foxReaderRepository.last(row.chapter.id)?.updatedAt)||0);
-  const current=rows.sort((a,b)=>lastSeen(b)-lastSeen(a))[0];
-  const c=current?.chapter, rights=c&&foxEntitlement(c);
-  if(c&&rights&&Array.isArray(c.pages)&&c.pages.length){
-    const canResume=rights.pageLimit>0;
-    const preview=!rights.unlocked;
-    const id=esc(c.id), title=esc(c.title), modes=preview?'preview':'full';
-    const track=foxReaderProgressAt(c.id,modes), old=foxReaderRepository.index(c.id);
-    const ix=track?.pageId?foxReaderFindPage(c,track.pageId,track.index):-1;
-    const raw=ix>=0?ix:track?.index??(!preview||!foxReaderHistoricalClubPosition(c)&&foxReaderRepository.last(c.id)?.mode!=='full'?old:0)??0;
-    const page=Math.min(Math.max(raw+1,1),rights.pageLimit);
-    const pct=Math.round(page/Math.max(1,rights.pageLimit)*100), bookmarked=foxReaderRepository.legacyBookmark(c.id)!=null;
-    return `<div class="fx44-personal-card"><div class="fx44-personal-cover">${img(foxMangaChapterCover(c),c.title)}</div>
-      <div class="fx44-personal-copy"><span class="kicker">ВАША БИБЛИОТЕКА</span><h3>${title}</h3>
-      ${canResume?`<p>Продолжить со страницы ${page}</p><div class="fx44-progress"><span style="width:${pct}%"></span></div><small>${page} / ${rights.pageLimit} страниц · ${pct}%${preview?' фрагмента':''}</small>`:`<p>${esc(foxMangaAccessLabel(c))}</p>`}</div>
-      <div class="fx44-personal-actions"><button class="fx44-bookmark ${bookmarked?'on':''}" onclick="fx44BookmarkChapter('${id}')" aria-label="Закладка" aria-pressed="${bookmarked}">${I('bookmark')}</button>
-      <button class="btn" data-home-chapter="${id}" onclick="foxHomeReadAction(this.dataset.homeChapter)">${I('book')} ${canResume?'Продолжить':'Открыть главу'} →</button></div></div>`;
-  }
-  const start=foxHomeGuestChapter();
-  const label=start?(foxEntitlement(start).basis==='free'?'Читать бесплатно':'Читать фрагмент'):'Открыть мангу';
-  return `<div class="fx44-personal-card fx44-personal-empty"><div class="fx44-personal-cover">${start?img(foxMangaChapterCover(start),start.title):img(A.manga,'Мир лисичек').replace('<img ','<img data-fui-image="home.library" ').replace(/\ssrc="[^"]*"/i,' src="'+foxieAppearanceBlank+'"')}</div>
-    <div class="fx44-personal-copy"><span class="kicker">ВАША БИБЛИОТЕКА</span><h3>${esc(start?.title||'Начните свою первую историю')}</h3>
-    <p>${start?'Позиция сохранится в этом браузере, если хранилище доступно.':'Опубликованные истории доступны в каталоге манги.'}</p></div>
-    <div class="fx44-personal-actions"><button class="btn" data-home-chapter="${esc(start?.id||'')}" onclick="foxHomeReadAction(this.dataset.homeChapter,true)">${I('book')} ${label} →</button></div></div>`;
-}
-function foxHomeFeaturedDescription(chapter){
-  const fallback='Маленькие истории и приключения любимых героинь.';
-  if(!chapter)return fallback;
-  const rights=foxEntitlement(chapter);
-  const description=esc(chapter.spoiler?'Описание содержит спойлеры.':chapter.desc||fallback);
-  if(rights.unlocked)return description;
-  const limit=rights.pageLimit>0?'Доступен бесплатный фрагмент. ':'';
-  const access=rights.basis==='club'?'Доступ по тарифу '+rights.minTier+'.':foxKopecks(chapter.price)>0?'Полная глава: '+money(chapter.price)+'.':'Полная глава пока недоступна.';
-  return description+' <small>'+esc(limit+access)+'</small>';
-}
-function foxHomeFeaturedStudio(){
-  const selected=foxHomeFeaturedId(), candidates=S.chapters.filter(foxHomePublishedChapter);
-  const valid=candidates.some(c=>c.id===selected);
-  return `<section class="panel"><h2>Манга на главной</h2>
-    <form onsubmit="foxHomeSaveFeatured(event)"><label class="field">Рекомендация на главной <select name="chapter">
-      <option value="">Автоматический выбор</option>${candidates.map(c=>`<option value="${esc(c.id)}" ${c.id===selected?'selected':''}>${esc(c.title)}</option>`).join('')}</select></label>
-      <button class="btn" type="submit">Сохранить рекомендацию на главной</button>
-      <p role="status">${selected&&!valid?'Выбранная глава недоступна. На главной работает автоматический выбор.':''}</p>
-    </form></section>`;
-}
-async function foxHomeSaveFeatured(event){
-  event.preventDefault();
-  if(!foxStudioCanEdit()||foxStudioTab!=='Обзор')return;
-  const form=event.currentTarget, id=String(new FormData(form).get('chapter')||'');
-  const status=form.querySelector('[role=status]');
-  if(id&&!foxHomePublishedChapter(byId(id))){status.textContent='Глава больше недоступна.';return;}
-  const ok=await commitV4(()=>{
-    if(id&&!foxHomePublishedChapter(byId(id)))throw Error('Глава больше недоступна');
-    S.homeFeaturedChapter=id;
-    foxStudioAuditAdd('Рекомендация на главной',id||'home',id?(byId(id)?.title||id):'Автоматический выбор');
-  });
-  if(status.isConnected)status.textContent=ok?'Рекомендация сохранена.':'Рекомендация не сохранена.';
-}
-
-/* Home is a four-card preview, distinct from the natural-ratio Feed stream. */
-function foxHomeArtPost(p, category, dateLabel) {
-  const id=esc(p.id), title=esc(p.title), raw=p.publishedAt||p.releaseAt||p.createdAt;
-  // Do not display invented midnight for old records that only have a date.
-  const realTime=(typeof raw==='number'&&raw>=100000000000)||(typeof raw==='string'&&/T\d\d:\d\d/.test(raw));
-  const when=realTime?new Date(raw):null;
-  const time=when&&Number.isFinite(when.getTime())?when.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'';
-  const date=time?`<time datetime="${when.toISOString()}">${dateLabel} · ${time}</time>`:`<span>${dateLabel}</span>`;
-  const liked=S.likes.includes(p.id);
-  return `<article class="card fx44-home-post fox-home-post-art">
-    <button class="cover" onclick="fx44PostOpen('${id}')" aria-label="Открыть материал: ${title}">${img(p.image,p.title)}<span class="tag">${esc(p.type||category)}</span></button>
-    <div class="card-body fox-home-post-strip">
-      <h3><button data-home-post="${id}" onclick="showPost(this.dataset.homePost)">${title}</button></h3>
-      <div class="meta"><span class="fox-home-post-time">${I('calendar')} ${date}</span><button data-home-like data-like="${id}" onclick="like('${id}')" aria-label="Нравится" aria-pressed="${liked}">${I('heart')} ${liked?1:0}</button></div>
-    </div>
-  </article>`;
-}
-
-/* Desktop-only Home entrance. The page is fully painted and interactive even
- * with no animation support. No preload, hidden-first CSS or layout changes. */
-const foxHomeIntro=(()=>{
-  let active=false, played=false, observer=null;
-  const seen=new Set(), running=new Map();
-  const calm=matchMedia('(prefers-reduced-motion: reduce)');
-  const key='foxie-home-intro-v1';
-  const options={easing:'cubic-bezier(.22,.74,.28,1)',fill:'both'};
-
-  function stop(){
-    observer?.disconnect();observer=null;
-    for(const animation of running.values())animation.cancel();
-    running.clear();
-  }
-  function settle(event){
-    for(const [node,animation] of running){
-      if(node.contains(event.target)){animation.cancel();running.delete(node);}
-    }
-  }
-  document.addEventListener('focusin',settle,true);
-  document.addEventListener('pointerdown',settle,true);
-  calm.addEventListener?.('change',()=>{if(calm.matches){stop();active=false;}});
-  function play(node,id,delay,duration,isHero=false){
-    if(calm.matches||!node.isConnected||typeof node.animate!=='function')return;
-    seen.add(id);
-    if(node.contains(document.activeElement))return;
-    const animation=node.animate([
-      {opacity:isHero ? 0.88 : 0.52,translate:isHero?'0 0':'0 10px'},
-      {opacity:1,translate:'0 0'}
-    ],{...options,delay,duration});
-    running.set(node,animation);
-    animation.onfinish=()=>{
-      animation.cancel(); // Revert to authored styles, not a lingering layer.
-      if(running.get(node)===animation)running.delete(node);
-    };
-  }
-  return function sync(){
-    stop(); // render() replaces Home nodes; never observe detached elements.
-    const home=foxDesktop()&&route()==='home'&&document.querySelector('#app .fx44-home');
-    if(!home){active=false;return;}
-    if(!active){
-      if(played)return;
-      played=true;
-      try{
-        if(sessionStorage.getItem(key))return;
-        sessionStorage.setItem(key,'1');
-      }catch{} // file/private mode still allows a one-time per-document entry.
-      if(calm.matches)return;
-      active=true;
-    }
-    const items=[
-      [home.querySelector('.hero > .hero-copy'),'hero',0],
-      [home.querySelector('.fx44-personal-row'),'resume',70],
-      ...[...home.querySelectorAll('.fx44-home-wrap > .section, .fx44-home-wrap > .fx44-manga-feature, :scope > .fox-shared-club')].flatMap((node,i)=>{
-        const feed=node.querySelector('.feed-grid');
-        if(!feed)return [[node,'section-'+i,100]];
-        return [[node.firstElementChild,'feed-head',105],...[...feed.children].map((card,j)=>[card,'feed-'+j,[150,180,210,270][j]??270])];
-      })
-    ].filter(([node,id])=>node&&!seen.has(id));
-    const pending=new Map();
-    if('IntersectionObserver' in window)observer=new IntersectionObserver(entries=>{
-      for(const entry of entries){
-        if(!entry.isIntersecting||!entry.target.isConnected)continue;
-        const item=pending.get(entry.target);
-        if(!item)continue;
-        observer?.unobserve(entry.target);pending.delete(entry.target);
-        play(entry.target,item[0],item[1],480);
-      }
-    });
-    for(const [node,id,delay] of items){
-      const rect=node.getBoundingClientRect();
-      if(rect.top<innerHeight&&rect.bottom>0){
-        play(node,id,delay,1000-delay,id==='hero');
-      }else if(observer){
-        pending.set(node,[id,id.startsWith('feed-')&&id!=='feed-head'?delay-150:0]);
-        observer.observe(node);
-      }
-    }
-  };
-})();
 
 /* Desktop Studio appearance. Fixed slots map to actual public page heroes. */
 const foxStudioDesignDefinitions=Object.freeze({
@@ -3671,7 +3480,7 @@ const foxStudioDesignDefinitions=Object.freeze({
 });
 const foxStudioDesignMaxBytes=512*1024;
 const foxStudioDesignInputMax=8*1024*1024;
-let foxStudioDesignSelection='home.hero';
+let foxStudioDesignSelection='feed.hero';
 const foxStudioDesignDrafts=new Map();
 const foxStudioDesignJobs=new Map();
 let foxStudioDesignSaving=false;
@@ -3724,7 +3533,7 @@ function foxStudioDesignPage(){
   return `<section class="fox-studio-design panel" id="fox-design-slot" data-slot="${slot}" aria-labelledby="fox-design-title">
     <h2 tabindex="-1" id="fox-design-title">Оформление сайта</h2>
     <p>Меняются только баннеры и фоны десктопной версии в этом браузере. До сохранения посетитель видит прежнее оформление. Публикации нет.</p>
-    <div class="fox-studio-design-tabs" role="group" aria-label="Изображения оформления">${Object.entries(foxStudioDesignDefinitions).map(([id,[title]])=>`<button type="button" class="filter" data-design-target="${id}" aria-pressed="${id===slot}" onclick="foxStudioDesignSelect(this.dataset.designTarget)">${esc(title)}</button>`).join('')}</div>
+    <div class="fox-studio-design-tabs" role="group" aria-label="Изображения оформления">${Object.entries(foxStudioDesignDefinitions).filter(([id])=>!['home.hero','manga.hero'].includes(id)).map(([id,[title]])=>`<button type="button" class="filter" data-design-target="${id}" aria-pressed="${id===slot}" onclick="foxStudioDesignSelect(this.dataset.designTarget)">${esc(title)}</button>`).join('')}</div>
     <div class="fox-studio-design-editor">
       <figure><img class="fox-studio-design-preview" src="${esc(safeimg(preview))}" alt="Баннер: ${esc(label)}"><figcaption>${state}</figcaption></figure>
       <div><h3>${esc(label)}</h3><p>Загрузите PNG, JPEG или WebP до 8 МБ. Для сайта файл будет уменьшен до 1920 × 1080 пикселей без обрезки; сохранённое изображение не превысит 512 КиБ. Кадрирование на разных ширинах зависит от макета страницы.</p>
@@ -3880,8 +3689,6 @@ render = function(...args) {
   }
   foxBadge();
   if (route()==='search') foxSearchResults(foxSearchQuery);
-  if (route()==='home') foxHomeActionKeys();
-  foxHomeIntro();
   const clubRoute = route() === 'club' || route() === 'club-member';
   document.querySelector('body > header').dataset.ref = clubRoute ? 'V7-01' : '';
   document.querySelector('body > footer').dataset.ref = clubRoute ? 'V7-14' : '';
@@ -3902,55 +3709,9 @@ updateCart=function(){
       count.textContent=digits;
       count.classList.toggle('hidden',!digits);
     }
-    if(route()==='home')foxHomeActionKeys();
   }
   return result;
 };
-function foxHomeActionKeys(){
-  const cover=document.querySelector('#app [data-fox-featured-cover]');
-  const id=cover?.dataset.foxFeaturedCover;
-  const chapter=id&&byId(id);
-  if(chapter&&!cover.dataset.homeKey){
-    cover.dataset.homeKey='true';cover.tabIndex=0;
-    cover.setAttribute('role','button');cover.setAttribute('aria-label','Обложка главы: '+chapter.title);
-    cover.addEventListener('click',()=>foxHomeReadAction(id));
-    cover.addEventListener('keydown',event=>{
-      if(event.repeat||!['Enter',' '].includes(event.key))return;
-      event.preventDefault();cover.click();
-    });
-  }
-  document.querySelectorAll('#app .characters-grid article[onclick],#app .cover[onclick^="showProduct"],#app .home-gallery .cover[onclick^="showArt"]').forEach(node=>{
-    if(node.hasAttribute('data-home-key'))return;
-    if(node.querySelector('button,a[href],input,select,[tabindex="0"]'))return;
-    const target=node.getAttribute('onclick')?.match(/^show(Product|Art)\('([^']+)'\)/);
-    const title=target?byId(target[2])?.title:node.querySelector('h2,h3,b,strong')?.textContent?.trim();
-    node.dataset.homeKey='true';node.tabIndex=0;
-    node.setAttribute('role','button');
-    if(title)node.setAttribute('aria-label',(target?.[1]==='Product'?'Открыть товар: ':target?.[1]==='Art'?'Открыть арт: ':'Открыть героиню: ')+title);
-    node.addEventListener('keydown',event=>{
-      if(event.target!==node||event.repeat||![' ', 'Enter'].includes(event.key))return;
-      event.preventDefault();node.click();
-    });
-  });
-  document.querySelectorAll('#app .fx44-home-shop button[onclick],#app .fx44-personal-actions .fx44-bookmark').forEach(button=>{
-    const action=button.getAttribute('onclick');
-    const bookmark=action?.match(/^fx44BookmarkChapter\('([^']+)'\)$/);
-    if(bookmark){button.setAttribute('aria-pressed',String(S.mrBookmarks?.[bookmark[1]]!=null));return;}
-    const product=button.closest('article')?.querySelector('.cover')?.getAttribute('onclick')?.match(/^showProduct\('([^']+)'\)$/);
-    if(!product)return;
-    const id=product[1];
-    if(isOwned(id)){
-      if(action!=="go('profile')")return;
-      button.removeAttribute('onclick');
-      button.addEventListener('click',()=>{foxProfileSetPane('library');go('profile');});
-    }else if(S.cart.includes(id)&&action?.startsWith('add(')){
-      button.removeAttribute('onclick');
-      button.innerHTML=I('bag')+' В корзине';
-      button.setAttribute('aria-label','В корзине: '+(byId(id)?.title||'товар'));
-      button.addEventListener('click',()=>go('cart'));
-    }
-  });
-}
 function foxGroupHero(ref,kicker,top,bottom,caption,actions,stats=[]) {
   const slot=({'V3-02':'gallery.hero','V4-02':'manga.hero','V5-02':'characters.hero'})[ref];
   const art=slot&&typeof foxStudioDesignAsset==='function'?foxStudioDesignAsset(slot,A.hero):A.hero;
@@ -5024,7 +4785,6 @@ adminPage=function(){
     }
     return view.replace(navigation,navigation+`<div class="fox-studio-workspace"><h2 id="fox-studio-media-heading" tabindex="-1">${current.heading}</h2>${current.render()}</div>`);
   }
-  if(foxStudioCanEdit()&&foxStudioTab==='Обзор')view=view.replace(opener,opener+foxHomeFeaturedStudio());
   if(foxStudioCanEdit()&&foxStudioTab==='Публикации и файлы'){
     const marker='<div class="notice">Добавленные материалы';
     if(view.includes(marker))return view.replace(marker,foxStudioWorkspaceForm()+marker);

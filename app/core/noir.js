@@ -405,7 +405,7 @@ host.id='noir-shell';
 const shadow=host.attachShadow({mode:'open'});
 const $=selector=>shadow.querySelector(selector);
 const menu=[
- ['home','Лента','home'],['gallery','Галерея','gallery'],['manga','Манга','book'],['characters','Героини','people'],
+ ['home','Лента','home'],['gallery','Галерея','gallery'],['characters','Героини','people'],
  ['club','Foxy Club','crown'],['shop','Магазин','cart'],['profile-library','Библиотека','library'],
  ['profile-favorites','Избранное','save'],['studio','FOXIE Studio','studio'],['menu','Ещё','dots']
 ];
@@ -415,7 +415,7 @@ const utilities=`<button class="icon" data-a="search" aria-label="Поиск">${
 const avatar=`<span class="avatar">${ic('user')}</span>`;
 const fine=()=>`<div class="fine">${[['info-about','О проекте'],['info-support','Поддержка'],['info-rules','Правила'],['info-privacy','Конфиденциальность']].map(([r,n])=>b(n,r,'')).join('')}<span>© FOXIE Studio</span></div>`;
 shadow.innerHTML=`<style>${styles}</style><div class="frame clubAccents color">
- <header><div class="left">${brandWord}<nav aria-label="Разделы">${menu.map((item,j)=>([4,6].includes(j)?'<hr>':'')+navigation(item)).join('')}</nav>
+ <header><div class="left">${brandWord}<nav aria-label="Разделы">${menu.map((item,j)=>(['club','profile-library'].includes(item[0])?'<hr>':'')+navigation(item)).join('')}</nav>
  <div class="minor">${utilities}</div>
  <button class="account" data-a="profile" aria-label="Профиль">${avatar}<span class="grow"><b>Мой профиль</b><small></small></span>${ic('next',16)}</button></div></header>
  <div id="mobileHead">${brandWord}<div class="flex">${utilities}<button data-a="menu" aria-label="Меню профиля">${avatar}</button></div></div>
@@ -429,7 +429,7 @@ shadow.innerHTML=`<style>${styles}</style><div class="frame clubAccents color">
  <section class="box shelf" hidden><div class="spread"><h2>В магазине</h2>${b('Все наборы','shop','link')}</div><div id="shopItems"></div></section>
  ${fine()}</div></aside>
  <button id="createMobile" hidden disabled aria-label="Создать публикацию" data-a="draft"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H7a4 4 0 0 0-4 4v9a4 4 0 0 0 4 4h9a4 4 0 0 0 4-4v-3M9 15l1-4 8-8a2.1 2.1 0 0 1 3 3l-8 8z"/></svg></button>
- <nav id="dock" aria-label="Быстрый доступ">${[0,1,4,2,5].map(i=>navigation(menu[i],null,true)).join('')}</nav></div>
+ <nav id="dock" aria-label="Быстрый доступ">${['home','gallery','club','characters','shop'].map(key=>navigation(menu.find(item=>item[0]===key),null,true)).join('')}</nav></div>
  <dialog id="noir-menu" class="drawer" aria-labelledby="noir-menu-title"><div class="spread"><button class="drawer-account" data-a="profile" aria-label="Открыть профиль">${avatar}<span id="noir-menu-title">Мой профиль</span></button>${ib('x','Закрыть','close-menu','glass')}</div><div class="menuGrid">${[['profile-settings','Настройки','settings'],['profile-library','Библиотека','library'],['profile-favorites','Избранное','heart'],['studio','FOXIE Studio','studio']].map(([r,n,k])=>b(n,r,'item',k)).join('')}</div></dialog>`;
 const drawer=$('#noir-menu');let drawerOpener;
 function openDrawer(button){
@@ -481,12 +481,12 @@ function syncDraft(){
  const draft=$('#createMobile');
  draft.hidden=draft.disabled=!studioTrigger();
 }
-for(const event of ['foxie:studio-session-change','foxie:feed-account-change','pageshow','focus','hashchange'])addEventListener(event,syncDraft);
+for(const event of ['foxie:studio-session-change','foxie:feed-account-change','pageshow','focus','hashchange'])addEventListener(event,syncEntries);
 document.addEventListener('visibilitychange',syncDraft);
 function syncEntries(){
  syncDraft();
  for(const [key,selector] of Object.entries(entries)){
-  const source=document.querySelector(selector);
+  const source=key==='studio'?studioTrigger():document.querySelector(selector);
   for(const item of shadow.querySelectorAll('[data-a="'+key+'"]'))item.hidden=!source||source.disabled;
  }
 }
@@ -574,7 +574,7 @@ function refresh(){
  const wide=!key.startsWith('hero-')&&['admin','gallery','characters','club','shop','profile-library'].includes(active);
  frame.classList.toggle('wideMode',wide);frame.classList.toggle('catalog',['admin','gallery','club','characters','shop'].includes(key)||!wide);
  for(const el of shadow.querySelectorAll('.navItem,.account')){
-  const selected=el.dataset.a===active;
+  const selected=el.dataset.a===(key==='admin'?'studio':active);
   el.classList.toggle('active',selected);
   if(selected)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');
  }
@@ -588,8 +588,8 @@ shadow.addEventListener('click',event=>{
  if(key==='close-menu'){drawer.close();return;}
  if(key==='menu'){openDrawer(button);return;}
  if(drawer.open)drawer.close();
- if(Object.prototype.hasOwnProperty.call(entries,key))return document.querySelector(entries[key])?.click();
- if(key==='manga')return toast('Манга пока в разработке');
+ if(key==='studio')return studioTrigger()?.click();
+
  if(key==='draft'){
   const studio=studioTrigger();
   if(!studio){syncDraft();return;}
