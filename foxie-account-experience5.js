@@ -875,6 +875,11 @@ window.addEventListener('foxie-play-mia',event=>{
  modal.setAttribute('aria-label','Игры · Лисья хитрость')
  modal.style.cssText='padding:0;border:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:#100e17;color:white;overflow:hidden'
  exit.textContent='‹  Вернуться на сайт'
+ const wallet=document.createElement('span')
+ wallet.textContent='🐾 0 Мяукойнов'
+ wallet.style.cssText='float:right;margin-inline:10px;color:#ffd892;pointer-events:none;font-size:12px'
+ exit.style.display='flex';exit.style.justifyContent='space-between';exit.style.alignItems='center'
+ exit.append(wallet)
  exit.style.cssText='display:block;width:100%;height:calc(38px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);border:0;background:#100e17;color:white;cursor:pointer'
  frame.title='Лисья хитрость'
  frame.style.cssText='display:block;border:0;width:100%;height:calc(100% - 38px - env(safe-area-inset-top))'
