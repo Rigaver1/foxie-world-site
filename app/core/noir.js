@@ -565,14 +565,14 @@ function account(){
 function refresh(){
  if(drawer.open)drawer.close();
  const key=route();
- if(!/^(feed$|post-|gallery$|art-|studio-art-|video-|collection-|characters(?:-|$)|hero-|club(?:-|$)|shop$|cart$|product-|fox-order|profile(?:-|$)|search$|info-)/.test(key)){
+ if(!/^(admin$|feed$|post-|gallery$|art-|studio-art-|video-|collection-|characters(?:-|$)|hero-|club(?:-|$)|shop$|cart$|product-|fox-order|profile(?:-|$)|search$|info-)/.test(key)){
   root.removeAttribute('data-noir');return;
  }
  const active=/^(post-|feed)/.test(key)?'home':/^(gallery|art-|studio-art-|video-|collection-)/.test(key)?'gallery':
   /^(shop|cart|product-|fox-order)/.test(key)?'shop':/^(characters|hero-)/.test(key)?'characters':
   key.startsWith('club')?'club':key;
- const wide=!key.startsWith('hero-')&&['gallery','characters','club','shop','profile-library'].includes(active);
- frame.classList.toggle('wideMode',wide);frame.classList.toggle('catalog',['gallery','club','characters','shop'].includes(key)||!wide);
+ const wide=!key.startsWith('hero-')&&['admin','gallery','characters','club','shop','profile-library'].includes(active);
+ frame.classList.toggle('wideMode',wide);frame.classList.toggle('catalog',['admin','gallery','club','characters','shop'].includes(key)||!wide);
  for(const el of shadow.querySelectorAll('.navItem,.account')){
   const selected=el.dataset.a===active;
   el.classList.toggle('active',selected);
@@ -631,6 +631,7 @@ new ResizeObserver(measure).observe(column);
 addEventListener('resize',measure);
 addEventListener('hashchange',refresh);
 addEventListener('pageshow',refresh);
+addEventListener('foxie:studio-session-change',()=>{if(location.hash==='#admin')refresh()});
 refresh();
 // Keep server media, locks and engagement controls mounted while grouping text.
 function syncTimeline(){

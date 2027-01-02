@@ -1,6 +1,6 @@
 'use strict';
 // FOXIE service worker: versioned app shell, public image cache, no private media.
-const VERSION='perf3';
+const VERSION='noir21studio1';
 const SHELL='foxie-shell-'+VERSION;
 const ASSETS='foxie-assets-'+VERSION;
 const IMAGES='foxie-public-img-v1';
@@ -129,17 +129,16 @@ async function cacheFirst(req){
 }
 async function networkFirst(req){
   const cache=await caches.open(SHELL);
-  const cached=await cache.match(req)||await cache.match('/');
-  const update=fetch(req).then(async res=>{
-    if(res&&res.ok){await cache.put('/',res.clone());await cache.put(req,res.clone());}
-    return res;
-  }).catch(()=>null);
-  // Repeat visits paint the cached shell immediately and refresh it in the background.
-  if(cached){update.catch(()=>{});return cached;}
-  const timer=new Promise(resolve=>setTimeout(()=>resolve(null),2500));
-  const res=await Promise.race([update,timer]);
-  if(res&&res.ok)return res;
-  return (await cache.match('/'))||update;
+  try{
+    const res=await fetch(req,{cache:'no-cache'});
+    if(res.ok){
+      try{await cache.put('/',res.clone())}catch{}
+      return res;
+    }
+    return res.status>=500?(await cache.match('/'))||res:res;
+  }catch{
+    return (await cache.match('/'))||Response.error();
+  }
 }
 
 self.addEventListener('fetch',event=>{
