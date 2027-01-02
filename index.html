@@ -27,13 +27,19 @@ function valid(list){
  return Array.isArray(list)&&list.length>=8&&list.length<=128&&list.some(x=>x.visible)&&list.every((x,i)=>
  (i<8?x.id===initial[i].id&&x.name===initial[i].name:/^H[A-F0-9]{12}$/.test(x.id))&&
  /^[\p{L}][\p{L}0-9 -]{0,31}$/u.test(x.name)&&typeof x.visible==='boolean'&&
- (!x.color||/^#[\da-f]{6}$/i.test(x.color))&&[x.avatar,x.portrait].every(v=>!v||/^[a-f0-9-]{36}\.webp$/.test(v))&&
+ (!x.color||/^#[\da-f]{6}$/i.test(x.color))&&[x.avatar,x.portrait].every(v=>!v||/^(?:[a-f0-9-]{36}|[a-f0-9]{64})\.webp$/.test(v))&&
  [x.bio,x.subtitle].every(v=>!v||typeof v==='string'&&!/[<>&]/.test(v)));
 }
 let rows=initial;
 try{const data=JSON.parse(localStorage.getItem(key));if(valid(data))rows=data;}catch{}
 const names=Object.fromEntries(rows.map(x=>[x.id,x.name])),shown=id=>rows.find(x=>x.id===id)?.visible!==false;
-const image=file=>file?base+'/storage/v1/object/public/foxie-character-images/'+file:'';
+const legacyPhotos={"60b377b9-7701-4550-97dd-5e390048173a.webp":"59b050b7611cfed34b4cac496c6d5cfbf9c331ca3c9ce89c32b61dee185fba0e.webp","63fdf134-d06c-4bb0-a6be-3ea0861f47b9.webp":"a4fd1c58edf8425829dd25f0f20dd0f5d4da9df70d5298511e0b32674ab09946.webp","eba26a51-ecf8-496f-8d4e-ac916a2eadcc.webp":"9e9bcae99c3d6d278c50c3ff0b6b8a73e07a1401c9c58142fd406c39038daa9a.webp","ced0771b-c0ec-49f9-a3c8-6962adad7c82.webp":"842d61542c59d8de21d63c1de98a11877c783c3deaafa6c69b553da1ae580516.webp","e0580d88-4ebf-404f-a2ea-947a81bbf73e.webp":"35f5f229b8d2192710a91a65b36987d1092dd46e22b0e196fbc9a9fc0dd07030.webp","ef7b33e8-7c85-4dce-8565-ea4799ee847c.webp":"32b1516d17932156b7bb6da14608389eb07277c536f40ba8106ceb68630e096f.webp","b3d2697d-e40f-40a2-b185-9df882803196.webp":"7b27e7ad7cb2390145f6d69d379218f96115ec26521e44458c9a0288dd2b829b.webp"};
+const image=file=>{
+ if(!file)return '';
+ const name=legacyPhotos[file]||file;
+ if(/^[a-f0-9]{64}\.webp$/.test(name))return 'https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/published/'+name;
+ return /^[a-f0-9-]{36}\.webp$/.test(name)?base+'/storage/v1/object/public/foxie-character-images/'+name:'';
+};
 const url=base+'/functions/v1/foxie-characters';
 const stamp=list=>list.map(x=>x.id+':'+x.revision).join(',');
 let saving=false,latest=rows,hasPortraits=rows.some(r=>r.avatar||r.portrait);
@@ -924,7 +930,7 @@ body:has(#app[data-foxie-bg="feed"]) :is(
 <link rel="stylesheet" href="./zero/zero.css?v=1&rev=241226a">
 <link rel="stylesheet" href="./design/foxie.css?v=stableFeed2&rev=241226a">
 <script defer src="./design/foxie.js?v=stableFeed2&rev=241226a"></script>
-<script defer src="./zero/zero.js?v=routes1&rev=241226a"></script>
+<script defer src="./zero/zero.js?v=local20270102"></script>
 <style>
 @keyframes fcDrift{to{transform:scale(1.075)}}
 @keyframes fcFall{0%{top:-6%;opacity:0;transform:translateX(84px) rotate(5deg)}24%{opacity:.55}55%{transform:translateX(-15px) rotate(190deg) scale(.8)}82%{opacity:.6}100%{top:105%;transform:translateX(-115px) rotate(390deg);opacity:0}}
