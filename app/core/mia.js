@@ -64,7 +64,7 @@ async function ensureRank(){
   const account=window.foxieAccount;
   if(account?.isSignedIn?.()===true&&typeof account.clubTier==='function'){
     try{
-      const tier=tierNum(await account.clubTier());
+      const tier=tierNum(account.clubCurrent?.() ?? await account.clubTier());
       if(tier!=null)S.rank=tier;
     }catch{}
   }
