@@ -129,6 +129,55 @@
   view.refresh.disabled=busy;
   view.list.setAttribute('aria-busy',String(busy));
  }
+ async function gamePool(){
+  if(!admin())return;
+  const api=window.foxieRewards,box=node('dialog'),grid=node('div'),msg=node('p','Загружаю арты…'),bar=node('div');
+  box.style.cssText='margin:auto;width:min(94vw,810px);max-height:88dvh;overflow:auto;background:#121723;border:1px solid #405378;color:white;border-radius:18px;padding:18px';
+  grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(126px,1fr));gap:10px';
+  bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;position:sticky;top:0;background:#121723;padding:8px 0;z-index:1';
+  const chosen=new Set(),arts=new Map(),enabled=new Set();
+  let only=false,saving=false;
+  const filter=button('В игре',()=>{only=!only;chosen.clear();render()}),add=button('Добавить',()=>save(true)),remove=button('Убрать',()=>save(false)),close=button('Закрыть',()=>box.close());
+  bar.append(filter,add,remove,close);box.append(node('h2','Крутки игры'),bar,msg,grid);
+  box.onclose=()=>box.remove();box.oncancel=e=>{if(saving)e.preventDefault()};
+  document.body.append(box);box.showModal();
+  function update(){
+   add.disabled=remove.disabled=saving||!chosen.size;filter.disabled=close.disabled=saving;
+   msg.textContent='В игре · '+enabled.size+'   /   Выбрано · '+chosen.size;
+  }
+  function render(){
+   update();filter.textContent=only?'Все арты':'В игре';grid.replaceChildren();
+   for(const [id,a] of arts){
+    if(only&&!enabled.has(id))continue;
+    const b=button('',()=>{if(saving)return;chosen.has(id)?chosen.delete(id):chosen.add(id);b.style.borderColor=chosen.has(id)?'#81afff':'transparent';b.setAttribute('aria-pressed',String(chosen.has(id)));update()});
+    b.style.cssText='height:auto;display:block;padding:6px;background:#202c43;white-space:normal;overflow-wrap:anywhere;border:3px solid transparent;color:white;border-radius:12px';
+    const img=node('img');img.loading='lazy';img.src=api.thumb(a);img.style.cssText='width:100%;height:138px;object-fit:cover;border-radius:8px';
+    b.append(img,node('div',enabled.has(id)?'✓ В игре':'＋'),a.title||'Арт');grid.append(b);
+   }
+   if(!grid.childElementCount)grid.append(node('p','Здесь пока нет артов.'));
+  }
+  async function save(value){
+   saving=true;update();let failed=0;
+   for(const id of chosen){
+    if(!admin()||!box.open)break;
+    if(enabled.has(id)===value)continue;
+    try{await api.enable(id,value);value?enabled.add(id):enabled.delete(id)}catch{failed++}
+   }
+   chosen.clear();saving=false;render();msg.textContent+=failed?' · Ошибок: '+failed+'. Обнови список.':' · Сохранено';
+  }
+  try{
+   add.disabled=remove.disabled=filter.disabled=true;
+   for(const a of (await api.catalog()).pool){enabled.add(a.id);arts.set(a.id,a)}
+   let cursor=null;const seen=new Set();
+   do{
+    if(!box.open||!admin())return;
+    const page=await window.foxieStudioPublic.list('gallery',cursor);
+    for(const a of page.items)if(uuid.test(a.artId)&&a.access!=='paid'&&(!a.type||a.type==='art'))arts.set(a.artId,{id:a.artId,title:a.title,art_access:a.access});
+    cursor=page.nextCursor;if(seen.has(cursor))throw Error();seen.add(cursor);
+   }while(cursor);
+   render();
+  }catch{msg.textContent='Не удалось загрузить список. Закрой окно и повтори.'}
+ }
  function options(el,items,value,placeholder){
   el.replaceChildren(option('',placeholder),...items.map(r=>option(r.id,r.number?'Том '+r.number+' · '+r.title:r.title)));el.value=value;
  }
@@ -149,6 +198,7 @@
      const x=await get('art-drafts',t);
      if(!isCurrent(t))return;
      for(const r of page(x,200))if(validRow(r)&&states[r.state])rows.set(r.id,{id:r.id,title:r.title,state:states[r.state]});
+     if(rows.size){view.status.textContent='';display()}
     }
     if(window.foxieStudioPublic?.mediaLibraryActive?.()===true){
      const x=await get('media'+(before?'?after='+before:''),t);
@@ -297,7 +347,7 @@
   filter.append(option('','Все статусы'),...Object.entries(stateNames).map(([v,l])=>option(v,l)));filter.addEventListener('change',display);
   const sort=node('select');sort.setAttribute('aria-label','Сортировка');sort.append(option('server','Порядок каталога'),option('name','По названию'),option('status','По статусу'));sort.addEventListener('change',display);
   const top=node('div');top.className='fw-top';
-  const quick=node('div');quick.className='fw-quick';top.append(add,quick);
+  const quick=node('div');quick.className='fw-quick';top.append(add,quick);const gameButton=button('Крутки игры',gamePool);gameButton.style.cssText='background:#3158ae;color:white;padding:10px;border-radius:10px';quick.prepend(gameButton);
   const find=node('label');find.className='fw-search';search.placeholder='Поиск по названию';search.title='Поиск среди загруженных записей · /';search.maxLength=250;search.autocomplete='off';
   find.append(icon('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6'),search);
   const sortWrap=node('label');sortWrap.className='fw-sort';sortWrap.title='Сортировка';

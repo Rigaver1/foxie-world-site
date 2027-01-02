@@ -3348,7 +3348,7 @@ const club42=(()=>{
   for(const stamp of [d.file21?.daily,d.instinct?.stamp,d.case64?.date])if(date(stamp))visit(d,stamp)
   d.mia42.new42=old.new42===true||(old.new42==null&&!d.days.length&&!d.xp&&!d.completed&&!art(d).length&&!d.history?.length)
   const p=d.prize68
-  if(p&&!p.end){
+  if(p&&!p.end&&!parent.foxieRewards){
    p.kind=art(d).length===10?(signed.length===10?'final':'ink'):'card'
    p.need=p.kind==='card'?(art(d).length?3:2):5
    if(p.kind==='card')p.l=0
@@ -3400,15 +3400,21 @@ const club42=(()=>{
  function settle(d,win){
   const p=d.prize68
   if(p.end)return
+  if(p.kind==="practice")return
+  if(p.kind==="studio"){if(win){if(++p.w>=5)p.end="Серия выиграна"}else if(++p.l===2)p.end="Серия окончена";return}
   if(win){if(++p.w>=p.need)finish(p,d)}
   else if(p.kind!=='card'&&++p.l===2)p.end='Серия окончена'
  }
  function caption(p){
+  if(parent.foxieRewards&&!['studio','practice'].includes(p.kind))return 'Арты FOXIE Studio'
+  if(p.kind==='practice')return 'Тренировка'
+  if(p.kind==='studio')return p.end||'Арт · '+p.w+'/5 · '+'♥'.repeat(2-p.l)
   if(p.end)return p.end
   if(p.kind==='card')return 'Карта · '+p.w+' из '+p.need+' побед'
   return (p.kind==='ink'?'Автограф':'Мастер')+' · '+p.w+'/5 · '+'♥'.repeat(2-p.l)
  }
  function rules(p){
+  if(p.kind==='studio')return 'Арт · 5 побед до второго поражения'
   return p.kind==='card'?(p.need===2?'Первая карта за 2 победы':'Карта за 3 победы')+' · Прогресс сохраняется':
    (p.kind==='ink'?'За автограф Мии':'Матч мастера')+' · 5 побед до второго поражения'
  }
@@ -3478,28 +3484,24 @@ const studio42=(()=>{
   note(a?(a.title||'Арт')+' · '+state.wins+'/5 · '+state.losses+'/2':'Нет новых артов');
  }
  async function start(){
-  if(!api)return;
+  if(!api&&parent===window)return;
   await task;
   try{
    state=await api.play();paint();
-   if(!state.target||previous===state.target)return;
-   previous=state.target;
-   const panel=document.createElement('dialog');
-   panel.style.cssText='background:#18121d;color:white;width:min(88vw,390px);border:1px solid #ffc87a55;border-radius:20px;text-align:center;padding:16px;margin:auto';
-   const title=document.createElement('strong'),img=document.createElement('img'),btn=document.createElement('button');
-   title.textContent='Приз за 5 побед до второго поражения';
-   img.style.cssText='display:block;width:100%;object-fit:contain;height:42dvh;margin:12px auto';
-   btn.textContent='Играем';btn.disabled=true;btn.onclick=()=>panel.close();
-   panel.append(title,img,btn);document.body.append(panel);panel.showModal();
-   const closed=new Promise(done=>panel.onclose=done);
-   const candidates=state.pool;
-   for(let n=0;n<(matchMedia('(prefers-reduced-motion: reduce)').matches?0:7)&&panel.open;n++){
-    img.src=api.thumb(candidates[n%candidates.length]);await new Promise(r=>setTimeout(r,65+n*14));
-   }
-   const chosen=candidates.find(a=>a.id===state.target);
-   img.src=api.thumb(chosen);img.alt=chosen.title||'Арт';btn.disabled=false;
-   await closed;panel.remove();
-  }catch{state=null;note('Призы недоступны')}
+  }catch{state=null;note('Призы недоступны · тренировка')}
+  const chosen=state?.pool.find(a=>a.id===state.target);
+  const others=(state?.pool||[]).filter(a=>a!==chosen);
+  for(let i=others.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[others[i],others[j]]=[others[j],others[i]]}
+  const pool=[chosen,...others];
+  for(let i=0;i<10;i++){
+   const art=chosen&&pool[i%pool.length];
+   images[i]=pics65[i]=art?api.thumb(art):'assets/24d8ae5c4b22415f.webp';
+   titles65[i]=art?(art.title||'Арт').replace(/[<>&"']/g,''):'Тренировка';
+  }
+  const pending=!!chosen&&(previous!==chosen.id||!!D98.prize68?.pending||!!D98.prize68?.end);
+  previous=chosen?.id;
+  D98.prize68={id:0,w:chosen?state.wins:0,l:chosen?state.losses:0,kind:chosen?'studio':'practice',need:5,pending};
+  club97.save()
  }
  function begin(slot,defense){
   ticket=null;if(!state?.target)return;
@@ -3512,6 +3514,7 @@ const studio42=(()=>{
   task=pending.then(async seq=>{
    if(seq===null)return;
    const old=state.target;state=await api.round(seq,!!won,moves);
+   if(!state.target)previous=null;
    if(state.target)paint();else note(state.album.some(a=>a.id===old)?'Арт в альбоме!':'Новая серия');
   }).catch(()=>note('Счёт не подтверждён'));
  }
@@ -3917,7 +3920,7 @@ const p=D98.prize68
 async function roundStart(){
  clear74();once74=false
  document.querySelector('#review73').hidden=true
- await studio42.start();await spin68();ui.info.style.visibility=D98.prize68.pending?"hidden":""
+ await studio42.start();if(parent===window&&!parent.foxieRewards)await spin68();ui.info.style.visibility=D98.prize68.pending?"hidden":""
  table77.querySelectorAll('.reward66').forEach(x=>x.remove())
  reset86()
  ticket77++;flash77.hidden=true;table77.classList.remove('finished')
@@ -4302,7 +4305,7 @@ let previous
 function previewTarget(value,landing=false){
  const box=ui.targetBadge,p=D98.prize68
  if(!p||(p.pending&&!landing)){box.hidden=true;return}
- const key=[p.id,p.w,p.l,p.need].join('/')
+ const key=[p.id,p.w,p.l,p.need,images[p.id].slice(-60)].join('/')
  if(box.dataset.key===key&&!box.hidden)return
  const prev=box.dataset.key?.split('/').map(Number)
  box.dataset.key=key;box.hidden=false
@@ -4310,11 +4313,11 @@ function previewTarget(value,landing=false){
  box.dataset.edition=p.kind
  box.dataset.state=p.w>=p.need?'won':life===0?'lost':life===1?'risk':'live'
  ui.targetWho.innerHTML=[0,1].map(i=>'<svg aria-hidden="true" viewBox="0 0 24 22" class="'+(i<life?'full':'spent')+'"><path stroke-width="1.8" d="M12 20C8 16 1.5 12 1.5 6.8A5.7 5.7 0 0 1 12 4 5.7 5.7 0 0 1 22.5 6.8C22.5 12 16 16 12 20Z"/></svg>').join('')
- if(!prev||prev[0]!==p.id)ui.targetArt.src=images[p.id]
+ if(ui.targetArt.getAttribute("src")!==images[p.id])ui.targetArt.src=images[p.id]
  ui.targetArt.alt=titles65[p.id]
  const bar=document.getElementById('wins70')
  bar.innerHTML=Array.from({length:p.need},(_,i)=>'<i class="'+(i<p.w?'lit':'')+'"></i>').join('')
- document.getElementById('value70').textContent=p.w>=p.need?'Получено':!life?'Конец':p.w+' / '+p.need
+ document.getElementById('value70').textContent=p.kind==='practice'?'Тренировка':p.w>=p.need?'Получено':!life?'Конец':p.w+' / '+p.need
  box.setAttribute('aria-label',titles65[p.id]+'. '+club42.caption(p))
  if(!reduced&&!landing){
  const hit=prev&&prev[0]===p.id&&prev[2]<p.l
@@ -7011,7 +7014,7 @@ function sheet98(i,card=-1){
  const badgeCount=D98.medals.length+' / '+awards99.length
  let content=''
  if(i===4){
- content='<div class="hero99">'+med99('fox')+'<h3>'+current[1]+'</h3><div class="lv99">УРОВЕНЬ '+L98+'</div></div><div class="bartext99"><b>'+D98.xp+' XP</b>До уровня '+(L98+1)+' ещё '+(100-D98.xp%100)+' XP</div>'+bar(D98.xp%100,100)+'<div class="metrics99">'+metric(D98.completed,'Матчей')+metric(D98.days.length,'Дней игры')+metric(hist.length?Math.round(wins*100/hist.length)+'%':'—','Побед')+'</div>'+jump('cup','Достижения',badgeCount,3)+jump('cards','Коллекция',cards.length+' / 10',2)+'<details><summary>Все звания</summary>'+club97.ranks.map(([l,n])=>'<div class="item98">'+(l<=L98?'✦ ':'◇ ')+n+'<b>Ур. '+l+'</b></div>').join('')+'</details><small>Победы по завершённым дуэлям из журнала. Хранение локальное.</small><button class="jump99" id="save21">Скачать профиль · JSON</button><button class="jump99" id="restore66">Перенести профиль из JSON</button><small>В файл войдут серия, альбом, письма, разговоры, пари, награды, валюта и результаты. Для советов Мии сохранятся сведения о 12 последних раундах. Счёт матча, журнал и настройки соперницы останутся на устройстве.</small>'
+ content='<div class="hero99">'+med99('fox')+'<h3>'+current[1]+'</h3><div class="lv99">УРОВЕНЬ '+L98+'</div></div><div class="bartext99"><b>'+D98.xp+' XP</b>До уровня '+(L98+1)+' ещё '+(100-D98.xp%100)+' XP</div>'+bar(D98.xp%100,100)+'<div class="metrics99">'+metric(D98.completed,'Матчей')+metric(D98.days.length,'Дней игры')+metric(hist.length?Math.round(wins*100/hist.length)+'%':'—','Побед')+'</div>'+jump('cup','Достижения',badgeCount,3)+jump('cards','Коллекция',parent.foxieRewards?'Альбом':cards.length+' / 10',2)+'<details><summary>Все звания</summary>'+club97.ranks.map(([l,n])=>'<div class="item98">'+(l<=L98?'✦ ':'◇ ')+n+'<b>Ур. '+l+'</b></div>').join('')+'</details><small>Победы по завершённым дуэлям из журнала. Хранение локальное.</small><button class="jump99" id="save21">Скачать профиль · JSON</button><button class="jump99" id="restore66">Перенести профиль из JSON</button><small>В файл войдут серия, альбом, письма, разговоры, пари, награды, валюта и результаты. Для советов Мии сохранятся сведения о 12 последних раундах. Счёт матча, журнал и настройки соперницы останутся на устройстве.</small>'
  }else if(i===3){
  content='<div class="bartext99">Получено <b>'+badgeCount+'</b></div>'+bar(D98.medals.length,awards99.length)+awards99.map(([n,t,k])=>{
  const ok=D98.medals.includes(n)
@@ -7020,7 +7023,7 @@ function sheet98(i,card=-1){
  }else if(card>=0){
  content='<img class="big99" alt="'+nameOf(card)+'" src="'+images[card]+'"><button data-page="2">К коллекции</button>'
  }else{
- content=album65()+deck63()+deck30()+'<strong>Из сейфа · '+g64.owned.length+' / 10</strong><div class="backs63 premium">'+prizes64.map((name,i)=>'<button data-skin="'+(i+4)+'" aria-pressed="'+(D98.skin63===i+4)+'" '+(g64.owned.includes(i)?'':'disabled')+'><i style="--sample:'+art63(i+4).replaceAll('"','&quot;')+'"></i>'+name+'<small>'+(g64.owned.includes(i)?'Открыта':'В сейфе')+'</small></button>').join('')+'</div>'+'<div class="bartext99">Собрано карт <b>'+cards.length+' / 10</b></div>'+bar(cards.length,10)+'<div class="album98">'+Array.from({length:10},(_,j)=>cards.includes(j)?'<button data-card="'+j+'"><img alt="'+nameOf(j)+'" src="'+images[j]+'"></button>':'<span>'+nameOf(j)+'</span>').join('')+'</div><small>Первая карта за 2 победы, остальные за 3. После сбора всех десяти откроется охота за автографами. Нажми на собранную карту, чтобы рассмотреть её.</small>'
+ content=(parent!==window||parent.foxieRewards)?album65()+deck63()+deck30():album65()+deck63()+deck30()+'<strong>Из сейфа · '+g64.owned.length+' / 10</strong><div class="backs63 premium">'+prizes64.map((name,i)=>'<button data-skin="'+(i+4)+'" aria-pressed="'+(D98.skin63===i+4)+'" '+(g64.owned.includes(i)?'':'disabled')+'><i style="--sample:'+art63(i+4).replaceAll('"','&quot;')+'"></i>'+name+'<small>'+(g64.owned.includes(i)?'Открыта':'В сейфе')+'</small></button>').join('')+'</div>'+'<div class="bartext99">Собрано карт <b>'+cards.length+' / 10</b></div>'+bar(cards.length,10)+'<div class="album98">'+Array.from({length:10},(_,j)=>cards.includes(j)?'<button data-card="'+j+'"><img alt="'+nameOf(j)+'" src="'+images[j]+'"></button>':'<span>'+nameOf(j)+'</span>').join('')+'</div><small>Первая карта за 2 победы, остальные за 3. После сбора всех десяти откроется охота за автографами. Нажми на собранную карту, чтобы рассмотреть её.</small>'
  }
  extra98.innerHTML='<div class="tag99">FOXIE CLUB</div><button class="close99" aria-label="Закрыть">×</button><h2 id="label99">'+(card>=0?nameOf(card):['','','Коллекция','Достижения','Профиль'][i])+'</h2>'+content+'<button class="back99">Вернуться в клуб</button>'
  extra98.querySelectorAll('[data-set65]').forEach(b=>b.onclick=()=>inspect65(2*Number(b.dataset.set65)))
@@ -7049,7 +7052,7 @@ function sheet98(i,card=-1){
  const albumButton=extra98.querySelector('[data-studio-album]')
  if(albumButton)albumButton.onclick=()=>parent.foxieRewards.show(document)
  extra98.querySelectorAll('[data-card]').forEach(b=>b.onclick=()=>sheet98(2,+b.dataset.card))
- atelier.pages(extra98,i,card);if(i===2)salon41.album(extra98,card);if(!extra98.open)extra98.showModal()
+ if(i===2&&(albumButton||parent!==window))extra98.removeAttribute("data-gallery");else atelier.pages(extra98,i,card);if(i===2&&parent===window&&!albumButton)salon41.album(extra98,card);if(!extra98.open)extra98.showModal()
  else if(!reduced)extra98.animate([{opacity:.42,translate:'12px 0'},{opacity:1,translate:'0 0'}],280)
  extra98.scrollTop=0
  pop99(extra98,'.hero99,.row99,.metrics99 div,.jump99,.album98>*',i===2?23:75)
@@ -7401,7 +7404,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @media(prefers-reduced-motion:no-preference){#art65[open] section{animation:rise63 .25s ease-out}}
 </style>`)
 function album65(){
- if(parent.foxieRewards)return '<button data-studio-album>Альбом · Выигранные арты ↗</button><p>5 побед до второго поражения</p>'
+ if(parent!==window&&!parent.foxieRewards)return '<p>Альбом недоступен. Обнови страницу.</p>'
+ if(parent.foxieRewards)return '<button class="jump99" data-studio-album>Альбом · Все арты ↗</button><p>5 побед до второго поражения</p>'
 return '<button onclick="kits.art()">Мия · '+(D98.kitArt?'Особый выпуск ↗':'Арт из сейфа 🔒')+'</button><p>'+(D98.artCards65?.length===10?'Автографы Мии · '+D98.mia42.signed.length+'/10':'Первая карта за 2 победы, следующие за 3')+'</p>'+sets65.map((s,j)=>{const count=+!locked65(j*2)+ +!locked65(j*2+1);return '<button class="sets65" data-set65="'+j+'"><img alt="" src="'+images[2*j]+'">'+s+'<span>'+count+'/2 ›</span></button>'}).join('')
 }
 function inspect65(index,source=null){

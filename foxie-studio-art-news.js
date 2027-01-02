@@ -34,7 +34,7 @@ dialog.innerHTML=`<div class="foxie-publisher-heading"><h2 id="fsap-title">Пу�
 <section data-part="batch" hidden aria-label="Очередь артов"><h3>Очередь артов</h3><p data-part="batchStatus" role="status" aria-live="polite"></p><ul data-part="batchRows"></ul></section>
 <div class="fsap-actions"><button type="button" data-action="showPreview" hidden>Посмотреть арт</button><button type="button" data-action="review" hidden>Загрузить предпросмотр</button><button type="button" data-action="reload" hidden>Обновить версию, не теряя текст</button></div>
 <div data-part="uploadProgress" hidden><label>Отправка оригинала <progress max="1" value="0"></progress></label> <button type="button" data-action="cancelUpload">Остановить загрузку</button></div><figure data-part="preview" hidden><img alt="Предпросмотр одного арта"><figcaption>Предпросмотр · не публикует материал</figcaption><small class="fsap-format" data-part="imageFormat" hidden></small><button type="button" data-action="previewBack">← Назад к редактированию</button></figure>
-<form data-part="form" id="fsap-art-form" hidden><label>Название (необязательно)<input name="title" maxlength="120" placeholder="Можно оставить пустым"></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label><div data-part="attribution" hidden><input type="hidden" name="author" value="studio"><fieldset data-part="heroes"><legend>Героини на арте</legend><strong data-part="byline" aria-live="polite"></strong><small>Первая выбранная героиня станет автором. Арт появится в профилях всех отмеченных героинь.</small></fieldset><div><strong>Теги</strong><ul data-part="tags" aria-label="Автоматические теги"></ul></div><label>В какую подборку<select name="collectionId"></select></label><div class="fsap-actions"><button type="button" data-action="collectionsRetry" hidden>Обновить список подборок</button></div><details data-part="newCollection"><summary>Создать подборку</summary><label>Название новой подборки<input name="collectionName" maxlength="80"></label><button type="button" data-action="collectionCreate">Создать</button></details></div><div data-part="accessMode" hidden><label>Доступ к арту<select name="access"><option value="free">Бесплатно</option><option value="paid">Платный арт</option></select></label><label data-part="clubTierField" hidden>Минимальный тариф<select name="clubTier"><option value="1">Basic</option><option value="2">Premium</option><option value="3">VIP</option></select></label><small data-part="accessHelp"></small></div><label><input type="checkbox" data-part="addGame" style="width:auto"> Добавить в крутки игры</label><small>Приз за 5 побед до второго поражения. Доступно для бесплатных и клубных артов.</small></form>
+<form data-part="form" id="fsap-art-form" hidden><label>Название (необязательно)<input name="title" maxlength="120" placeholder="Можно оставить пустым"></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label><div data-part="attribution" hidden><input type="hidden" name="author" value="studio"><fieldset data-part="heroes"><legend>Героини на арте</legend><strong data-part="byline" aria-live="polite"></strong><small>Первая выбранная героиня станет автором. Арт появится в профилях всех отмеченных героинь.</small></fieldset><div><strong>Теги</strong><ul data-part="tags" aria-label="Автоматические теги"></ul></div><label>В какую подборку<select name="collectionId"></select></label><div class="fsap-actions"><button type="button" data-action="collectionsRetry" hidden>Обновить список подборок</button></div><details data-part="newCollection"><summary>Создать подборку</summary><label>Название новой подборки<input name="collectionName" maxlength="80"></label><button type="button" data-action="collectionCreate">Создать</button></details></div><div data-part="accessMode" hidden><label>Доступ к арту<select name="access"><option value="free">Бесплатно</option><option value="paid">Платный арт</option></select></label><label data-part="clubTierField" hidden>Минимальный тариф<select name="clubTier"><option value="1">Basic</option><option value="2">Premium</option><option value="3">VIP</option></select></label><small data-part="accessHelp"></small></div><label style="display:flex!important;align-items:center;gap:12px;padding:14px;background:#203458;border:1px solid #699bff;border-radius:12px;color:white;cursor:pointer"><input type="checkbox" data-part="addGame" style="display:block!important;position:static!important;appearance:auto!important;opacity:1!important;visibility:visible!important;width:24px!important;height:24px!important;accent-color:#528aff;cursor:pointer"><span>Добавить в крутки игры</span></label><small>Приз за 5 побед до второго поражения. Доступно для бесплатных и клубных артов.</small></form>
 <div data-part="queueActions" class="fsap-actions" hidden><div class="fsap-actions"><button type="button" data-action="batchApply" hidden>Применить настройки ко всем</button><button type="button" data-action="batchUpload">Опубликовать арт</button><button type="button" data-action="batchRetry" hidden>Повторить только ошибки</button></div></div><div class="fsap-actions"><button type="button" data-action="generateTeaser" hidden>Подготовить размытое превью</button><button type="button" data-action="generateHd" hidden>Подготовить чёткую копию для просмотра</button><button type="button" data-action="archive" hidden>Архивировать арт</button></div>
 <div data-part="archiveConfirm" hidden><p>Арт исчезнет из Галереи и Ленты. Файлы и прежние связи останутся.</p><div class="fsap-actions"><button type="button" data-action="archiveYes">Подтвердить архив</button><button type="button" data-action="archiveNo">Отмена</button></div></div>
 <div data-part="links" hidden><p>Где видно: Галерея, Лента FOXIE.</p><div class="fsap-actions"><a data-part="openArt">Открыть арт</a><a href="#gallery">В Галерею</a><a href="#feed">В Ленту</a></div></div></div></section></div></div><div class="fsap-release foxie-publisher-actions" data-part="release" hidden><span>Готово к выпуску в Галерею и Ленту</span><button type="submit" form="fsap-art-form" data-action="publish">Опубликовать арт</button></div>`;
@@ -215,24 +215,27 @@ function removeQueue(){
  batchRows=[];batchText('');renderBatch();
 }
 const gameFlag=part('addGame');
-let gameVersion=0;
+let gameVersion=0,gameBusy=0;
+const gameLabel=gameFlag.nextElementSibling;
+const paintGame=()=>{gameLabel.textContent=gameBusy?'Обновляю…':gameFlag.checked?'✓ В игре · убрать из круток':'Добавить в крутки игры'};
+new MutationObserver(paintGame).observe(gameFlag,{attributes:true,attributeFilter:['disabled']});
 async function readGameFlag(art){
  const v=++gameVersion;
- gameFlag.disabled=true;
+ gameBusy=v;gameFlag.disabled=true;
  try{
   const state=await window.foxieRewards.catalog();
-  if(v===gameVersion&&model?.artId===art){gameFlag.checked=state.pool.some(a=>a.id===art);gameFlag.disabled=false}
- }catch{if(v===gameVersion)status('Не удалось проверить список призов.')}
+  if(v===gameVersion&&model?.artId===art){gameFlag.checked=state.pool.some(a=>a.id===art);gameBusy=0;gameFlag.disabled=false}
+ }catch{if(v===gameVersion){gameBusy=0;gameFlag.disabled=false;gameLabel.textContent='Не удалось загрузить отметку. Открой арт ещё раз';gameFlag.disabled=true}}
 }
 gameFlag.addEventListener('change',async()=>{
- if(localRow)localRow.inGame=gameFlag.checked;
+ paintGame();if(localRow)localRow.inGame=gameFlag.checked;
  if(model?.state!=='published'||!idOK(model.artId))return;
  const art=model.artId,enabled=gameFlag.checked,v=++gameVersion;
- gameFlag.disabled=true;
+ gameBusy=v;gameFlag.disabled=true;
  try{
   await window.foxieRewards.enable(art,enabled);
   if(v===gameVersion)status(enabled?'Арт добавлен в крутки игры.':'Арт снят с розыгрыша.');
- }catch{if(v===gameVersion){gameFlag.checked=!enabled;status('Не удалось обновить призы. Проверь подключение.')}}finally{if(v===gameVersion)gameFlag.disabled=false}
+ }catch{if(v===gameVersion){gameFlag.checked=!enabled;status('Не удалось обновить призы. Проверь подключение.')}}finally{if(v===gameVersion){gameBusy=0;gameFlag.disabled=false}}
 });
 async function sendGame(id,enabled){
  if(!enabled)return;
@@ -241,7 +244,7 @@ async function sendGame(id,enabled){
 }
 function selectQueueRow(row,focus=false){
  resetLocal();install(null);
- gameFlag.checked=!!row.inGame;
+ gameFlag.checked=!!row.inGame;paintGame();
  const p=row.config;
  form.elements.title.value=p.title;form.elements.body.value=p.body;
  form.elements.author.value=p.author||'studio';
@@ -350,7 +353,7 @@ function controls(){
  clubTierSelect.disabled=settingsLock||idOK(model?.artId)&&!quickAccess;
  const optionPaid=accessSelect.querySelector('[value=paid]');if(optionPaid)optionPaid.disabled=Boolean(quickAccess);
  part('clubTierField').hidden=!isClub;
- gameFlag.disabled=accessSelect.value==='paid';
+ gameFlag.disabled=!!gameBusy||accessSelect.value==='paid';
  if(accessSelect.value==='paid'){gameFlag.checked=false;if(localRow)localRow.inGame=false}
  part('accessHelp').textContent=isClub?'Откроется у подписчиков: '+Object.values(tierNames).slice(Number(clubTierSelect.value)-1).join(', ')+'.':quickAccess?'Доступ изменится после сохранения публикации.':idOK(model?.artId)?'Доступ фиксируется при первой публикации.':accessSelect.value==='paid'?'Гости увидят название и описание, но не изображение. Покупка пока недоступна.':'Читатели увидят превью бесплатно.';
  accessCaption();
@@ -379,7 +382,7 @@ function controls(){
 function install(next,{keepText=false,keepFile=false}={}){
  const chosen=fields();
  if(!model||!next||model.id!==next.id||model.checkId!==next.checkId)checkedName='';
- ++gameVersion;
+ ++gameVersion;gameBusy=0;
  if(!next)gameFlag.checked=false;
  if(next?.state==='published'&&idOK(next.artId)&&next.access!=='paid')void readGameFlag(next.artId);
  model=next;pending=null;conflict=false;clearPreview();part('archiveConfirm').hidden=true;

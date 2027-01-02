@@ -922,10 +922,17 @@ async function showRewards(doc){
  grid.textContent='Загрузка…';
  try{
   const v=await rewardRun('state',{});
-  grid.textContent=v.album.length?'':'Выиграй пять раз до второго поражения, чтобы получить арт.';
-  for(const a of v.album){
+  const earned=new Set(v.album.map(a=>a.id)),all=[...v.album,...v.pool.filter(a=>!earned.has(a.id))];
+  const heading=doc.createElement('h3');heading.textContent='Альбом · '+earned.size+' из '+all.length;
+  grid.before(heading);grid.textContent=all.length?'':'В игре пока нет артов.';
+  for(const a of all){
    const b=doc.createElement('button'),img=doc.createElement('img');
    img.src=thumb(a);img.style.cssText='width:100%;height:145px;object-fit:cover;border-radius:10px';b.append(img,a.title||'Арт');grid.append(b);
+   b.style.cssText='display:block;width:100%;height:auto;padding:6px;white-space:normal;overflow-wrap:anywhere;color:white;background:#25212d;border-radius:12px';
+   if(!earned.has(a.id)){
+    b.disabled=true;img.style.filter='brightness(.3) saturate(.45)';
+    b.append(a.id===v.target?' · '+v.wins+'/5 · поражений '+v.losses+'/2':' · 🔒');continue;
+   }
    b.onclick=async()=>{
     const r=++rev;
     try{
@@ -962,7 +969,7 @@ window.addEventListener('foxie-play-mia',event=>{
  modal.style.cssText='padding:0;border:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:#100e17;color:white;overflow:hidden'
  frame.title='Лисья хитрость'
  frame.style.cssText='display:block;border:0;width:100%;height:100%;max-height:none;max-width:none'
- frame.src='/games/mia-42/?v=coin42d#'+uid
+ frame.src='/games/mia-42/?v=studio43#'+uid
  frame.onload=rewardUI
  const lock=document.createElement('style')
  lock.textContent='html:has(dialog[open].miaFull42),html:has(dialog[open].miaFull42) body{overflow:hidden!important;overscroll-behavior:none}dialog.miaFull42[open]{position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;margin:0!important;box-sizing:border-box!important}'
