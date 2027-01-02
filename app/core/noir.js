@@ -6,6 +6,7 @@ if(getComputedStyle(document.documentElement).getPropertyValue('--noir-shell-rea
 const paths={search:'M20.5 20.5 16 16 M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 1 1 0 15',bell:'M18.5 10c0-4-2.6-7-6.5-7S5.5 6 5.5 10C5.5 16 3 16 3 17.5h18C21 16 18.5 16 18.5 10 M10 20.5q2 2 4 0',cart:'M5 7h14l1.5 13a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1Z M9 9V6a3 3 0 0 1 6 0v3',crown:'M4.6 17 2 6.5l5.8 4.1L12 4l4.2 6.6L22 6.5 19.4 17Z M6 20h12',gallery:'M6 3h12q3 0 3 3v12q0 3-3 3H6q-3 0-3-3V6q0-3 3-3 M3 17l5.5-5.5 4 4 3.5-3.5 5 5 M15.5 7.4a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 1 0 0-2.8',next:'m9 5 7 7-7 7',prev:'m15 5-7 7 7 7',heart:'M12 21C9 18.5 2 14 2 8.5a5.4 5.4 0 0 1 10-2.8 5.4 5.4 0 0 1 10 2.8C22 14 15 18.5 12 21Z',save:'M5 21V5q0-2 2-2h10q2 0 2 2v16l-7-4.5Z',lock:'M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2 M8 10V7a4 4 0 1 1 8 0v3 M12 14v3',home:'M3 10 12 2l9 8v10q0 1-1 1h-5v-7H9v7H4q-1 0-1-1Z',feed:'M3 4h18v6H3z M3 14h18v6H3Z',book:'M12 6q-5-3-10-2v15q5-1 10 2 5-3 10-2V4q-5-1-10 2v15',more:'M4 12h.2M12 12h.2M20 12h.2',user:'M12 3a4 4 0 1 1 0 8 4 4 0 1 1 0-8 M4 21q0-6 8-6t8 6',people:'M9 3a4 4 0 1 1 0 8 4 4 0 1 1 0-8 M2 21q0-6 7-6t7 6 M16 4q6 3 0 7 M18 15q4 1 4 6',settings:'M3 6h7m4 0h7M3 18h10m4 0h4M3 12h2m4 0h12 M10 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M13 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M5 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0',x:'M5 5l14 14M19 5 5 19',check:'m4 12 5 5 11-11',chat:'M21 11.6a9 9 0 0 1-13 8L3 21l1.5-4.7A9 9 0 1 1 21 11.6Z',library:'M4 3v18M9 3v18M14 4l6 16',studio:'M3 21l5-1L21 7l-4-4L4 16z M14 6l4 4',two:'M3 4h7v16H3zM14 4h7v16h-7z',three:'M2 4h4v16H2zM10 4h4v16h-4zM18 4h4v16h-4z',plus:'M4 12h16M12 4v16',info:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20 M12 11v5M12 7v.3',trash:'M3 6h18M10 3h4M6 6l1 15h10l1-15 M10 10v7m4-7v7'};
 const ic=(k,n=21)=>k?`<svg aria-hidden="true" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k==='more'?3.5:1.75}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`:'';
 Object.assign(paths,{
+games:'M8 6h8q4 0 5 6l1 5q0 5-5 1l-2-2H9l-2 2q-5 4-5-1l1-5q1-6 5-6Z M6 11h4M8 9v4M15 12h.2M18 10h.2',
 home:'M2.5 9.5 12 2l9.5 7.5L20 21h-5.5v-6a2.5 2.5 0 0 0-5 0v6H4z',
 chat:'M12 3.2c-5.9 0-9.6 3.5-9.6 8.1 0 4.7 3.9 7.9 8.3 7.9V22c5.4-2.1 10.9-5.7 10.9-10.7 0-4.6-3.7-8.1-9.6-8.1Z',
 bell:'M5 10c0-4.4 2.8-7.9 7-7.9s7 3.5 7 7.9l.4 3.2 2 3.8H2.6l2-3.8ZM9 20q3 4 6 0',
@@ -236,7 +237,7 @@ dialog::backdrop{background:#101820a6;backdrop-filter:blur(9px)}
 .frame{--dw:min(91vw,440px);--dh:clamp(58px,17.4vw,72px);--fab:clamp(48px,13.4vw,58px);--edge:calc((100vw - var(--dw))/2);--base:calc(10px + env(safe-area-inset-bottom));--motion:360ms cubic-bezier(.22,.82,.22,1)}
 .frame #dock,.frame.wideMode #dock{display:block;position:fixed;inset:auto auto var(--base) var(--edge);width:var(--dw);height:var(--dh);padding:0;border:0;border-radius:100px;background:linear-gradient(115deg,#16191ec9,#292e3866 52%,#111217ad);backdrop-filter:blur(24px) saturate(145%);-webkit-backdrop-filter:blur(24px) saturate(145%);box-shadow:inset 0 0 0 1px #ffffff25,inset 0 1px #ffffff12,0 5px 22px #0006;overflow:hidden;transition:width var(--motion),height var(--motion);z-index:10}
 #dock .navItem .label{display:none}
-.frame #dock .navItem{position:absolute;top:5px;left:calc(5px + var(--n)*(var(--dw) - 10px)/5);height:calc(100% - 10px);width:calc((var(--dw) - 10px)/5);min-height:0;border-radius:100px;color:#fafafa;transition:opacity .19s ease .1s,left var(--motion),width var(--motion),background .25s;outline-offset:-3px}
+.frame #dock .navItem{position:absolute;top:5px;left:calc(5px + var(--n)*(var(--dw) - 10px)/4);height:calc(100% - 10px);width:calc((var(--dw) - 10px)/4);min-height:0;border-radius:100px;color:#fafafa;transition:opacity .19s ease .1s,left var(--motion),width var(--motion),background .25s;outline-offset:-3px}
 #dock .navItem:nth-child(1){--n:0}#dock .navItem:nth-child(2){--n:1}#dock .navItem:nth-child(3){--n:2}#dock .navItem:nth-child(4){--n:3}#dock .navItem:nth-child(5){--n:4}
 .frame #dock .navItem[data-a="club"]{color:white}
 .frame #dock .navItem.active{background:#ffffff17;box-shadow:inset 0 1px 2px #ffffff12,0 2px 10px #0003;z-index:1}
@@ -406,7 +407,7 @@ const shadow=host.attachShadow({mode:'open'});
 const $=selector=>shadow.querySelector(selector);
 const menu=[
  ['home','Лента','home'],['gallery','Галерея','gallery'],['characters','Героини','people'],
- ['club','Foxy Club','crown'],['shop','Магазин','cart'],['profile-library','Библиотека','library'],
+ ['club','Foxy Club','crown'],['games','Игры','games'],['shop','Магазин','cart'],['profile-library','Библиотека','library'],
  ['profile-favorites','Избранное','save'],['studio','FOXIE Studio','studio'],['menu','Ещё','dots']
 ];
 const utilities=`<button class="icon" data-a="search" aria-label="Поиск">${ic('search')}</button>
@@ -429,7 +430,7 @@ shadow.innerHTML=`<style>${styles}</style><div class="frame clubAccents color">
  <section class="box shelf" hidden><div class="spread"><h2>В магазине</h2>${b('Все наборы','shop','link')}</div><div id="shopItems"></div></section>
  ${fine()}</div></aside>
  <button id="createMobile" hidden disabled aria-label="Создать публикацию" data-a="draft"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4H7a4 4 0 0 0-4 4v9a4 4 0 0 0 4 4h9a4 4 0 0 0 4-4v-3M9 15l1-4 8-8a2.1 2.1 0 0 1 3 3l-8 8z"/></svg></button>
- <nav id="dock" aria-label="Быстрый доступ">${['home','gallery','club','characters','shop'].map(key=>navigation(menu.find(item=>item[0]===key),null,true)).join('')}</nav></div>
+ <nav id="dock" aria-label="Быстрый доступ">${['home','gallery','club','games'].map(key=>navigation(menu.find(item=>item[0]===key),null,true)).join('')}</nav></div>
  <dialog id="noir-menu" class="drawer" aria-labelledby="noir-menu-title"><div class="spread"><button class="drawer-account" data-a="profile" aria-label="Открыть профиль">${avatar}<span id="noir-menu-title">Мой профиль</span></button>${ib('x','Закрыть','close-menu','glass')}</div><div class="menuGrid">${[['profile-settings','Настройки','settings'],['profile-library','Библиотека','library'],['profile-favorites','Избранное','heart'],['studio','FOXIE Studio','studio']].map(([r,n,k])=>b(n,r,'item',k)).join('')}</div></dialog>`;
 const drawer=$('#noir-menu');let drawerOpener;
 function openDrawer(button){
@@ -585,6 +586,7 @@ shadow.addEventListener('click',event=>{
  const button=event.target.closest('button[data-a]');
  if(!button)return;
  const key=button.dataset.a;
+ if(key==='games'){window.dispatchEvent(new CustomEvent('foxie-play-mia',{detail:button}));return;}
  if(key==='close-menu'){drawer.close();return;}
  if(key==='menu'){openDrawer(button);return;}
  if(drawer.open)drawer.close();
