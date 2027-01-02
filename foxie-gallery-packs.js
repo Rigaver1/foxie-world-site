@@ -364,7 +364,7 @@ function lockedPackCover(v,pack){
 function cover(v,surface,pack){
  v=lockedPackCover(v,pack);
  const s=safePath(v?.path),blurred=!!teaserPath(v?.path),clear=s&&v.clear===true&&v.path.endsWith('/cover');
- return '<span class="pack-cover'+(blurred?' pack-cover-blurred':clear?' pack-cover-clear':'')+'">'+(s?`<img alt="" loading="lazy" src="${s}" style="object-position:${clear&&surface!=='home'?'50% 50%':(Number(v.x)||0)+'% '+(Number(v.y)||0)+'%'}" data-pack-img>`:'')+'</span>';
+ return '<span class="pack-cover'+(blurred?' pack-cover-blurred':clear?' pack-cover-clear':'')+'">'+(s?`<img alt="" loading="lazy" src="${s}" style="object-position:${clear&&surface!=='home'?'50% 50%':(Number(v.x)||0)+'% '+(Number(v.y)||0)+'%'}" data-pack-img ${blurred?`data-mia-preview="${esc(v.path)}"`:''}>`:'')+'</span>';
 }
 function packLink(id){return '/?collection='+encodeURIComponent(id)+'#gallery';}
 function publicPackLink(id){return new URL(packLink(id),location.origin).href;}
@@ -492,7 +492,7 @@ function galleryBanner(){
  const position=axis=>Number.isFinite(axis)&&axis>=0&&axis<=100?axis:50;
  const crop=art&&art.y!==50&&Number.isFinite(art.y)?'--pack-y:'+position(art.y)+'%;':'';
  return `<a class="pack-midnight" href="${esc(packLink(id))}" data-popen="${id}" data-length="${size}" aria-label="Смотреть коллекцию «${esc(name)}»">
-  ${art?`<img class="pack-midnight-art" data-pack-img alt="" decoding="async" fetchpriority="high" src="${safePath(art.path)}" style="--pack-x:${position(art.x)}%;${crop}" ${soft?'data-soft':''}>`:''}
+  ${art?`<img class="pack-midnight-art" data-pack-img alt="" decoding="async" fetchpriority="high" src="${safePath(art.path)}" style="--pack-x:${position(art.x)}%;${crop}" ${soft?`data-soft data-mia-preview="${esc(art.path)}"`:''}>`:''}
   <span class="pack-midnight-copy">
    <span class="pack-midnight-kicker">Новая коллекция</span>
    <span class="pack-midnight-name">${words.length?esc(words.join(' '))+' ':''}<em>${esc(last)}</em></span>
