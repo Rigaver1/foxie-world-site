@@ -450,7 +450,7 @@ for(let j=0;j<9;j++){
 })();
 </script><noscript><style>#foxie-startup{display:none}</style></noscript><header><nav><button class="iconbtn mobile-menu" aria-label="Меню" onclick="document.querySelector('.navlinks').classList.toggle('open')" data-icon="menu"></button><a class="brand foxie-brand-link" href="#feed" aria-label="FOXIE — Главная"><span id="logo" class="foxie-brand-wide" aria-hidden="true"></span></a><span class="slash">/</span><div class="navlinks" id="navlinks"></div><div class="tools"><button id="foxLayoutSwitch" type="button" onclick="foxToggleLayout()" aria-label="Переключить мобильный режим">Удобное чтение</button><button class="iconbtn" aria-label="Поиск" onclick="go('search')" data-icon="search"></button><button class="iconbtn" aria-label="Уведомления" onclick="notifications()" data-icon="bell"></button><button class="iconbtn" aria-label="Корзина" onclick="go('cart')"><span data-icon="bag"></span><span id="cartCount" class="count hidden">0</span></button><button class="iconbtn" aria-label="Профиль" onclick="go('profile')" data-icon="user"></button></div></nav></header><div id="v4Storage" hidden role="alert">Не удалось записать данные в хранилище браузера. <button class="link" onclick="exportData()">Экспортировать резервную копию</button></div><main id="app"></main><div id="v4Mobile" aria-label="Мобильная навигация"></div><footer><a class="brand foxie-brand-link" href="#feed" aria-label="FOXIE — Главная"><span class="foxie-brand-full" aria-hidden="true"></span></a><span>Авторская аниме-вселенная<br>FOXIE Studio × Midnight</span><div><button onclick="info('О проекте','FOXIE — авторская вселенная восьми лисичек.')">О проекте</button><button onclick="go('home')">Новости</button><button onclick="info('Поддержка','В тестовой версии служба поддержки не подключена.')">Поддержка</button><button onclick="info('Правила','Тестовая версия. Реальных продаж и лицензий пока нет.')">Правила</button><button onclick="info('Конфиденциальность','Данные теста хранятся только в этом браузере.')">Конфиденциальность</button><button onclick="go('admin')">Админ-панель</button></div><span class="demo-label">Локальная демо-версия · V4.9.13</span></footer><div id="modal" class="modal" hidden onclick="if(event.target===this)closeModal()"><div class="dialog" id="dialog" role="dialog" aria-modal="true"><button class="close" onclick="closeModal()" aria-label="Закрыть">✕</button><div id="modalContent"></div></div></div><div id="toast" class="toast" hidden role="status"></div><script src="./app/core/runtime.js?v=single21b&amp;rev=241226a"></script>
 <script id="foxieDesktop431Script">(()=>{const app=document.getElementById('app'),nav=document.getElementById('navlinks'),mq=matchMedia('(min-width:941px)');let previous=null;function desktop(){return mq.matches&amp;&amp;!document.documentElement.classList.contains('fox-phone')&amp;&amp;!document.documentElement.classList.contains('fox-compact')}function sync(){if(!desktop())return;for(const a of nav.querySelectorAll('a')){if(a.classList.contains('active'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}const r=location.hash||'#home';if(previous!==r){previous=r;app.classList.remove('fx-desktop-enter');if(!matchMedia('(prefers-reduced-motion:reduce)').matches){void app.offsetWidth;app.classList.add('fx-desktop-enter')}}}new MutationObserver(sync).observe(nav,{childList:true});mq.addEventListener('change',sync);window.addEventListener('DOMContentLoaded',sync);sync()})();</script><script defer src="./app/core/desktop.js?v=single21c&amp;rev=241226a"></script>
-<script src="./app/core/features.js?v=single21c&amp;rev=241226a"></script>
+<script src="./app/core/features.js?v=single21d&amp;rev=241226a"></script>
 <script id="foxie-mobile-2-shell">
 /* Viewport presentation only. Calls the current app actions; owns no persisted data. */
 (() => {
@@ -889,7 +889,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fg-menu]')
   if(!features.length)return '';
   return `<div class="roy-window-benefits" aria-label="Возможности выбранного тарифа">${features.map(([icon,label])=>`<span><i aria-hidden="true">＋</i>${esc(label)}</span>`).join('')}</div>`;
  }
- const baseClubDialog=foxClubDialog;
+ if(typeof foxClubDialog!=='function')return;
  foxClubDialog=function(contents){
   const raw=String(contents??'');
   if(raw.includes('class="roy-window-shell"')){modal(raw,true);document.getElementById('dialog')?.classList.add('roy-window-dialog');return;}
@@ -950,7 +950,24 @@ new MutationObserver(refresh).observe(app,{childList:true});window.addEventListe
 
 
 <script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script>
-<script defer src="./app/router.js?v=gallery21e"></script>
+<script>
+(()=>{
+ const draw=render;
+ render=function(...args){
+  if(route()==='gallery' &amp;&amp; typeof window.fm2Gallery?.render!=='function'){
+   const root=document.getElementById('app');
+   const retry=document.createElement('button');
+   retry.className='btn';
+   retry.textContent='Перезагрузить галерею';
+   retry.onclick=()=>location.reload();
+   root.replaceChildren('Галерея ещё не загрузилась. ',retry);
+   return;
+  }
+  return draw.apply(this,args);
+ };
+})();
+</script>
+<script defer src="./app/router.js?v=gallery21f" onerror="const retry=document.createElement('script');retry.src='./app/router.js?v=gallery21f-retry';retry.onload=()=>render(false);document.head.append(retry)"></script>
 <meta data-page-css="./foxie-interface-editor.css?v=stage1"><script defer src="./foxie-account-experience5.js?v=rank270102"></script><link rel="stylesheet" href="./foxie-visitors.css?v=1&amp;rev=241226a"><script defer src="./foxie-visitors.js?v=1&amp;rev=241226a"></script><script defer src="./vk-donut-pilot/panel-commercial.js?v=13&amp;rev=241226a"></script><script defer src="./foxie-studio-art-news.js?v=hero270102b"></script><meta data-page-css="./foxie-club-members.css?v=vkreset1"><script defer src="./foxie-gallery-studio.js?v=yc270102"></script><meta data-page-css="./foxie-studio-news.css?v=1"><meta data-page-css="./foxie-studio-shell.css?v=3"><script defer src="./foxie-hero-content.js?v=noir21c&amp;rev=241226a"></script><script id="foxie-experience5-club-promo">(()=>{
  'use strict';
  if(location.origin!=='https://miafan.ru')return;
