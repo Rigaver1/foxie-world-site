@@ -357,39 +357,7 @@ async function privateJSON(path,options){return (await privateResponse(path,opti
 // Share only concurrent, anonymous reads. Never retry a write or cache a
 // response across page visits. Bound retries to transient transport failures.
 const reads=new Map();
-const mirrorBase='https://storage.yandexcloud.net/miafan-public-interface/foxie-interface/';
-let catalog=null,catalogTime=0,catalogTask=null,bypassUntil=0;
-function mirrorPhoto(id){
- const hash=catalog?.photos?.[id]?.hash;
- return typeof hash==='string'&&/^[a-f0-9]{64}$/.test(hash)?mirrorBase+'catalog/'+hash+'.webp':'';
-}
-async function mirrorPage(path){
- if(loopback||!publicBase||! /^(studio-art-health|(?:living-feed|feed|gallery)(?:\?cursor=[\w-]{1,160})?)$/.test(path)||Date.now()<bypassUntil)return;
- if(!catalog||Date.now()-catalogTime>15000){
-  if(!catalogTask)catalogTask=(async()=>{
-   const r=await fetch(mirrorBase+'public-catalog-v1.json',{cache:'no-cache',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(3500)});
-   if(!r.ok)throw Error();
-   const j=await r.json();
-   if(!Number.isSafeInteger(j.rev)||!j.pages?.gallery?.items||!Array.isArray(j.pages['living-feed']?.items)||!j.photos)throw Error();
-   catalog=j;catalogTime=Date.now();
-  })().catch(()=>{catalog=null;bypassUntil=Date.now()+15000}).finally(()=>{catalogTask=null});
-  await catalogTask;
- }
- const page=catalog?.pages?.[path];
- return page?JSON.parse(JSON.stringify(page)):null;
-}
-window.addEventListener('foxie:studio-public-change',()=>{
- catalogTime=0;
- if(window.foxieAccount?.isAdmin?.()){catalog=null;bypassUntil=Date.now()+75000}
-});
-document.addEventListener('error',e=>{
- const img=e.target;if(img?.tagName!=='IMG'||!img.src.startsWith(mirrorBase+'catalog/'))return;
- const id=Object.keys(catalog?.photos||{}).find(k=>idOK(k)&&mirrorPhoto(k)===img.src);
- if(id){delete catalog.photos[id];img.src=publicBase+'artworks/'+id+'/preview'}
-},true);
-
 async function readPublic(path,timeout=10000){
- const mirrored=await mirrorPage(path);if(mirrored)return mirrored;
  for(let attempt=0;;attempt++){
   try{
    const response=await fetch(publicBase+path,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(timeout)});
@@ -408,7 +376,7 @@ async function publicJSON(path){
  if(!reads.has(path))reads.set(path,readPublic(path).finally(()=>reads.delete(path)));
  return reads.get(path);
 }
-function publicPreviewURL(id){return publicBase&&idOK(id)?(mirrorPhoto(id)||publicBase+'artworks/'+id+'/preview'):'';}
+function publicPreviewURL(id){return publicBase&&idOK(id)?(publicBase+'artworks/'+id+'/preview'):'';}
 // Studio deliberately stores a Hangul filler for untitled artwork. Generate a
 // reader-facing label on a copy only, never on a draft or an editor submission.
 const publicationDay=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'long'});
@@ -467,8 +435,7 @@ async function livingFeed(cursor=null){
 }
 async function publicDetail(id){
  if(!enabled||!idOK(id))throw new Error('Invalid Studio artwork');
- const row=mirrorPhoto(id)&&Object.values(catalog.pages).flatMap(p=>p.items||[]).find(a=>a.artId===id&&a.access==='free');
- return publicArtLabel(row||await publicJSON('artworks/'+id));
+ return publicArtLabel(await publicJSON('artworks/'+id));
 }
 async function publicList(mode,cursor=null){
  if(!enabled||!['gallery','feed'].includes(mode)||(cursor!==null&&(typeof cursor!=='string'||!/^[A-Za-z0-9_-]{1,160}$/.test(cursor))))throw new Error('Invalid Studio catalogue request');
@@ -944,19 +911,15 @@ function publicArtNode(row,small=false){
 }
 const hdSeen=new WeakSet(), hdLoading=new Map(), hdObjectURLs=new Map();
 const hdSelector='#fsap-view .fsap-public-item .fsap-figure>img, dialog.fm3-dialog[open] .fm3-stage>img';
-window.foxiePublicPacks=Object.freeze({
- asset:mirrorPhoto,
- async list(){await mirrorPage('studio-art-health');return catalog?.packs?structuredClone(catalog.packs):null},
- detail(id){const d=catalog?.details?.[id];return d?structuredClone(d):null}
-});
+
 function syncPublicHd(){
  if(!viewerHdEnabled)return;
  for(const [img,controller] of hdLoading)if(!img.isConnected||!img.matches(hdSelector))controller.abort();
  for(const [img,url] of hdObjectURLs)if(!img.isConnected||!img.matches(hdSelector)){URL.revokeObjectURL(url);hdObjectURLs.delete(img);}
  for(const img of document.querySelectorAll(hdSelector)){
   if(hdSeen.has(img))continue;
-  const src=img.getAttribute('src')||'', id=src.startsWith(mirrorBase+'catalog/')?Object.keys(catalog?.photos||{}).find(k=>mirrorPhoto(k)===src):src.split('/').at(-2);
-  if(mirrorPhoto(id)||!idOK(id)||src!==publicPreviewURL(id))continue;
+  const src=img.getAttribute('src')||'', id=src.split('/').at(-2);
+  if(!idOK(id)||src!==publicPreviewURL(id))continue;
   hdSeen.add(img);const controller=new AbortController();hdLoading.set(img,controller);
   void (async()=>{
    let local='';
