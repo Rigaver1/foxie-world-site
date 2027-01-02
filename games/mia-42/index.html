@@ -10,8 +10,6 @@ const miaStorage=(()=>{
 #midnight .mast .siteReturn{width:auto;gap:.25em;padding:0 .85em 0 .5em;border-radius:40px;color:#ffdfac}
 #midnight .mast .siteReturn svg{width:1.25em}
 #midnight .balance button:nth-child(2) svg{transform:rotate(-25deg);color:#ffb8a5}
-#midnight [data-series42]{text-align:center;color:#ffdfa6;overflow-wrap:anywhere}
-#midnight [data-series42]:empty{display:none}
 @media(max-width:900px){#midnight .mast .siteReturn span{display:none}#midnight .mast .siteReturn{padding:0;width:auto}#midnight .mast .mc42{font-size:clamp(10px,2.7vw,14px);padding:0 .55em;gap:.3em}}
 @media(max-width:600px){#midnight#midnight .mast .wordmark{font-size:0!important}#midnight#midnight .wordmark i{font-size:15px!important}#midnight#midnight .mast{gap:4px!important}#midnight#midnight .mast .balance button{padding-inline:4px!important;gap:3px!important;min-width:0!important;font-size:11px!important}}
 @media(max-width:370px){#midnight#midnight .wordmark i{display:none}#midnight .mast .mc42{padding:0 3px}}
@@ -3476,19 +3474,30 @@ const club42=(()=>{
 
 const studio42=(()=>{
  let api;try{api=parent.foxieRewards}catch{}
- let state=null, task=Promise.resolve(), ticket=null, previous='';
- const badge=()=>document.querySelector('[data-series42]');
- function note(s){if(api&&badge())badge().textContent=s}
- function paint(){
-  const a=state?.pool.find(a=>a.id===state.target);
-  note(a?(a.title||'Арт')+' · '+state.wins+'/5 · '+state.losses+'/2':'Нет новых артов');
+ let state=null, task=Promise.resolve(),ticket=null;
+ function notify(message){
+  let box=document.getElementById('seriesNotice');
+  if(!box){box=document.createElement('div');box.id='seriesNotice';box.setAttribute('role','status');box.style.cssText='position:fixed;top:8%;left:50%;transform:translateX(-50%);z-index:999999;background:#23121f;color:#ffe8bb;padding:12px 18px;border-radius:14px;pointer-events:none;font:16px system-ui;text-align:center';document.body.append(box)}
+  box.textContent=message;clearTimeout(box.timer);box.timer=setTimeout(()=>box.remove(),3600)
+ }
+ function sync(v){
+  state=v;
+  if(Number.isSafeInteger(v.xp)&&v.xp>=0){
+   D98.xp=v.xp;document.dispatchEvent(new Event('xp21'));club97.save()
+  }
+  document.dispatchEvent(new Event('kits-refresh'))
+ }
+ function restore(){
+  if(!api)return
+  task=api.resume(D98.xp).then(sync).catch(()=>notify('Не удалось загрузить прогресс. Повторим при старте.'))
  }
  async function start(){
   if(!api&&parent===window)return;
   await task;
   try{
-   state=await api.play();paint();
-  }catch{state=null;note('Призы недоступны · тренировка')}
+   if(!state)sync(await api.resume(D98.xp));
+   sync(await api.play());
+  }catch{state=null;notify('Нет связи с сервером. Тренировка без наград.')}
   const chosen=state?.pool.find(a=>a.id===state.target);
   const others=(state?.pool||[]).filter(a=>a!==chosen);
   for(let i=others.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[others[i],others[j]]=[others[j],others[i]]}
@@ -3498,27 +3507,28 @@ const studio42=(()=>{
    images[i]=pics65[i]=art?api.thumb(art):'assets/24d8ae5c4b22415f.webp';
    titles65[i]=art?(art.title||'Арт').replace(/[<>&"']/g,''):'Тренировка';
   }
-  const pending=!!chosen&&(previous!==chosen.id||!!D98.prize68?.pending||!!D98.prize68?.end);
-  previous=chosen?.id;
+  const pending=!!chosen&&state.new_target===true;
   D98.prize68={id:0,w:chosen?state.wins:0,l:chosen?state.losses:0,kind:chosen?'studio':'practice',need:5,pending};
   club97.save()
  }
  function begin(slot,defense){
   ticket=null;if(!state?.target)return;
   const seq=state.seq;
-  ticket=api.begin(seq,slot,defense).then(()=>seq,()=>{note('Раунд без награды');return null});
+  ticket=api.begin(seq,slot,defense).then(()=>seq,()=>{notify('Раунд без награды. Проверь подключение.');return null});
  }
  function finish(won,path){
   if(!ticket)return;
   const moves=JSON.parse(JSON.stringify(path)),pending=ticket;ticket=null;
   task=pending.then(async seq=>{
    if(seq===null)return;
-   const old=state.target;state=await api.round(seq,!!won,moves);
-   if(!state.target)previous=null;
-   if(state.target)paint();else note(state.album.some(a=>a.id===old)?'Арт в альбоме!':'Новая серия');
-  }).catch(()=>note('Счёт не подтверждён'));
+   const old=state.target;
+   const result=await api.round(seq,!!won,moves);
+   sync(result)
+   if(!result.target&&result.album.some(a=>a.id===old))notify('Арт открыт в альбоме и галерее!')
+  }).catch(()=>notify('Сервер не подтвердил раунд. При продолжении загрузим сохранённый счёт.'));
  }
- return {start,begin,finish};
+ return {start,begin,finish,restore,active:()=>!!state?.target,role:()=>state?.target?state.rounds%2===1:turn%2===1};
+
 })();
 
 async function spin68(){
@@ -3924,7 +3934,7 @@ async function roundStart(){
  table77.querySelectorAll('.reward66').forEach(x=>x.remove())
  reset86()
  ticket77++;flash77.hidden=true;table77.classList.remove('finished')
- events=[];path67=[];reverse=turn%2===1;table77.classList.toggle("fox98",reverse);decoy=-1
+ events=[];path67=[];reverse=studio42.role();table77.classList.toggle("fox98",reverse);decoy=-1
  rule73=reverse?'':club42.wagers[club42.active(D98)]||(club42.assist(D98)?'Только правда':turn>=2&&Math.random()<.25?pick(['Один вопрос','Один блеф','Без слов']):'')
  limit73=rule73==='Без вопросов'?0:rule73==='Один вопрос'?1:2
  const tag=document.querySelector('#rule73')
@@ -4351,7 +4361,7 @@ async function deal(){
  configureTable()
  row.forEach(b=>{b.getAnimations().forEach(x=>x.cancel());b.hidden=false;b.disabled=true;b.className='';b.style.removeProperty('--face');b.setAttribute('aria-label','Закрытая карта')})
  hand=deal65(first&&!reverse)
- hiding=turn%2===1;goal=null;sel=[];miss=[];log=[];question=[]
+ hiding=reverse;goal=null;sel=[];miss=[];log=[];question=[]
  if(!reverse)brain.prepare(Math.random,turn===4&&score[0]===2&&score[1]===2);mode='deal'
  ui.record.replaceChildren();ui.panel.hidden=ui.hud.hidden=ui.status.hidden=ui.counts.hidden=ui.board.hidden=true
  ui.stack.hidden=true;ui.board.classList.add('dealing')
@@ -6676,12 +6686,12 @@ m.rounds101=rounds.slice();m.hands.push({hunt,win,ms:now-stamp,questions:d?.ques
   thisHand.bet=club42.take(data,thisHand,rule73)
   const betXP=thisHand.bet?40:0
   m.bonus+=betXP
-  m.gain=extra+fresh.length*20+bonus+daily+betXP
+  m.gain=parent.foxieRewards?(studio42.active()?5+15*win+10*hit+10*silent+10*(hit&&catchLie):0):extra+fresh.length*20+bonus+daily+betXP
   m.note=betXP?'Пари · +1 билет':newSkin?skins63[newSkin]:win&&need65.includes(data.wins65)?'Коллекция открыта':earned64?("Билеты +"+earned64):data.best>prior&&[2,3,5].includes(data.best)?'Новая рубашка':daily?'Цель дня':bonus?'Серия ×'+data.chain:fresh.length?'Задание':''
   const stat=data.roles66[hunt?0:1]
   stat.played++;if(win)stat.won++
   m.last66=[m.gain+' XP',(earned64+Number(thisHand.bet))&&(earned64+Number(thisHand.bet))+' бил.',g64.coins>coinsBefore&&(g64.coins-coinsBefore)+' мон.',newSkin&&skins63[newSkin],win&&need65.includes(data.wins65)&&sets65[need65.indexOf(data.wins65)]].filter(Boolean).join(' · ')
-  data.mail41.marks|=hunt?1:8;data.xp+=m.gain;document.dispatchEvent(new Event("xp21"));save();refresh()
+  data.mail41.marks|=hunt?1:8;if(!parent.foxieRewards)data.xp+=m.gain;document.dispatchEvent(new Event("xp21"));save();refresh()
   if(newSkin)celebrate66(newSkin)
   if((bonus||daily||fresh.length)&&!reduced)pill.animate([{scale:'1',boxShadow:'0 0 24px #ffcf83'},{scale:'1.13',offset:.35},{scale:'1'}],710)
  }
@@ -12253,8 +12263,8 @@ hub.innerHTML=`
  </div>
  <div class="modes">
  <div class="mastTitle"><span><i></i>В гостях у Мии<i></i></span><h1>Лисья хитрость</h1></div>
- <button data-act="duel" class="duel"><i class="fan"><i></i><i></i><i></i></i><span><b>Дуэль с Мией</b><em></em></span>${icon('arrow')}</button>
- <small data-series42></small><button data-act="story" class="story"><span><em></em><b>Пропавший туз</b></span>${icon('next')}<i></i></button>
+ <button data-act="duel" class="duel"><i class="fan"><i></i><i></i><i></i></i><span><b>Дуэль с Мией</b></span>${icon('arrow')}</button>
+ <button data-act="story" class="story"><span><em></em><b>Пропавший туз</b></span>${icon('next')}<i></i></button>
  <div class="shortcuts">
  <button data-act="sense">${icon('fox')}<span>Лисье чутьё<em></em></span></button>
  <button data-act="day">${icon('sun')}<span>Загадка дня<em></em></span></button>
@@ -12348,9 +12358,7 @@ function refresh(){
 
  set('[data-act=sense] em',D98.instinct?.games?'Рекорд · '+D98.instinct.best+'/5':'Верю / не верю')
  hub.style.setProperty('--fan',D98.skin63?art63(D98.skin63):'var(--originalBack)')
- const sub=$('#start small')?.textContent||'Пять карт · Две попытки'
- set('.duel b',$('#freshMatch')?'Продолжить':'Дуэль с Мией')
- set('.duel em',sub)
+ set('.duel b',studio42.active()?'Продолжить':'Дуэль с Мией')
  set('.story em','Сюжет   /   '+(count===12?'Все главы пройдены':'Глава '+String(count+1).padStart(2,'0')+' из 12'))
  $('.story').style.setProperty('--progress',count/12*100+'%')
  $('.story').dataset.arc=Math.min(2,Math.floor(count/4))
@@ -14431,4 +14439,4 @@ const salon41=(()=>{
   #recap:has(.play67:not([hidden])) .cap{padding-block:6px!important}
  }
 }
-</style></body></html>
+</style><script>studio42.restore()</script></body></html>

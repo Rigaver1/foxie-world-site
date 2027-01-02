@@ -936,7 +936,7 @@ async function showRewards(doc){
    b.onclick=async()=>{
     const r=++rev;
     try{
-     const blob=a.art_access==='club'?await clubPreview(a.id,true).catch(()=>clubPreview(a.id).catch(()=>null)):null;
+     const blob=a.art_access==='club'?await clubPreview(a.id,true).catch(()=>clubPreview(a.id)):null;
      if(r!==rev||!box.isConnected)return;
      if(url)URL.revokeObjectURL(url);
      photo.src=blob?(url=URL.createObjectURL(blob)):thumb(a);photo.hidden=false;box.scrollTop=0;
@@ -948,6 +948,8 @@ async function showRewards(doc){
 window.foxieRewards=Object.freeze({
  
  enable:async(id,enabled=true)=>{await rewardRPC('pool',{p_art:id,p_enabled:enabled});return rewardRun('state',{})},
+ owns:id=>isSignedIn()&&!!rewards?.album?.some(a=>a.id===id),
+ resume:xp=>rewardRun('resume',{p_legacy_xp:Number.isSafeInteger(xp)?Math.min(100000,Math.max(0,xp)):0}),
  catalog:()=>rewardRun('state',{}),
  play:()=>rewardRun('state',{p_start:true}),thumb,show:showRewards,
  begin:(seq,slot,defense)=>rewardRPC('begin',{p_seq:seq,p_slot:slot,p_defense:defense}),
@@ -969,7 +971,7 @@ window.addEventListener('foxie-play-mia',event=>{
  modal.style.cssText='padding:0;border:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:#100e17;color:white;overflow:hidden'
  frame.title='Лисья хитрость'
  frame.style.cssText='display:block;border:0;width:100%;height:100%;max-height:none;max-width:none'
- frame.src='/games/mia-42/?v=studio43#'+uid
+ frame.src='/games/mia-42/?v=resume44#'+uid
  frame.onload=rewardUI
  const lock=document.createElement('style')
  lock.textContent='html:has(dialog[open].miaFull42),html:has(dialog[open].miaFull42) body{overflow:hidden!important;overscroll-behavior:none}dialog.miaFull42[open]{position:fixed!important;inset:0!important;width:100%!important;height:100dvh!important;margin:0!important;box-sizing:border-box!important}'
