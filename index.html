@@ -1,16 +1,36 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FOXIE WORLD — Studio × Midnight</title>
+<style>
+body{margin:0;background:black;color:white;font:16px system-ui;display:grid;place-items:center;min-height:100vh;min-height:100dvh;text-align:center}
+svg{width:clamp(72px,14vw,104px);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.55;transform:scale(.91)}50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){svg{animation:none}}
+main:has(section:not([hidden])) svg{animation:none;color:#ffc58e}
+section{margin:20px;padding:24px;border:1px solid #453942;border-radius:22px;background:#19161c}
+h1{font-size:23px;margin:0}p{color:#cec5ce;margin:10px 0 22px}
+button{border:0;border-radius:28px;padding:15px 20px;font:inherit;font-weight:650;color:#281522;background:linear-gradient(110deg,#ffebbf,#f6ba6c);cursor:pointer}
+</style></head><body><main aria-label="Загрузка FOXIE">
+<svg aria-hidden="true" focusable="false" viewBox="0 0 64 64">
+ <path fill="currentColor" d="M9 10l15 10a24 24 0 0 1 16 0L55 10l-2 23c-3 15-13 18-21 23C24 51 14 48 11 33z"/>
+ <path fill="#000000" d="M15 17l3 13 6-7zm34 0-3 13-6-7zM20 33q7-1 9 5-6 2-9-5zm24 0q-7-1-9 5 6 2 9-5zM28 45q4-3 8 0l-4 4z"/>
+</svg>
+<section hidden role="alert"><h1>Включите VPN</h1><p>Не удалось подключиться к серверу.</p>
+<button>Повторить подключение</button></section>
+<noscript>Для загрузки сайта включите JavaScript.</noscript></main>
+<textarea hidden id="site-source"><!doctype html><html lang="ru"><head><meta charset="utf-8">
 <link rel="preconnect" href="https://msrbkztfdemgntujpygh.supabase.co" crossorigin>
 <link rel="preconnect" href="https://storage.yandexcloud.net" crossorigin>
 <link rel="dns-prefetch" href="https://msrbkztfdemgntujpygh.supabase.co">
 <link rel="dns-prefetch" href="https://storage.yandexcloud.net">
 <link rel="preload" as="font" href="./fonts/inter-regular.woff2" type="font/woff2" crossorigin>
-<script>if(!location.hash&&location.search==='')history.replaceState(history.state,'','#feed');</script>
+<script>if(!location.hash&amp;&amp;location.search==='')history.replaceState(history.state,'','#feed');</script>
 <script>
 (()=>{
  const orig=window.fetch.bind(window),pending=new Map();
  window.fetch=function(input,init){
-  const url=typeof input==='string'?input:input&&input.url;
-  const method=String(init&&init.method||input&&input.method||'GET').toUpperCase();
+  const url=typeof input==='string'?input:input&amp;&amp;input.url;
+  const method=String(init&amp;&amp;init.method||input&amp;&amp;input.method||'GET').toUpperCase();
   if(method!=='GET'||!url||!/studio-art-health|foxie-gallery-packs\/list(?:\?|$)|\/foxie-characters(?:\?|$)|\/living-feed(?:\?|$)/.test(url))return orig(input,init);
   if(!pending.has(url))pending.set(url,orig(input,init).finally(()=>pending.delete(url)));
   return pending.get(url).then(res=>res.clone());
@@ -24,11 +44,11 @@
 const base='https://msrbkztfdemgntujpygh.supabase.co',key='foxie.characters.1';
 const initial=Object.entries({MIA:'Мия',EMI:'Эми',AKANE:'Акане',RIN:'Рин',YUNA:'Юна',AYAME:'Аяме',ALICE:'Элис',SI:'Сион'}).map(([id,name])=>({id,name,visible:true,revision:1}));
 function valid(list){
- return Array.isArray(list)&&list.length>=8&&list.length<=128&&list.some(x=>x.visible)&&list.every((x,i)=>
- (i<8?x.id===initial[i].id&&x.name===initial[i].name:/^H[A-F0-9]{12}$/.test(x.id))&&
- /^[\p{L}][\p{L}0-9 -]{0,31}$/u.test(x.name)&&typeof x.visible==='boolean'&&
- (!x.color||/^#[\da-f]{6}$/i.test(x.color))&&[x.avatar,x.portrait].every(v=>!v||/^(?:[a-f0-9-]{36}|[a-f0-9]{64})\.webp$/.test(v))&&
- [x.bio,x.subtitle].every(v=>!v||typeof v==='string'&&!/[<>&]/.test(v)));
+ return Array.isArray(list)&amp;&amp;list.length>=8&amp;&amp;list.length<=128&amp;&amp;list.some(x=>x.visible)&amp;&amp;list.every((x,i)=>
+ (i<8?x.id===initial[i].id&amp;&amp;x.name===initial[i].name:/^H[A-F0-9]{12}$/.test(x.id))&amp;&amp;
+ /^[\p{L}][\p{L}0-9 -]{0,31}$/u.test(x.name)&amp;&amp;typeof x.visible==='boolean'&amp;&amp;
+ (!x.color||/^#[\da-f]{6}$/i.test(x.color))&amp;&amp;[x.avatar,x.portrait].every(v=>!v||/^(?:[a-f0-9-]{36}|[a-f0-9]{64})\.webp$/.test(v))&amp;&amp;
+ [x.bio,x.subtitle].every(v=>!v||typeof v==='string'&amp;&amp;!/[<>&amp;]/.test(v)));
 }
 let rows=initial;
 try{const data=JSON.parse(localStorage.getItem(key));if(valid(data))rows=data;}catch{}
@@ -44,10 +64,12 @@ const url=base+'/functions/v1/foxie-characters';
 const stamp=list=>list.map(x=>x.id+':'+x.revision).join(',');
 let saving=false,latest=rows,hasPortraits=rows.some(r=>r.avatar||r.portrait);
 async function sync(force=false){
- const r=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)});
+ const initialRoster=window.__foxieInitialRoster;
+ delete window.__foxieInitialRoster;
+ const r=initialRoster||await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)});
  if(!r.ok)throw Error('Не удалось загрузить список героинь.');
  const data=await r.json();if(!valid(data))throw Error('Ошибка каталога героинь.');
- if(saving&&!force)return;
+ if(saving&amp;&amp;!force)return;
  latest=data;
  try{localStorage.setItem(key,JSON.stringify(data));}catch{if(force)throw Error('Разреши хранение данных сайта для обновления каталога.');return;}
  if(force){sessionStorage.setItem('foxie.afterRoster','1');location.reload();return;}
@@ -72,7 +94,7 @@ function installPortraits(container){
   if(!row)return;
   const file=/^characters\.(stage|profile)\./.test(slot)?row.portrait||row.avatar:row.avatar;
   if(!file)return;
-  if(node.closest('[hidden],.hidden')||node.getClientRects().length===0&&!node.closest('#lf2,header,.navlinks'))return;
+  if(node.closest('[hidden],.hidden')||node.getClientRects().length===0&amp;&amp;!node.closest('#lf2,header,.navlinks'))return;
   node.loading='lazy';node.decoding='async';node.width=node.width||39;node.height=node.height||39;
   node.removeAttribute('data-fui-image');node.setAttribute('data-fui-image-ready','');node.src=image(file);
  };
@@ -111,7 +133,7 @@ async function convert(file,avatar){
 window.mountFoxRoster=panel=>{
  if(panel.querySelector('.fr-admin'))return;
  const root=document.createElement('div');root.className='fr-admin';panel.prepend(root);
- root.innerHTML='<style>.fr-admin{margin:0 0 24px;padding-bottom:24px;border-bottom:1px solid #ffffff26;color:#faf3ff}.fr-admin .fr-row,.fr-admin .fr-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.fr-admin .fr-row{padding:12px;border:1px solid #ffffff1c;background:#ffffff06;border-radius:16px;margin-top:8px}.fr-admin .fr-row div{flex:1;min-width:100px;overflow-wrap:anywhere}.fr-admin small{display:block;color:#cdbed6}.fr-admin button{cursor:pointer;min-height:42px;border-radius:14px;padding:8px 14px;background:#352a43;color:#fff;border:1px solid #ffffff25}.fr-admin .fr-primary{background:#ff9ccc;color:#241027;font-weight:bold}.fr-admin img{object-fit:cover;width:56px;height:56px;border-radius:50%}.fr-admin [data-fr-portrait]{width:100px;height:135px;border-radius:12px;object-fit:contain}.fr-admin input:not([type=checkbox]),.fr-admin textarea{width:100%;max-width:100%;box-sizing:border-box;background:#161121;color:white;border:1px solid #ffffff30;padding:10px;border-radius:10px;margin:6px 0 14px}.fr-admin fieldset{min-width:0;border:none;padding:0}.fr-admin [hidden]{display:none!important}.fr-admin label{display:block;margin:10px 0}.fr-admin [role=status]{color:#ffcbde}</style><div class="fr-top"><h2>Героини</h2><button type="button" class="fr-primary">+ Добавить героиню</button></div><p>Скрытые героини остаются в Студии. Работы и связи сохраняются. После сохранения Студия перезагрузится.</p><input type="search" placeholder="Поиск по имени" aria-label="Поиск по имени"><div data-list></div><div role="status"></div><form hidden><fieldset><h3></h3><label>Имя · постоянное после создания<input name="titleName" required maxlength="32"></label><label>Подпись<input name="subtitle" maxlength="70"></label><label>О героине<textarea name="bio" maxlength="500" rows="3"></textarea></label><label>Цвет<input name="color" type="color" style="height:54px"></label><label>Аватар · квадрат по центру для галереи, ленты и списков<input type="file" name="avatar" accept="image/png,image/jpeg,image/webp"><img hidden alt="Аватар"></label><label>Портрет · страница героини и профиль<input type="file" name="portrait" accept="image/png,image/jpeg,image/webp"><img hidden data-fr-portrait alt="Портрет"></label><label><input type="checkbox" name="visible"> Показывать на сайте</label><div class="fr-top"><button class="fr-primary" type="submit">Сохранить</button><button type="button">Отмена</button></div></fieldset></form>';
+ root.innerHTML='<style>.fr-admin{margin:0 0 24px;padding-bottom:24px;border-bottom:1px solid #ffffff26;color:#faf3ff}.fr-admin .fr-row,.fr-admin .fr-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.fr-admin .fr-row{padding:12px;border:1px solid #ffffff1c;background:#ffffff06;border-radius:16px;margin-top:8px}.fr-admin .fr-row div{flex:1;min-width:100px;overflow-wrap:anywhere}.fr-admin small{display:block;color:#cdbed6}.fr-admin button{cursor:pointer;min-height:42px;border-radius:14px;padding:8px 14px;background:#352a43;color:#fff;border:1px solid #ffffff25}.fr-admin .fr-primary{background:#ff9ccc;color:#241027;font-weight:bold}.fr-admin img{object-fit:cover;width:56px;height:56px;border-radius:50%}.fr-admin [data-fr-portrait]{width:100px;height:135px;border-radius:12px;object-fit:contain}.fr-admin input:not([type=checkbox]),.fr-admin textarea{width:100%;max-width:100%;box-sizing:border-box;background:#161121;color:white;border:1px solid #ffffff30;padding:10px;border-radius:10px;margin:6px 0 14px}.fr-admin fieldset{min-width:0;border:none;padding:0}.fr-admin [hidden]{display:none!important}.fr-admin label{display:block;margin:10px 0}.fr-admin [role=status]{color:#ffcbde}</style><div class="fr-top"><h2>Героини</h2><button type="button" class="fr-primary">+ Добавить героиню</button></div><p>Скрытые героини остаются в Студии. Работы и связи сохраняются. После сохранения Студия перезагрузится.</p><input type="search" placeholder="Поиск по имени" aria-label="Поиск по имени"><div data-list></div><div role="status"></div><form hidden><fieldset><h3></h3><label>Имя · постоянное после создания<input name="titleName" required maxlength="32"></label><label>Подпись<input name="subtitle" maxlength="70"></label><label>О героине<textarea name="bio" maxlength="500" rows="3">&lt;/textarea></label><label>Цвет<input name="color" type="color" style="height:54px"></label><label>Аватар · квадрат по центру для галереи, ленты и списков<input type="file" name="avatar" accept="image/png,image/jpeg,image/webp"><img hidden alt="Аватар"></label><label>Портрет · страница героини и профиль<input type="file" name="portrait" accept="image/png,image/jpeg,image/webp"><img hidden data-fr-portrait alt="Портрет"></label><label><input type="checkbox" name="visible"> Показывать на сайте</label><div class="fr-top"><button class="fr-primary" type="submit">Сохранить</button><button type="button">Отмена</button></div></fieldset></form>';
  const q=s=>root.querySelector(s),list=q('[data-list]'),form=q('form'),fields=form.elements,search=q('input'),status=q('[role=status]'),top=q('.fr-top');
  let chosen=null,busy=false;
  const setEdit=value=>{top.hidden=search.hidden=list.hidden=value;form.hidden=!value;status.textContent='';};
@@ -145,8 +167,8 @@ window.mountFoxRoster=panel=>{
   e.preventDefault();e.stopPropagation();if(busy)return;
   const name=fields.titleName.value.trim();
   if(!/^[\p{L}][\p{L}0-9 -]{0,31}$/u.test(name)){status.textContent='В имени допустимы буквы, цифры, пробел и дефис.';return;}
-  if(FoxRoster.current().some(x=>x.id!==chosen?.id&&x.name.toLowerCase()===name.toLowerCase())){status.textContent='Это имя уже занято.';return;}
-  if(!fields.visible.checked&&!FoxRoster.current().some(x=>x.id!==chosen?.id&&x.visible)){status.textContent='Оставь хотя бы одну видимую героиню.';return;}
+  if(FoxRoster.current().some(x=>x.id!==chosen?.id&amp;&amp;x.name.toLowerCase()===name.toLowerCase())){status.textContent='Это имя уже занято.';return;}
+  if(!fields.visible.checked&amp;&amp;!FoxRoster.current().some(x=>x.id!==chosen?.id&amp;&amp;x.visible)){status.textContent='Оставь хотя бы одну видимую героиню.';return;}
   const body=new FormData();for(const [k,v] of Object.entries({name,id:chosen?.id||'',revision:chosen?.revision||0,visible:fields.visible.checked,subtitle:fields.subtitle.value,bio:fields.bio.value,color:fields.color.value}))body.set(k,v);
   busy=true;FoxRoster.busy(true);q('fieldset').disabled=true;status.textContent='Сохраняю…';
   try{
@@ -171,7 +193,7 @@ img,svg image,canvas{-webkit-touch-callout:none;-webkit-user-drag:none;user-sele
  const image='img,svg image,canvas';
  const linked='a,button,[role="button"],.lf-media,.fm3-open,.fm3-stage';
  const field='input,textarea,select,[contenteditable]:not([contenteditable="false"])';
- const hits=(e,node)=>{const box=node.getBoundingClientRect();return e.clientX>=box.left&&e.clientX<=box.right&&e.clientY>=box.top&&e.clientY<=box.bottom&&box.width>0&&box.height>0;};
+ const hits=(e,node)=>{const box=node.getBoundingClientRect();return e.clientX>=box.left&amp;&amp;e.clientX<=box.right&amp;&amp;e.clientY>=box.top&amp;&amp;e.clientY<=box.bottom&amp;&amp;box.width>0&amp;&amp;box.height>0;};
  function imageGesture(e){
   const first=e.target instanceof Element?e.target:null;
   if(!first||first.closest(field))return;
@@ -180,7 +202,7 @@ img,svg image,canvas{-webkit-touch-callout:none;-webkit-user-drag:none;user-sele
   for(const node of path){
    if(!node.matches(linked))continue;
    const targets=node.querySelectorAll(image);
-   if([...targets].some(img=>hits(e,img)||(e.clientX===0&&e.clientY===0&&first===node&&node.textContent.trim()===''))){e.preventDefault();return;}
+   if([...targets].some(img=>hits(e,img)||(e.clientX===0&amp;&amp;e.clientY===0&amp;&amp;first===node&amp;&amp;node.textContent.trim()===''))){e.preventDefault();return;}
   }
  }
  for(const type of ['contextmenu','dragstart'])document.addEventListener(type,imageGesture,{capture:true,passive:false});
@@ -204,7 +226,7 @@ function foxHome711Heroes(){const images=["https://storage.yandexcloud.net/miafa
 (function(){
  let mode='desktop';try{mode=localStorage.getItem('foxie-mobile-layout')||'desktop'}catch(e){}
  const root=document.documentElement;let lastWidth=0;
- function apply(){const w=root.clientWidth||window.innerWidth;const small=w<=760;const compact=small&&mode==='desktop'&&!root.hasAttribute('data-fox-mobile2');root.classList.toggle('fox-compact',compact);root.classList.toggle('fox-phone',small);root.style.setProperty('--fox-scale',String(Math.min(1,w/740*1.3)));root.style.setProperty('--fox-layout-width',Math.max(w,740/1.3)+'px');const b=document.getElementById('foxLayoutSwitch');if(b){b.textContent=compact?'Удобное чтение':'Компактная ПК-версия';b.setAttribute('aria-pressed',String(compact));b.title=compact?'Сейчас: компактная ПК-версия':'Сейчас: удобное чтение'}lastWidth=w;}
+ function apply(){const w=root.clientWidth||window.innerWidth;const small=w<=760;const compact=small&amp;&amp;mode==='desktop'&amp;&amp;!root.hasAttribute('data-fox-mobile2');root.classList.toggle('fox-compact',compact);root.classList.toggle('fox-phone',small);root.style.setProperty('--fox-scale',String(Math.min(1,w/740*1.3)));root.style.setProperty('--fox-layout-width',Math.max(w,740/1.3)+'px');const b=document.getElementById('foxLayoutSwitch');if(b){b.textContent=compact?'Удобное чтение':'Компактная ПК-версия';b.setAttribute('aria-pressed',String(compact));b.title=compact?'Сейчас: компактная ПК-версия':'Сейчас: удобное чтение'}lastWidth=w;}
  window.foxToggleLayout=function(){mode=mode==='desktop'?'readable':'desktop';try{localStorage.setItem('foxie-mobile-layout',mode)}catch(e){}apply();document.querySelector('.navlinks')?.classList.remove('open')};
  // Android's URL bar changes viewport height while scrolling. Don't
  // reapply the legacy scaled layout or rewrite the header on height changes.
@@ -212,15 +234,15 @@ function foxHome711Heroes(){const images=["https://storage.yandexcloud.net/miafa
  apply();window.addEventListener('resize',widthChanged);window.addEventListener('DOMContentLoaded',apply);
  if(window.ResizeObserver)new ResizeObserver(widthChanged).observe(root);
 })();
-</script><link rel="stylesheet" href="./app/styles/base.css?v=routes1&rev=241226a">
-<link rel="stylesheet" href="./app/styles/shell.css?v=steady1&rev=241226a">
+</script><link rel="stylesheet" href="./app/styles/base.css?v=routes1&amp;rev=241226a">
+<link rel="stylesheet" href="./app/styles/shell.css?v=steady1&amp;rev=241226a">
 
 
 
 
 
 
-<link rel="stylesheet" href="./foxie-account.css?v=session3&rev=241226a"><link rel="stylesheet" href="./foxie-studio-art.css?v=5&rev=241226a"><meta data-page-css="./foxie-mobile-preview.css?v=1"><link rel="stylesheet" href="./foxie-interface-loading.css?v=placeholder1&rev=241226a">
+<link rel="stylesheet" href="./foxie-account.css?v=session3&amp;rev=241226a"><link rel="stylesheet" href="./foxie-studio-art.css?v=5&amp;rev=241226a"><meta data-page-css="./foxie-mobile-preview.css?v=1"><link rel="stylesheet" href="./foxie-interface-loading.css?v=placeholder1&amp;rev=241226a">
 <script>(()=>{
  'use strict';
  const tiers=new Set(['Basic','Premium','VIP']);
@@ -319,7 +341,7 @@ for(let j=0;j<9;j++){
  splash.addEventListener('click',skip);window.addEventListener('keydown',skip);
  start=performance.now();trail={start,end};raf=requestAnimationFrame(draw);
  }
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&(!location.hash||['#','#world'].includes(location.hash))&&[...new URLSearchParams(location.search).keys()].every(key=>/^(utm_.+|ref|from|gclid|fbclid|yclid|msclkid)$/i.test(key))){
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches&amp;&amp;(!location.hash||['#','#world'].includes(location.hash))&amp;&amp;[...new URLSearchParams(location.search).keys()].every(key=>/^(utm_.+|ref|from|gclid|fbclid|yclid|msclkid)$/i.test(key))){
   try{startTrail()}catch{trail?.end()}
  }
  // These switches use the current route's state, never wait on other sections.
@@ -333,7 +355,7 @@ for(let j=0;j<9;j++){
   window.removeEventListener('hashchange',check);
   document.removeEventListener('DOMContentLoaded',check);
   document.removeEventListener('load',check,true);
-  if(trail&&ready){
+  if(trail&amp;&amp;ready){
    releaseAt=Math.max(performance.now(),trail.start+2400);
    setTimeout(()=>trail?.end(),Math.max(0,releaseAt+600-performance.now()));
   }else if(trail)trail.end();
@@ -345,7 +367,7 @@ for(let j=0;j<9;j++){
  function check(){
   if(closed||completing)return;
   const app=document.getElementById('app');
-  if(app&&app!==watchedApp){
+  if(app&amp;&amp;app!==watchedApp){
    observer.disconnect();watchedApp=app;
    observer.observe(app,{childList:true,subtree:true,attributes:true,attributeFilter:['data-fui-image-ready','src']});
   }
@@ -355,13 +377,13 @@ for(let j=0;j<9;j++){
   if(app.querySelector('[data-feed-loading]'))return;
   const path=location.hash.slice(1).split(/[/?]/,1)[0]||'home';
   const slot=keyByRoute[path];
-  const image=slot&&[...app.querySelectorAll('img[data-fui-image="'+slot+'"]')].find(x=>x.getClientRects().length);
-  if(image&&!(image.hasAttribute('data-fui-image-ready')&&image.complete&&image.naturalWidth>1)&&(!manifestSlots||manifestSlots.has(slot)))return;
+  const image=slot&amp;&amp;[...app.querySelectorAll('img[data-fui-image="'+slot+'"]')].find(x=>x.getClientRects().length);
+  if(image&amp;&amp;!(image.hasAttribute('data-fui-image-ready')&amp;&amp;image.complete&amp;&amp;image.naturalWidth>1)&amp;&amp;(!manifestSlots||manifestSlots.has(slot)))return;
   completing=true;
   // Give the rendered interface a paint before showing the success color.
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     completing=false;
-    if(navigator.onLine===false||app!==document.getElementById('app')||!app.firstElementChild||image&&!image.isConnected){check();return;}
+    if(navigator.onLine===false||app!==document.getElementById('app')||!app.firstElementChild||image&amp;&amp;!image.isConnected){check();return;}
     finish(true);
   }));
  }
@@ -372,9 +394,9 @@ for(let j=0;j<9;j++){
  document.addEventListener('DOMContentLoaded',check,{once:true});
  document.addEventListener('load',check,true);
 })();
-</script><noscript><style>#foxie-startup{display:none}</style></noscript><header><nav><button class="iconbtn mobile-menu" aria-label="Меню" onclick="document.querySelector('.navlinks').classList.toggle('open')" data-icon="menu"></button><a class="brand foxie-brand-link" href="#home" aria-label="FOXIE — Главная"><span id="logo" class="foxie-brand-wide" aria-hidden="true"></span></a><span class="slash">/</span><div class="navlinks" id="navlinks"></div><div class="tools"><button id="foxLayoutSwitch" type="button" onclick="foxToggleLayout()" aria-label="Переключить мобильный режим">Удобное чтение</button><button class="iconbtn" aria-label="Поиск" onclick="go('search')" data-icon="search"></button><button class="iconbtn" aria-label="Уведомления" onclick="notifications()" data-icon="bell"></button><button class="iconbtn" aria-label="Корзина" onclick="go('cart')"><span data-icon="bag"></span><span id="cartCount" class="count hidden">0</span></button><button class="iconbtn" aria-label="Профиль" onclick="go('profile')" data-icon="user"></button></div></nav></header><div id="v4Storage" hidden role="alert">Не удалось записать данные в хранилище браузера. <button class="link" onclick="exportData()">Экспортировать резервную копию</button></div><main id="app"></main><div id="v4Mobile" aria-label="Мобильная навигация"></div><footer><a class="brand foxie-brand-link" href="#home" aria-label="FOXIE — Главная"><span class="foxie-brand-full" aria-hidden="true"></span></a><span>Авторская аниме-вселенная<br>FOXIE Studio × Midnight</span><div><button onclick="info('О проекте','FOXIE — авторская вселенная восьми лисичек.')">О проекте</button><button onclick="go('home')">Новости</button><button onclick="info('Поддержка','В тестовой версии служба поддержки не подключена.')">Поддержка</button><button onclick="info('Правила','Тестовая версия. Реальных продаж и лицензий пока нет.')">Правила</button><button onclick="info('Конфиденциальность','Данные теста хранятся только в этом браузере.')">Конфиденциальность</button><button onclick="go('admin')">Админ-панель</button></div><span class="demo-label">Локальная демо-версия · V4.9.13</span></footer><div id="modal" class="modal" hidden onclick="if(event.target===this)closeModal()"><div class="dialog" id="dialog" role="dialog" aria-modal="true"><button class="close" onclick="closeModal()" aria-label="Закрыть">✕</button><div id="modalContent"></div></div></div><div id="toast" class="toast" hidden role="status"></div><script src="./app/core/runtime.js?v=stableFeed2&rev=241226a"></script>
-<script id="foxieDesktop431Script">(()=>{const app=document.getElementById('app'),nav=document.getElementById('navlinks'),mq=matchMedia('(min-width:941px)');let previous=null;function desktop(){return mq.matches&&!document.documentElement.classList.contains('fox-phone')&&!document.documentElement.classList.contains('fox-compact')}function sync(){if(!desktop())return;for(const a of nav.querySelectorAll('a')){if(a.classList.contains('active'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}const r=location.hash||'#home';if(previous!==r){previous=r;app.classList.remove('fx-desktop-enter');if(!matchMedia('(prefers-reduced-motion:reduce)').matches){void app.offsetWidth;app.classList.add('fx-desktop-enter')}}}new MutationObserver(sync).observe(nav,{childList:true});mq.addEventListener('change',sync);window.addEventListener('DOMContentLoaded',sync);sync()})();</script><script defer src="./app/core/desktop.js?v=routes1&rev=241226a"></script>
-<script src="./app/core/features.js?v=stableFeed2&rev=241226a"></script>
+</script><noscript><style>#foxie-startup{display:none}</style></noscript><header><nav><button class="iconbtn mobile-menu" aria-label="Меню" onclick="document.querySelector('.navlinks').classList.toggle('open')" data-icon="menu"></button><a class="brand foxie-brand-link" href="#home" aria-label="FOXIE — Главная"><span id="logo" class="foxie-brand-wide" aria-hidden="true"></span></a><span class="slash">/</span><div class="navlinks" id="navlinks"></div><div class="tools"><button id="foxLayoutSwitch" type="button" onclick="foxToggleLayout()" aria-label="Переключить мобильный режим">Удобное чтение</button><button class="iconbtn" aria-label="Поиск" onclick="go('search')" data-icon="search"></button><button class="iconbtn" aria-label="Уведомления" onclick="notifications()" data-icon="bell"></button><button class="iconbtn" aria-label="Корзина" onclick="go('cart')"><span data-icon="bag"></span><span id="cartCount" class="count hidden">0</span></button><button class="iconbtn" aria-label="Профиль" onclick="go('profile')" data-icon="user"></button></div></nav></header><div id="v4Storage" hidden role="alert">Не удалось записать данные в хранилище браузера. <button class="link" onclick="exportData()">Экспортировать резервную копию</button></div><main id="app"></main><div id="v4Mobile" aria-label="Мобильная навигация"></div><footer><a class="brand foxie-brand-link" href="#home" aria-label="FOXIE — Главная"><span class="foxie-brand-full" aria-hidden="true"></span></a><span>Авторская аниме-вселенная<br>FOXIE Studio × Midnight</span><div><button onclick="info('О проекте','FOXIE — авторская вселенная восьми лисичек.')">О проекте</button><button onclick="go('home')">Новости</button><button onclick="info('Поддержка','В тестовой версии служба поддержки не подключена.')">Поддержка</button><button onclick="info('Правила','Тестовая версия. Реальных продаж и лицензий пока нет.')">Правила</button><button onclick="info('Конфиденциальность','Данные теста хранятся только в этом браузере.')">Конфиденциальность</button><button onclick="go('admin')">Админ-панель</button></div><span class="demo-label">Локальная демо-версия · V4.9.13</span></footer><div id="modal" class="modal" hidden onclick="if(event.target===this)closeModal()"><div class="dialog" id="dialog" role="dialog" aria-modal="true"><button class="close" onclick="closeModal()" aria-label="Закрыть">✕</button><div id="modalContent"></div></div></div><div id="toast" class="toast" hidden role="status"></div><script src="./app/core/runtime.js?v=stableFeed2&amp;rev=241226a"></script>
+<script id="foxieDesktop431Script">(()=>{const app=document.getElementById('app'),nav=document.getElementById('navlinks'),mq=matchMedia('(min-width:941px)');let previous=null;function desktop(){return mq.matches&amp;&amp;!document.documentElement.classList.contains('fox-phone')&amp;&amp;!document.documentElement.classList.contains('fox-compact')}function sync(){if(!desktop())return;for(const a of nav.querySelectorAll('a')){if(a.classList.contains('active'))a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}const r=location.hash||'#home';if(previous!==r){previous=r;app.classList.remove('fx-desktop-enter');if(!matchMedia('(prefers-reduced-motion:reduce)').matches){void app.offsetWidth;app.classList.add('fx-desktop-enter')}}}new MutationObserver(sync).observe(nav,{childList:true});mq.addEventListener('change',sync);window.addEventListener('DOMContentLoaded',sync);sync()})();</script><script defer src="./app/core/desktop.js?v=routes1&amp;rev=241226a"></script>
+<script src="./app/core/features.js?v=stableFeed2&amp;rev=241226a"></script>
 <script id="foxie-mobile-2-shell">
 /* Viewport presentation only. Calls the current app actions; owns no persisted data. */
 (() => {
@@ -400,9 +422,9 @@ for(let j=0;j<9;j++){
     ['profile-library','Моя библиотека','book','Купленные произведения'],
     ['profile-favorites','Избранное','heart','Всё, что тебе нравится'],
   ];
-  const focus = (el) => el?.isConnected && el.focus({preventScroll:true});
-  const roleHasStudio = () => typeof foxStudioRole !== 'undefined' &&
-    typeof foxStudioSections !== 'undefined' && !!foxStudioSections[foxStudioRole]?.length;
+  const focus = (el) => el?.isConnected &amp;&amp; el.focus({preventScroll:true});
+  const roleHasStudio = () => typeof foxStudioRole !== 'undefined' &amp;&amp;
+    typeof foxStudioSections !== 'undefined' &amp;&amp; !!foxStudioSections[foxStudioRole]?.length;
   function parentFor(r) {
     if(r.startsWith('hero-')) return 'characters';
     if(r.startsWith('series-') || r.startsWith('chapter-')) return 'manga';
@@ -446,14 +468,14 @@ for(let j=0;j<9;j++){
     next=null;
     if(destination==='pc') window.foxPCPreview(true);
     else if(destination==='appearance') window.foxieMidnightMotion?.openSettings?.(trigger);
-    else if(destination==='admin'){if(window.foxieAccount?.isAdmin()===true&&destination!==route())go(destination);}
-    else if(destination&&(destination!==route()||(destination==='home'&&document.documentElement.hasAttribute('data-fox-zero-world')))) go(destination);
+    else if(destination==='admin'){if(window.foxieAccount?.isAdmin()===true&amp;&amp;destination!==route())go(destination);}
+    else if(destination&amp;&amp;(destination!==route()||(destination==='home'&amp;&amp;document.documentElement.hasAttribute('data-fox-zero-world')))) go(destination);
   }
   function openSheet() {
     if (sheet.open) return;
     const row=([id,label,icon,note])=>`<a href="#${id}" data-fm2-dest="${id}">${I(icon)}<span><strong>${label}</strong><small>${note}</small></span><b aria-hidden="true">›</b></a>`;
     sheet.querySelector('.fm2-menu-items').innerHTML=destinations.map(row).join('')
-      +(roleHasStudio()&&window.foxieAccount?.isAdmin() ? row(['admin','FOXIE Studio','edit','Управление публикациями']) : '');
+      +(roleHasStudio()&amp;&amp;window.foxieAccount?.isAdmin() ? row(['admin','FOXIE Studio','edit','Управление публикациями']) : '');
     trigger=dock.lastElementChild;
     trigger.setAttribute('aria-expanded','true');
     history.pushState({...history.state,fm2Menu:true},'',location.href);
@@ -465,8 +487,8 @@ for(let j=0;j<9;j++){
     focus(sheet.querySelector('.fm2-sheet-close'));
   }
   function onPop(e) {
-    if (sheet?.open && !e.state?.fm2Menu) finishBack();
-    else if (!sheet?.open && e.state?.fm2Menu && compact.matches) history.replaceState({...e.state,fm2Menu:null},'',location.href);
+    if (sheet?.open &amp;&amp; !e.state?.fm2Menu) finishBack();
+    else if (!sheet?.open &amp;&amp; e.state?.fm2Menu &amp;&amp; compact.matches) history.replaceState({...e.state,fm2Menu:null},'',location.href);
   }
   function mount() {
     if (dock) return;
@@ -489,8 +511,8 @@ for(let j=0;j<9;j++){
         if(window.foxieAccount?.isAdmin()===true)window.foxieAccount.openStudioFromMenu(link,()=>{if(sheet?.open)requestClose('admin');});
         return;
       }
-      if(link && !(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)){ e.preventDefault();requestClose(link.dataset.fm2Dest); }
-      else if(e.target.closest('.fm2-sheet-close') || e.target===sheet && e.clientY<sheet.getBoundingClientRect().top) requestClose();
+      if(link &amp;&amp; !(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)){ e.preventDefault();requestClose(link.dataset.fm2Dest); }
+      else if(e.target.closest('.fm2-sheet-close') || e.target===sheet &amp;&amp; e.clientY<sheet.getBoundingClientRect().top) requestClose();
     });
     let gesture=null;
     sheet.addEventListener('touchstart',e=>{
@@ -502,7 +524,7 @@ for(let j=0;j<9;j++){
       if(!gesture)return;
       const [id,x,y]=gesture;gesture=null;
       const t=[...e.changedTouches].find(t=>t.identifier===id);
-      if(t&&t.clientY-y>55&&t.clientY-y>Math.abs(t.clientX-x)*1.5)requestClose();
+      if(t&amp;&amp;t.clientY-y>55&amp;&amp;t.clientY-y>Math.abs(t.clientX-x)*1.5)requestClose();
     },{passive:true});
     document.body.append(dock,sheet);
     addEventListener('popstate',onPop);
@@ -520,11 +542,11 @@ for(let j=0;j<9;j++){
     if(compact.matches) {
       root.classList.remove('fox-compact');
       root.dataset.foxMobile2=tablet.matches?'tablet':'phone';
-      if (viewport && !root.hasAttribute('data-fox-pc-preview') && viewport.content===originalViewport) viewport.content=originalViewport+',viewport-fit=cover';
+      if (viewport &amp;&amp; !root.hasAttribute('data-fox-pc-preview') &amp;&amp; viewport.content===originalViewport) viewport.content=originalViewport+',viewport-fit=cover';
       mount();
     } else {
       delete root.dataset.foxMobile2;
-      if (viewport && !root.hasAttribute('data-fox-pc-preview') && viewport.content!==originalViewport) viewport.content=originalViewport;
+      if (viewport &amp;&amp; !root.hasAttribute('data-fox-pc-preview') &amp;&amp; viewport.content!==originalViewport) viewport.content=originalViewport;
       unmount();
     }
   }
@@ -537,7 +559,7 @@ for(let j=0;j<9;j++){
     if(!dock)return;
     const r=route();
     mark();
-    if(priorRoute!==r && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if(priorRoute!==r &amp;&amp; !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       if(window.foxieMidnightMotion){window.foxieMidnightMotion.cancel();window.foxieMidnightMotion.play(app,[{opacity:.86,transform:'translateY(5px)'},{opacity:1,transform:'none'}],220);}else app.animate([{opacity:.86,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:210,easing:'ease-out'});
     }
     priorRoute=r;
@@ -554,20 +576,20 @@ const image=v=>safeimg(v);
 function chapter(c,{publicOnly=false,strictPoster=false}={}){
   if(!c)return '';
   const r=foxEntitlement(c);
-  if(!r.canOpen||publicOnly&&!r.listed)return '';
-  if(r.unlocked&&!publicOnly)return image(c.image)||image(c.poster)||image(c.preview);
+  if(!r.canOpen||publicOnly&amp;&amp;!r.listed)return '';
+  if(r.unlocked&amp;&amp;!publicOnly)return image(c.image)||image(c.poster)||image(c.preview);
   const pages=Array.isArray(c.pages)?c.pages:[];
   const limit=publicOnly?Math.max(0,Math.min(pages.length,Math.floor(Number(c.previewPages)||0))):r.pageLimit;
   const secrets=[...pages.slice(limit),c.original,c.media].filter(x=>typeof x==='string');
   return [c.preview,c.poster,c.coverPublic===true?c.image:''].find(src=>{
-    if(!image(src)||strictPoster&&src.startsWith('data:image/gif;'))return false;
+    if(!image(src)||strictPoster&amp;&amp;src.startsWith('data:image/gif;'))return false;
     const key=foxCanonicalMediaKey(src);
     return !secrets.some(x=>x===src||foxCanonicalMediaKey(x)===key);
   })||'';
 }
 function post(p){
   if(!p||!foxPublic(p)||!foxEntitlement(p).unlocked)return '';
-  const target=p.target&&byId(p.target);
+  const target=p.target&amp;&amp;byId(p.target);
   if(!target)return image(p.image);
   if(!foxPublic(target))return '';
   const kind=recordKind(target),rights=foxEntitlement(target);
@@ -583,7 +605,7 @@ window.fmMobilePosters={active,chapter,post};
  const root=document.documentElement,app=document.getElementById('app'),mq=matchMedia('(max-width:940px)'),reduce=matchMedia('(prefers-reduced-motion: reduce)'),key='foxie-mobile-motion-profile';
  const colors={'Мия':'#ed91bb','Эми':'#e25d76','Акане':'#8acaf1','Рин':'#d979ba','Юна':'#e3b2d8','Аяме':'#e4a4b7','Элис':'#ebc284','Сион':'#99c6eb'};
  const modes=['cinema','balanced','economy'];let mode='balanced';try{const v=localStorage.getItem(key);if(modes.includes(v))mode=v}catch{}
- const active=()=>mq.matches&&Boolean(root.dataset.foxMobile2);
+ const active=()=>mq.matches&amp;&amp;Boolean(root.dataset.foxMobile2);
  const live=new Set();let observer,raf=0,seen=new Set(),lastRoute='',lastDialog=null;
  const REVEAL_MS=210,REVEAL_STAGGER=25;
  function factor(){return !active()||reduce.matches||document.hidden||mode==='economy'?0:mode==='balanced'?.72:1}
@@ -604,10 +626,10 @@ window.fmMobilePosters={active,chapter,post};
    settingsDialog.onclose=()=>trigger?.focus({preventScroll:true});
    settingsDialog.showModal();
  };
- function decorate(){if(!active())return;for(const b of app.querySelectorAll('[data-g-action=hero]')){const c=colors[b.dataset.id];if(c)b.style.setProperty('--mg-hero',c)}for(const p of app.querySelectorAll('.fc2-plan')){const t=p.querySelector('h3')?.textContent.trim();if(t&&/VIP/i.test(t))p.dataset.mgTier='VIP'}
+ function decorate(){if(!active())return;for(const b of app.querySelectorAll('[data-g-action=hero]')){const c=colors[b.dataset.id];if(c)b.style.setProperty('--mg-hero',c)}for(const p of app.querySelectorAll('.fc2-plan')){const t=p.querySelector('h3')?.textContent.trim();if(t&amp;&amp;/VIP/i.test(t))p.dataset.mgTier='VIP'}
  const r=location.hash||'#home';if(lastRoute!==r){seen.clear();lastRoute=r}
  let i=0;for(const el of app.querySelectorAll('[data-g-card],.fm2-stream article,.fm2-home-post,.fm2-mosaic>button,.fm2-product,.fm2-heroines>a')){if(i>=6)break;const rect=el.getBoundingClientRect();if(rect.bottom<0||rect.top>innerHeight+100)continue;const id=el.dataset.gCard||el.dataset.lfPost||el.dataset.postId||el.dataset.id||el.querySelector('[data-id]')?.dataset.id||el;if(seen.has(id))continue;seen.add(id);reveal(el,i++)}
- const view=document.querySelector('.fm3-view-dialog[open]');if(view&&view!==lastDialog){play(view,[{opacity:.96},{opacity:1}],REVEAL_MS)}lastDialog=view;
+ const view=document.querySelector('.fm3-view-dialog[open]');if(view&amp;&amp;view!==lastDialog){play(view,[{opacity:.96},{opacity:1}],REVEAL_MS)}lastDialog=view;
  }
  function schedule(){if(!active())return;cancelAnimationFrame(raf);raf=requestAnimationFrame(decorate)}
  function init(){apply();observer=new MutationObserver(schedule);observer.observe(app,{childList:true,subtree:true});observer.observe(document.body,{childList:true});document.addEventListener('scroll',schedule,{passive:true,capture:true});schedule()}
@@ -620,7 +642,7 @@ window.fmMobilePosters={active,chapter,post};
 (()=>{'use strict';const root=document.documentElement,app=document.getElementById('app'),modalEl=document.getElementById('modal'),dialog=document.getElementById('dialog');
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');let last='',frame=0;
  function animate(el){if(!el||reduced.matches||root.dataset.mgMotion==='economy')return;el.classList.remove('m7-enter');void el.offsetWidth;el.classList.add('m7-enter');el.addEventListener('animationend',()=>el.classList.remove('m7-enter'),{once:true});}
- function sync(){let current=location.hash||'#home';if(current!==last){last=current;if(innerWidth>=941&&!app.classList.contains('fx-desktop-enter'))animate(app.querySelector('.hero-copy,.fxcopy,.fox-group-copy,.subpage>h1'));}}
+ function sync(){let current=location.hash||'#home';if(current!==last){last=current;if(innerWidth>=941&amp;&amp;!app.classList.contains('fx-desktop-enter'))animate(app.querySelector('.hero-copy,.fxcopy,.fox-group-copy,.subpage>h1'));}}
  function schedule(){cancelAnimationFrame(frame);frame=requestAnimationFrame(sync)}
  new MutationObserver(schedule).observe(app,{childList:true});addEventListener('hashchange',schedule);schedule();
  function titleDialog(){if(!dialog)return;const title=dialog.querySelector('#modalContent :is(h1,h2,h3)');if(title){if(!title.id)title.id='m7-dialog-title';dialog.setAttribute('aria-labelledby',title.id);dialog.removeAttribute('aria-label');}else{dialog.removeAttribute('aria-labelledby');dialog.setAttribute('aria-label','Окно FOXIE');}}
@@ -631,7 +653,7 @@ window.fmMobilePosters={active,chapter,post};
 </script><script id="foxie-pc-phone-fix-js">
 (()=>{'use strict';const root=document.documentElement,meta=document.querySelector('meta[name="viewport"]');const normal=meta.content.replace(/,?\s*viewport-fit=cover/g,'');let revision=0;const back=document.createElement('button');back.id='fox-pc-return';back.type='button';back.textContent='← Мобильная версия';back.addEventListener('click',()=>switchMode(false));document.body.append(back);
 function switchMode(pc){const id=++revision;const y=window.scrollY; if(pc){root.setAttribute('data-fox-pc-preview','');meta.content='width=1280,viewport-fit=cover';}else{root.removeAttribute('data-fox-pc-preview');meta.content=normal+',viewport-fit=cover';}
-requestAnimationFrame(()=>requestAnimationFrame(()=>{if(id!==revision)return; if(pc&&!matchMedia('(min-width:941px)').matches){root.removeAttribute('data-fox-pc-preview');meta.content=normal+',viewport-fit=cover';if(typeof toast==='function')toast('Браузер не поддерживает встроенный ПК-режим.');return;} if(typeof render==='function')render(false);window.scrollTo(0,y);if(!pc)document.querySelector('.fm2-dock button')?.focus({preventScroll:true});}));}
+requestAnimationFrame(()=>requestAnimationFrame(()=>{if(id!==revision)return; if(pc&amp;&amp;!matchMedia('(min-width:941px)').matches){root.removeAttribute('data-fox-pc-preview');meta.content=normal+',viewport-fit=cover';if(typeof toast==='function')toast('Браузер не поддерживает встроенный ПК-режим.');return;} if(typeof render==='function')render(false);window.scrollTo(0,y);if(!pc)document.querySelector('.fm2-dock button')?.focus({preventScroll:true});}));}
 window.foxPCPreview=switchMode;})();
 </script><script id="foxie-m72-living-js">
 /* Visual route context only. No mutation of catalogue or user state. */
@@ -643,7 +665,7 @@ window.foxPCPreview=switchMode;})();
    if(reduced.matches||root.dataset.mgMotion==='economy')return;
    // Only the mobile hero copy on navigation; original M7 owns desktop/media/dialog animations.
    const title=app.querySelector('.fm2-hero-copy,.fm3-hero>div,.fm4-hero>div,.fm5-hero>div,.fc2-hero>div,.fh-hero>div');
-   if(title&&matchMedia('(max-width:940px)').matches){title.classList.add('lm-section-reveal');title.addEventListener('animationend',()=>title.classList.remove('lm-section-reveal'),{once:true});}
+   if(title&amp;&amp;matchMedia('(max-width:940px)').matches){title.classList.add('lm-section-reveal');title.addEventListener('animationend',()=>title.classList.remove('lm-section-reveal'),{once:true});}
  }
  function schedule(){cancelAnimationFrame(raf);raf=requestAnimationFrame(sync)}
  new MutationObserver(schedule).observe(app,{childList:true});addEventListener('hashchange',schedule);schedule();
@@ -652,8 +674,8 @@ window.foxPCPreview=switchMode;})();
 </script><script id="foxie-m73-feed-views">(()=>{'use strict';const app=document.getElementById('app');const seen=new Set();let observer,raf=0;const pending=new Map();
 function refresh(){for(const el of app.querySelectorAll('.fg-post [data-fg-views]')){const id=el.closest('[data-post-id]').dataset.postId;el.textContent=String(Number(seen.has(id)||(S.seenPosts||[]).includes(id)));}}
 function scan(){if(!observer)return;observer.disconnect();for(const t of pending.values())clearTimeout(t);pending.clear();for(const el of app.querySelectorAll('.fg-post > header'))if(!seen.has(el.closest('[data-post-id]').dataset.postId))observer.observe(el);refresh();}
-if('IntersectionObserver'in window){observer=new IntersectionObserver(entries=>{for(const e of entries){const el=e.target,id=el.closest('[data-post-id]')?.dataset.postId;if(!id)continue;if(!e.isIntersecting||e.intersectionRatio<.8){clearTimeout(pending.get(el));pending.delete(el);continue;}if(!pending.has(el))pending.set(el,setTimeout(()=>{pending.delete(el);if(el.isConnected&&!document.hidden){seen.add(id);observer.unobserve(el);refresh();}},600));}},{threshold:[0,.8]});}
-new MutationObserver(records=>{if(!records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&(n.matches?.('.fg-post,.fg-post>header')||n.querySelector?.('.fg-post')))))return;cancelAnimationFrame(raf);raf=requestAnimationFrame(scan);}).observe(app,{childList:true,subtree:true});scan();
+if('IntersectionObserver'in window){observer=new IntersectionObserver(entries=>{for(const e of entries){const el=e.target,id=el.closest('[data-post-id]')?.dataset.postId;if(!id)continue;if(!e.isIntersecting||e.intersectionRatio<.8){clearTimeout(pending.get(el));pending.delete(el);continue;}if(!pending.has(el))pending.set(el,setTimeout(()=>{pending.delete(el);if(el.isConnected&amp;&amp;!document.hidden){seen.add(id);observer.unobserve(el);refresh();}},600));}},{threshold:[0,.8]});}
+new MutationObserver(records=>{if(!records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&amp;&amp;(n.matches?.('.fg-post,.fg-post>header')||n.querySelector?.('.fg-post')))))return;cancelAnimationFrame(raf);raf=requestAnimationFrame(scan);}).observe(app,{childList:true,subtree:true});scan();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fg-menu]');if(b){fx44PostMenu(b.dataset.fgMenu);return;}const t=e.target.closest('.fg-post :is([data-fm2-action="thread"],[data-feed-thread-toggle])');if(t)requestAnimationFrame(()=>{const card=t.closest('.fg-post');if(!card)return;const thread=card.querySelector('[data-fm2-thread],.fx49-feed-thread'),toggle=card.querySelector('.fg-actions :is([data-fm2-action="thread"],[data-feed-thread-toggle])');if(!thread||!toggle)return;toggle.setAttribute('aria-expanded',String(!thread.hidden));if(!thread.hidden)return;const rows=S.comments[card.dataset.postId]||[];card.querySelector('.fg-preview')?.remove();if(!rows.length)return;const preview=document.createElement('div');preview.className='fg-preview';for(const c of rows.slice(-2)){const row=document.createElement('div'),avatar=document.createElement('span'),name=document.createElement('strong'),text=document.createElement('span');avatar.className='fg-avatar';avatar.textContent=String(c.name||'Г').slice(0,1);name.textContent=c.name||'Гость';text.textContent=c.text;row.append(avatar,name,text);preview.append(row);}const btn=document.createElement('button');btn.type='button';btn.textContent='Все комментарии ('+rows.length+') →';btn.onclick=()=>toggle.click();preview.append(btn);card.querySelector('.fg-actions').after(preview);});});
 })();</script>
 <style id="foxie-m77-thumb-scroll-css">
@@ -708,7 +730,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fg-menu]')
     },{passive:false});
 
     strip.addEventListener('pointerdown',e=>{
-      if(e.pointerType==='mouse' && e.button!==0)return;
+      if(e.pointerType==='mouse' &amp;&amp; e.button!==0)return;
       dragState={id:e.pointerId,startX:e.clientX,startScroll:strip.scrollLeft,moved:false};
       strip.classList.add('iv-dragging');
       try{strip.setPointerCapture(e.pointerId)}catch{}
@@ -736,7 +758,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fg-menu]')
     }
     strip.addEventListener('pointerup',finishDrag);
     strip.addEventListener('pointercancel',finishDrag);
-    strip.addEventListener('lostpointercapture',e=>{ if(dragState&&dragState.id===e.pointerId){ dragState=null; strip.classList.remove('iv-dragging'); ivUpdateStripEdges(strip);} });
+    strip.addEventListener('lostpointercapture',e=>{ if(dragState&amp;&amp;dragState.id===e.pointerId){ dragState=null; strip.classList.remove('iv-dragging'); ivUpdateStripEdges(strip);} });
     strip.addEventListener('click',e=>{
       if(strip.dataset.ivSuppressClick==='1'){
         e.preventDefault();
@@ -759,7 +781,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fg-menu]')
 </script>
 <meta data-page-css="./app/styles/characters.css?v=routes1"><meta data-page-css="./app/styles/home.css?v=routes1"><script id="foxie-m711-home-motion">
 (()=>{const app=document.getElementById('app');if(!app)return;let observer,raf,seen=new Set(),lastRoute='';function sync(){let r=route();if(r!==lastRoute){seen.clear();lastRoute=r;observer?.disconnect();}if(r!=='home')return;observer?.disconnect();if(!('IntersectionObserver'in window)||matchMedia('(prefers-reduced-motion:reduce)').matches||document.documentElement.dataset.mgMotion==='economy')return;observer=new IntersectionObserver(entries=>{for(const e of entries){if(!e.isIntersecting)continue;const el=e.target,k=el.getAttribute('href')||el.textContent.trim().slice(0,160);if(!seen.has(k)){seen.add(k);el.classList.add('home711-in');}observer.unobserve(el);}}, {threshold:.12});app.querySelectorAll('.home711-quick a,.home711-hero-card,.home711-club').forEach(el=>observer.observe(el));}new MutationObserver(()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(sync)}).observe(app,{childList:true});sync();})();
-</script><link rel="stylesheet" href="./app/styles/shared.css?v=routes1&rev=241226a">
+</script><link rel="stylesheet" href="./app/styles/shared.css?v=routes1&amp;rev=241226a">
 <script id="foxie-m712-blue-glass-js">(()=>{'use strict';const sel='button,a.btn';const danger=/^(удалить(?: (?:арт|главу|публикацию|товар|коллекцию|черновик|комментарий|профиль|аккаунт|данные))?|очистить (?:историю|данные|корзину)|сбросить все данные|отменить подписку|отменить членство)$/iu;let queued=false;function mark(){queued=false;document.querySelectorAll(sel).forEach(e=>{const t=e.textContent.trim().replace(/\s+/g,' ');const v=danger.test(t);if(v)e.dataset.bgDanger='true';else if(e.hasAttribute('data-bg-danger'))delete e.dataset.bgDanger;});}function schedule(){if(!queued){queued=true;requestAnimationFrame(mark)}}new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true});schedule();})();</script>
 <meta data-page-css="./app/styles/feed.css?v=perf5">
 <meta data-page-css="./app/styles/club.css?v=routes1">
@@ -767,7 +789,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fg-menu]')
 <meta data-page-css="./app/styles/manga.css?v=routes1">
 <meta data-page-css="./app/styles/timeline.css?v=stableFeed3">
 <meta data-page-css="./app/styles/profile.css?v=routes1">
-<link rel="stylesheet" href="./app/styles/theme.css?v=routes1&rev=241226a">
+<link rel="stylesheet" href="./app/styles/theme.css?v=routes1&amp;rev=241226a">
 
 
 
@@ -780,23 +802,23 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fg-menu]')
 
 <script id="foxie-royale-activation">(()=>{
  const base=render;let visit=false;
- render=function(...args){const result=base.apply(this,args);const here=route()==='club'||route()==='club-compare';if(here&&!visit)royaleTrack('club_view');visit=here;return result;};
- document.addEventListener('toggle',e=>{if(e.target instanceof HTMLDetailsElement&&e.target.matches('#fxPlans .roy-compare')&&e.target.open)royaleTrack('club_compare');},true);
+ render=function(...args){const result=base.apply(this,args);const here=route()==='club'||route()==='club-compare';if(here&amp;&amp;!visit)royaleTrack('club_view');visit=here;return result;};
+ document.addEventListener('toggle',e=>{if(e.target instanceof HTMLDetailsElement&amp;&amp;e.target.matches('#fxPlans .roy-compare')&amp;&amp;e.target.open)royaleTrack('club_compare');},true);
 })();</script>
 
 <script id="foxie-royal-windows-v41-script">
 (()=>{
  'use strict';
  const baseClose=closeModal;
- function cleanText(value){return String(value||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();}
+ function cleanText(value){return String(value||'').replace(/<[^>]*>/g,' ').replace(/&amp;nbsp;/g,' ').replace(/\s+/g,' ').trim();}
  function windowArt(raw){
   const source=String(raw||'');
-  const explicit=source.match(/data-roy-plan="(BASIC|PREMIUM|VIP)"/);if(explicit&&typeof royalePlanArt==="function")return royalePlanArt(foxClubPlans.find(p=>p.id===explicit[1]));
+  const explicit=source.match(/data-roy-plan="(BASIC|PREMIUM|VIP)"/);if(explicit&amp;&amp;typeof royalePlanArt==="function")return royalePlanArt(foxClubPlans.find(p=>p.id===explicit[1]));
   const probe=source.replace(/<[^>]*>/g,' ').toLowerCase();
   const plan=foxClubPlans.find(p=>new RegExp('(?:^|[^a-z])'+p.id.toLowerCase()+'(?:$|[^a-z])','i').test(probe));
   if(plan)return V3['char'+plan.hero];
   if(/data-roy-kind="vault"|vault|сокровищ|vip/.test(probe))return V3.char1||A.hero;
-  if(typeof royaleSelected!=='undefined'&&royaleSelected.size){const name=[...royaleSelected][0],index=heroes.findIndex(h=>h[0]===name);if(index>=0)return V3['char'+index]||A.hero;}
+  if(typeof royaleSelected!=='undefined'&amp;&amp;royaleSelected.size){const name=[...royaleSelected][0],index=heroes.findIndex(h=>h[0]===name);if(index>=0)return V3['char'+index]||A.hero;}
   if(/data-roy-kind="stories"/.test(probe))return V3.char2||V3.chapter||A.hero;
   if(/data-roy-kind="collection"/.test(probe))return V3.gallery6||A.group||A.hero;
   if(/data-roy-kind="art"/.test(probe))return V3.char0||A.hero;
@@ -811,7 +833,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fg-menu]')
   const plan=foxClubPlans.find(p=>String(raw).toUpperCase().includes(p.id));
   if(!plan)return '';
   const rank=foxClubPlans.indexOf(plan);
-  const features=foxClubRows.filter(([,label,min])=>min<=rank&&!/в планах/i.test(label)).slice(0,4);
+  const features=foxClubRows.filter(([,label,min])=>min<=rank&amp;&amp;!/в планах/i.test(label)).slice(0,4);
   if(!features.length)return '';
   return `<div class="roy-window-benefits" aria-label="Возможности выбранного тарифа">${features.map(([icon,label])=>`<span><i aria-hidden="true">＋</i>${esc(label)}</span>`).join('')}</div>`;
  }
@@ -843,7 +865,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fg-menu]')
  modal=function(html,wide=false){
   const result=baseModal.call(this,html,wide);
   const dialog=document.getElementById('dialog');
-  if(dialog&&!String(html||'').includes('roy-window-shell'))dialog.classList.remove('roy-window-dialog');
+  if(dialog&amp;&amp;!String(html||'').includes('roy-window-shell'))dialog.classList.remove('roy-window-dialog');
   return result;
  };
  window.modal=modal;
@@ -869,7 +891,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-fg-menu]')
 (()=>{let timer=0;const app=document.getElementById('app');
 function refresh(){clearTimeout(timer);const root=app.querySelector('.pw-profile');if(!root)return;
  if(root.dataset.pwTier!==foxPrivateTier()){if(document.querySelector('#modal.open')||document.querySelector('dialog[open]')){timer=setTimeout(refresh,1000);return;}render(false);return;}
- const until=Number(S.clubUntil);if(clubActive()&&Number.isFinite(until)&&until>Date.now())timer=setTimeout(refresh,Math.min(2147483647,until-Date.now()+30));}
+ const until=Number(S.clubUntil);if(clubActive()&amp;&amp;Number.isFinite(until)&amp;&amp;until>Date.now())timer=setTimeout(refresh,Math.min(2147483647,until-Date.now()+30));}
 new MutationObserver(refresh).observe(app,{childList:true});window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});refresh();})();
 </script>
 
@@ -877,7 +899,7 @@ new MutationObserver(refresh).observe(app,{childList:true});window.addEventListe
 
 <script>window.foxieStudioConfig=Object.freeze({enabled:true});window.foxieInterfaceConfig=Object.freeze({enabled:true})</script>
 <script defer src="./app/router.js?v=ycpack1"></script>
-<meta data-page-css="./foxie-interface-editor.css?v=stage1"><script defer src="./foxie-account-experience5.js?v=cine6"></script><link rel="stylesheet" href="./foxie-visitors.css?v=1&rev=241226a"><script defer src="./foxie-visitors.js?v=1&rev=241226a"></script><script defer src="./vk-donut-pilot/panel-commercial.js?v=13&rev=241226a"></script><script defer src="./foxie-studio-art-news.js?v=ycpack1"></script><meta data-page-css="./foxie-club-members.css?v=vkreset1"><script defer src="./foxie-gallery-studio.js?v=yc270102"></script><meta data-page-css="./foxie-studio-news.css?v=1"><meta data-page-css="./foxie-studio-shell.css?v=3"><script defer src="./foxie-hero-content.js?v=noir21c&rev=241226a"></script><script id="foxie-experience5-club-promo">(()=>{
+<meta data-page-css="./foxie-interface-editor.css?v=stage1"><script defer src="./foxie-account-experience5.js?v=cine6"></script><link rel="stylesheet" href="./foxie-visitors.css?v=1&amp;rev=241226a"><script defer src="./foxie-visitors.js?v=1&amp;rev=241226a"></script><script defer src="./vk-donut-pilot/panel-commercial.js?v=13&amp;rev=241226a"></script><script defer src="./foxie-studio-art-news.js?v=ycpack1"></script><meta data-page-css="./foxie-club-members.css?v=vkreset1"><script defer src="./foxie-gallery-studio.js?v=yc270102"></script><meta data-page-css="./foxie-studio-news.css?v=1"><meta data-page-css="./foxie-studio-shell.css?v=3"><script defer src="./foxie-hero-content.js?v=noir21c&amp;rev=241226a"></script><script id="foxie-experience5-club-promo">(()=>{
  'use strict';
  if(location.origin!=='https://miafan.ru')return;
  const app=document.getElementById('app');
@@ -888,7 +910,7 @@ new MutationObserver(refresh).observe(app,{childList:true});window.addEventListe
    const h=node.querySelector('h2'),a=node.querySelector('a.bd-gold'),p=node.querySelector('.fx5-club-context');
    if(!h||!a||!p)continue;
    if(!node.hasAttribute('data-fx5-original')){node.dataset.fx5Original=h.textContent;node.dataset.fx5Copy=p.textContent;}
-   const member=tier>0&&window.foxieAccount?.isSignedIn()===true;
+   const member=tier>0&amp;&amp;window.foxieAccount?.isSignedIn()===true;
    const heading=member?'Твой FOXIE CLUB':node.dataset.fx5Original;
    const description=member?'Твой уровень: '+labels[tier]+'. Клубные материалы уже доступны.':node.dataset.fx5Copy;
    const caption=member?'Открыть клубные материалы →':'Открыть FOXIE CLUB →';
@@ -904,7 +926,7 @@ new MutationObserver(refresh).observe(app,{childList:true});window.addEventListe
   const a=window.foxieAccount;
   if(!app.querySelector('.fox-club3-promo')||!a?.isSignedIn()||job||Date.now()-checked<30000)return;
   const stamp=generation;checked=Date.now();
-  const request=a.clubTier().then(n=>{if(stamp===generation&&a.isSignedIn())tier=[1,2,3].includes(n)?n:0;}).catch(()=>{if(stamp===generation)tier=0;}).finally(()=>{if(job===request){job=null;paint();}});
+  const request=a.clubTier().then(n=>{if(stamp===generation&amp;&amp;a.isSignedIn())tier=[1,2,3].includes(n)?n:0;}).catch(()=>{if(stamp===generation)tier=0;}).finally(()=>{if(job===request){job=null;paint();}});
   job=request;
  }
  function queue(){if(!timer)timer=requestAnimationFrame(()=>{timer=0;update();});}
@@ -919,7 +941,7 @@ new MutationObserver(refresh).observe(app,{childList:true});window.addEventListe
  for(const e of ['foxie:feed-account-change','foxie:club-session-cleared','foxie:club-access-changed'])addEventListener(e,reset);
  queue();
 })();
-</script><script defer src="./app/core/install.js?v=routes1&rev=241226a"></script><meta data-page-css="./foxie-gallery-packs.css?v=feedMedia1">
+</script><script defer src="./app/core/install.js?v=routes1&amp;rev=241226a"></script><meta data-page-css="./foxie-gallery-packs.css?v=feedMedia1">
 <style>#foxie-offline-hint{position:fixed;z-index:1100;inset:auto 12px calc(5rem + env(safe-area-inset-bottom)) 12px;margin:0 auto;width:max-content;max-width:calc(100% - 24px);padding:8px 13px;border:1px solid #5b4864;border-radius:12px;background:#1a1521;color:#f8edf7;font:14px/1.35 system-ui;box-sizing:border-box;pointer-events:none}</style><p id="foxie-offline-hint" role="status" hidden>Нет подключения к интернету.</p><script>(()=>{const el=document.querySelector('#foxie-offline-hint');const update=()=>{el.hidden=navigator.onLine;};addEventListener('online',update);addEventListener('offline',update);update();})();</script><script>(()=>{let timer;const refresh=()=>{clearTimeout(timer);timer=setTimeout(()=>dispatchEvent(new Event('foxie:studio-public-change')),130);};addEventListener('online',refresh);})();</script><style>
 /* Feed-only visibility; keep engagement summaries for comments and preserve saved reactions. */
 body:has(#app[data-foxie-bg="feed"]) :is(
@@ -927,9 +949,9 @@ body:has(#app[data-foxie-bg="feed"]) :is(
   #app [data-like],#app [data-fg-like],.fm3-collection-view [data-plike]
 ){display:none!important}
 </style>
-<link rel="stylesheet" href="./zero/zero.css?v=1&rev=241226a">
-<link rel="stylesheet" href="./design/foxie.css?v=stableFeed2&rev=241226a">
-<script defer src="./design/foxie.js?v=stableFeed2&rev=241226a"></script>
+<link rel="stylesheet" href="./zero/zero.css?v=1&amp;rev=241226a">
+<link rel="stylesheet" href="./design/foxie.css?v=stableFeed2&amp;rev=241226a">
+<script defer src="./design/foxie.js?v=stableFeed2&amp;rev=241226a"></script>
 <script defer src="./zero/zero.js?v=local20270102"></script>
 <style>
 @keyframes fcDrift{to{transform:scale(1.075)}}
@@ -1023,3 +1045,35 @@ body:has(#foxieRoyalSheet[open] .fcOffer,#modal:not([hidden]) .fcOffer) #app .fc
 #app .cu-stage .cu-roster:has(>:nth-child(9)){max-height:34vh;overflow-y:auto;overscroll-behavior:contain}
 #app .cu-roster :is(a,button) span,#app .ob-heroes button>span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style></body></html>
+</textarea>
+<script>
+(()=>{
+ const panel=document.querySelector('section'),retry=panel.querySelector('button');
+ async function connect(){
+  if(retry.disabled)return;
+  retry.disabled=true;
+  panel.hidden=true;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),5000);
+  try{
+   const response=await fetch('https://msrbkztfdemgntujpygh.supabase.co/functions/v1/foxie-characters',{
+    cache:'no-store',credentials:'omit',signal:controller.signal
+   });
+   if(!response.ok||!Array.isArray(await response.clone().json())||controller.signal.aborted)throw Error();
+   window.__foxieInitialRoster=response;
+  }catch{
+   panel.hidden=false;
+   retry.disabled=false;
+   retry.focus();
+   return;
+  }finally{clearTimeout(timer)}
+  // Parse the original document only after connectivity is confirmed, preserving script order.
+  const source=document.getElementById('site-source').value;
+  document.open();
+  document.write(source);
+  document.close();
+ }
+ retry.onclick=connect;
+ connect();
+})();
+</script></body></html>
