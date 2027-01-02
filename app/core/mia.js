@@ -86,6 +86,7 @@ function artTier(a){
   if(a.serverLocked)return 3;
   return 0;
 }
+function canReadArt(a){return canOpen(artTier(a))||!!window.foxieRewards?.owns(a?.studioArtId)}
 function artLocked(a){return artTier(a)>0;}
 function teaserArt(id){return ART+id+'/teaser';}
 function previewArt(id){return ART+id+'/preview';}
@@ -111,7 +112,7 @@ function dateOf(src){
 }
 function postFromArt(a){
   const tier=artTier(a);
-  const locked=!canOpen(tier);
+  const locked=!canReadArt(a);
   const cover=a.studioArtId?(locked?teaserArt(a.studioArtId):(a.preview||previewArt(a.studioArtId))):(a.preview||a.image||'');
   const feed=feedRow(a);
   return {id:a.id,title:a.title||'Арт',cover_path:cover,image_count:1,tier_rank:tier,tier_name:TIER[tier]||'',price_rub:0,like_count:0,comment_count:0,fox:{kind:'art',art:a,feedId:feed?.id||a.feedId||'',heroine:heroineOf(a)||heroineOf(feed),date:dateOf(feed)||dateOf(a),frames:null}};
@@ -342,7 +343,7 @@ function isLocked(p){
     if(frames?.length)return frames.every(f=>f.locked);
     return !canOpen(p.tier_rank);
   }
-  return !canOpen(artTier(p.fox?.art||record(p.id)));
+  return !canReadArt(p.fox?.art||record(p.id));
 }
 function frameLocked(post,i){
   const frame=post?.fox?.frames?.[i];
@@ -351,7 +352,7 @@ function frameLocked(post,i){
 }
 async function clearArtUrl(a){
   if(!a?.studioArtId)return a?.preview||a?.image||'';
-  if(!canOpen(artTier(a)))return teaserArt(a.studioArtId);
+  if(!canReadArt(a))return teaserArt(a.studioArtId);
   if(!artLocked(a))return window.foxieStudioPublic?.previewURL(a.studioArtId)||a.preview||previewArt(a.studioArtId);
   return rememberBlob(a.studioArtId,()=>window.foxieAccount.clubPreview(a.studioArtId,false));
 }
@@ -363,7 +364,7 @@ async function loadImgs(id){
     return (live.fox.frames||[]).map(f=>f.url);
   }
   const a=post.fox?.art||record(post.id);
-  const locked=!canOpen(artTier(a));
+  const locked=!canReadArt(a);
   const url=await clearArtUrl(a);
   post.fox.frames=[{url,locked,tier:artTier(a),video:false,poster:url}];
   post.cover_path=locked?teaserArt(a.studioArtId):url;
@@ -549,7 +550,7 @@ async function hydrateThumbs(posts){
     const post=list[i];
     if(post?.fox?.kind!=='art')continue;
     const art=post.fox.art;
-    if(!art?.studioArtId||!canOpen(artTier(art))||!artLocked(art))continue;
+    if(!art?.studioArtId||!canReadArt(art)||!artLocked(art))continue;
     try{
       const url=await clearArtUrl(art);
       post.cover_path=url;

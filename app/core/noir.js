@@ -417,9 +417,9 @@ const avatar=`<span class="avatar">${ic('user')}</span>`;
 const fine=()=>`<div class="fine">${[['info-about','О проекте'],['info-support','Поддержка'],['info-rules','Правила'],['info-privacy','Конфиденциальность']].map(([r,n])=>b(n,r,'')).join('')}<span>© FOXIE Studio</span></div>`;
 shadow.innerHTML=`<style>${styles}</style><div class="frame clubAccents color">
  <header><div class="left">${brandWord}<nav aria-label="Разделы">${menu.map((item,j)=>(['club','profile-library'].includes(item[0])?'<hr>':'')+navigation(item)).join('')}</nav>
- <div class="minor">${utilities}</div>
+ <div class="minor"><span data-meow style="display:block;text-align:center;color:#ffd892;font-weight:650;font-size:clamp(10px,2.7vw,13px);line-height:1.2;min-width:0;overflow-wrap:anywhere">🐾 0 Мяукойнов</span>${utilities}</div>
  <button class="account" data-a="profile" aria-label="Профиль">${avatar}<span class="grow"><b>Мой профиль</b><small></small></span>${ic('next',16)}</button></div></header>
- <div id="mobileHead">${brandWord}<div class="flex">${utilities}<button data-a="menu" aria-label="Меню профиля">${avatar}</button></div></div>
+ <div id="mobileHead">${brandWord}<span data-meow style="display:block;text-align:center;color:#ffd892;font-weight:650;font-size:clamp(10px,2.7vw,13px);line-height:1.2;min-width:0;overflow-wrap:anywhere">🐾 0 Мяукойнов</span><div class="flex">${utilities}<button data-a="menu" aria-label="Меню профиля">${avatar}</button></div></div>
  <div id="column"></div>
  <aside id="rail"><div class="right">
  <div class="utils"><form id="sideSearch" class="search">${ic('search',18)}<input type="search" aria-label="Поиск по FOXIE" placeholder="Поиск по FOXIE" autocomplete="off"></form>${utilities.slice(utilities.indexOf('</button>')+9)}</div>

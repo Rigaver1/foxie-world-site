@@ -34,7 +34,7 @@ dialog.innerHTML=`<div class="foxie-publisher-heading"><h2 id="fsap-title">Пу�
 <section data-part="batch" hidden aria-label="Очередь артов"><h3>Очередь артов</h3><p data-part="batchStatus" role="status" aria-live="polite"></p><ul data-part="batchRows"></ul></section>
 <div class="fsap-actions"><button type="button" data-action="showPreview" hidden>Посмотреть арт</button><button type="button" data-action="review" hidden>Загрузить предпросмотр</button><button type="button" data-action="reload" hidden>Обновить версию, не теряя текст</button></div>
 <div data-part="uploadProgress" hidden><label>Отправка оригинала <progress max="1" value="0"></progress></label> <button type="button" data-action="cancelUpload">Остановить загрузку</button></div><figure data-part="preview" hidden><img alt="Предпросмотр одного арта"><figcaption>Предпросмотр · не публикует материал</figcaption><small class="fsap-format" data-part="imageFormat" hidden></small><button type="button" data-action="previewBack">← Назад к редактированию</button></figure>
-<form data-part="form" id="fsap-art-form" hidden><label>Название (необязательно)<input name="title" maxlength="120" placeholder="Можно оставить пустым"></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label><div data-part="attribution" hidden><input type="hidden" name="author" value="studio"><fieldset data-part="heroes"><legend>Героини на арте</legend><strong data-part="byline" aria-live="polite"></strong><small>Первая выбранная героиня станет автором. Арт появится в профилях всех отмеченных героинь.</small></fieldset><div><strong>Теги</strong><ul data-part="tags" aria-label="Автоматические теги"></ul></div><label>В какую подборку<select name="collectionId"></select></label><div class="fsap-actions"><button type="button" data-action="collectionsRetry" hidden>Обновить список подборок</button></div><details data-part="newCollection"><summary>Создать подборку</summary><label>Название новой подборки<input name="collectionName" maxlength="80"></label><button type="button" data-action="collectionCreate">Создать</button></details></div><div data-part="accessMode" hidden><label>Доступ к арту<select name="access"><option value="free">Бесплатно</option><option value="paid">Платный арт</option></select></label><label data-part="clubTierField" hidden>Минимальный тариф<select name="clubTier"><option value="1">Basic</option><option value="2">Premium</option><option value="3">VIP</option></select></label><small data-part="accessHelp"></small></div></form>
+<form data-part="form" id="fsap-art-form" hidden><label>Название (необязательно)<input name="title" maxlength="120" placeholder="Можно оставить пустым"></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label><div data-part="attribution" hidden><input type="hidden" name="author" value="studio"><fieldset data-part="heroes"><legend>Героини на арте</legend><strong data-part="byline" aria-live="polite"></strong><small>Первая выбранная героиня станет автором. Арт появится в профилях всех отмеченных героинь.</small></fieldset><div><strong>Теги</strong><ul data-part="tags" aria-label="Автоматические теги"></ul></div><label>В какую подборку<select name="collectionId"></select></label><div class="fsap-actions"><button type="button" data-action="collectionsRetry" hidden>Обновить список подборок</button></div><details data-part="newCollection"><summary>Создать подборку</summary><label>Название новой подборки<input name="collectionName" maxlength="80"></label><button type="button" data-action="collectionCreate">Создать</button></details></div><div data-part="accessMode" hidden><label>Доступ к арту<select name="access"><option value="free">Бесплатно</option><option value="paid">Платный арт</option></select></label><label data-part="clubTierField" hidden>Минимальный тариф<select name="clubTier"><option value="1">Basic</option><option value="2">Premium</option><option value="3">VIP</option></select></label><small data-part="accessHelp"></small></div><label><input type="checkbox" data-part="addGame" style="width:auto"> Добавить в крутки игры</label><small>Приз за 5 побед до второго поражения. Доступно для бесплатных и клубных артов.</small></form>
 <div data-part="queueActions" class="fsap-actions" hidden><div class="fsap-actions"><button type="button" data-action="batchApply" hidden>Применить настройки ко всем</button><button type="button" data-action="batchUpload">Опубликовать арт</button><button type="button" data-action="batchRetry" hidden>Повторить только ошибки</button></div></div><div class="fsap-actions"><button type="button" data-action="generateTeaser" hidden>Подготовить размытое превью</button><button type="button" data-action="generateHd" hidden>Подготовить чёткую копию для просмотра</button><button type="button" data-action="archive" hidden>Архивировать арт</button></div>
 <div data-part="archiveConfirm" hidden><p>Арт исчезнет из Галереи и Ленты. Файлы и прежние связи останутся.</p><div class="fsap-actions"><button type="button" data-action="archiveYes">Подтвердить архив</button><button type="button" data-action="archiveNo">Отмена</button></div></div>
 <div data-part="links" hidden><p>Где видно: Галерея, Лента FOXIE.</p><div class="fsap-actions"><a data-part="openArt">Открыть арт</a><a href="#gallery">В Галерею</a><a href="#feed">В Ленту</a></div></div></div></section></div></div><div class="fsap-release foxie-publisher-actions" data-part="release" hidden><span>Готово к выпуску в Галерею и Ленту</span><button type="submit" form="fsap-art-form" data-action="publish">Опубликовать арт</button></div>`;
@@ -214,8 +214,34 @@ function removeQueue(){
  for(const row of batchRows)if(row.url)URL.revokeObjectURL(row.url);
  batchRows=[];batchText('');renderBatch();
 }
+const gameFlag=part('addGame');
+let gameVersion=0;
+async function readGameFlag(art){
+ const v=++gameVersion;
+ gameFlag.disabled=true;
+ try{
+  const state=await window.foxieRewards.catalog();
+  if(v===gameVersion&&model?.artId===art){gameFlag.checked=state.pool.some(a=>a.id===art);gameFlag.disabled=false}
+ }catch{if(v===gameVersion)status('Не удалось проверить список призов.')}
+}
+gameFlag.addEventListener('change',async()=>{
+ if(localRow)localRow.inGame=gameFlag.checked;
+ if(model?.state!=='published'||!idOK(model.artId))return;
+ const art=model.artId,enabled=gameFlag.checked,v=++gameVersion;
+ gameFlag.disabled=true;
+ try{
+  await window.foxieRewards.enable(art,enabled);
+  if(v===gameVersion)status(enabled?'Арт добавлен в крутки игры.':'Арт снят с розыгрыша.');
+ }catch{if(v===gameVersion){gameFlag.checked=!enabled;status('Не удалось обновить призы. Проверь подключение.')}}finally{if(v===gameVersion)gameFlag.disabled=false}
+});
+async function sendGame(id,enabled){
+ if(!enabled)return;
+ try{await window.foxieRewards.enable(id)}
+ catch{window.alert('Арт опубликован, но добавить его в игру не удалось. Проверь доступ и подключение.')}
+}
 function selectQueueRow(row,focus=false){
  resetLocal();install(null);
+ gameFlag.checked=!!row.inGame;
  const p=row.config;
  form.elements.title.value=p.title;form.elements.body.value=p.body;
  form.elements.author.value=p.author||'studio';
@@ -324,6 +350,8 @@ function controls(){
  clubTierSelect.disabled=settingsLock||idOK(model?.artId)&&!quickAccess;
  const optionPaid=accessSelect.querySelector('[value=paid]');if(optionPaid)optionPaid.disabled=Boolean(quickAccess);
  part('clubTierField').hidden=!isClub;
+ gameFlag.disabled=accessSelect.value==='paid';
+ if(accessSelect.value==='paid'){gameFlag.checked=false;if(localRow)localRow.inGame=false}
  part('accessHelp').textContent=isClub?'Откроется у подписчиков: '+Object.values(tierNames).slice(Number(clubTierSelect.value)-1).join(', ')+'.':quickAccess?'Доступ изменится после сохранения публикации.':idOK(model?.artId)?'Доступ фиксируется при первой публикации.':accessSelect.value==='paid'?'Гости увидят название и описание, но не изображение. Покупка пока недоступна.':'Читатели увидят превью бесплатно.';
  accessCaption();
  setup.hidden=!attributionEnabled;form.elements.author.disabled=settingsLock;
@@ -351,6 +379,9 @@ function controls(){
 function install(next,{keepText=false,keepFile=false}={}){
  const chosen=fields();
  if(!model||!next||model.id!==next.id||model.checkId!==next.checkId)checkedName='';
+ ++gameVersion;
+ if(!next)gameFlag.checked=false;
+ if(next?.state==='published'&&idOK(next.artId)&&next.access!=='paid')void readGameFlag(next.artId);
  model=next;pending=null;conflict=false;clearPreview();part('archiveConfirm').hidden=true;
  form.elements.title.value=keepText?chosen.title:displayArtTitle(next?.title);
  form.elements.body.value=keepText?chosen.body:next?.body||'';
@@ -525,7 +556,7 @@ async function review(t){
  showArtworkFormat(img,0,0); // A saved derivative can be smaller than the original.
  accessCaption();
 }
-function openDraft(id){if(!idOK(id)||!mayDiscard())return;run(async t=>{
+function openDraft(id){if(!idOK(id)||!mayDiscard())return;gameFlag.checked=false;run(async t=>{
  const next=await privateJSON(drafts+'/'+id);if(!live(t))return;resetLocal();install(next);
  if(next.state!=='archived'&&next.checkId)await review(t);
  if(live(t))status(next.state==='archived'?'Арт в архиве.':'Работа открыта.');
@@ -684,6 +715,7 @@ async function publishQueueItem(t,row){
  const result=await read();
  if(!live(t))return;
  ensure(result?.state==='published'&&idOK(result.artId)&&result.publishedDraftRevision===row.release.expectedDraftRevision&&matchesConfig(result,p),'DRAFT_CHANGED');
+ await sendGame(result.artId,row.inGame);
  row.state='published';row.error='';row.file=null;row.draft=null;
  if(row.url){URL.revokeObjectURL(row.url);row.url=null;}
  publicChange();
@@ -719,6 +751,7 @@ action('batchApply').addEventListener('click',()=>{
  if(!localRow||localRow.started||working||pending)return;
  const targets=batchRows.filter(r=>r!==localRow&&r.state==='ready'&&!r.started);
  if(!targets.length||!window.confirm('Скопировать описание, автора, героинь, подборку и доступ на остальные готовые арты ('+targets.length+')? Названия останутся прежними.'))return;
+ for(const row of targets)row.inGame=gameFlag.checked;
  for(const row of targets)row.config={...localRow.config,title:row.config.title};
  batchText('Настройки скопированы. Файлы ещё не отправлены.');
  renderBatch();
@@ -761,10 +794,11 @@ async function sendLocal(t){
  const row=localRow,payload=fields();
  status('Публикую арт…');
  const path=drafts+'/'+model.id;
- await command('publish',path+'/publish',{expectedDraftRevision:model.draftRevision,previewCheckId:attachedCheck,expectedArtRevisionLock:model.artRevisionLock,...expectedAccess(payload)});
+ const includeInGame=gameFlag.checked;await command('publish',path+'/publish',{expectedDraftRevision:model.draftRevision,previewCheckId:attachedCheck,expectedArtRevisionLock:model.artRevisionLock,...expectedAccess(payload)});
  publicChange();if(!live(t))return;
  const next=await privateJSON(path);if(!live(t))return;
  if(next.state==='published'&&idOK(next.artId)){
+  await sendGame(next.artId,includeInGame);if(includeInGame)void readGameFlag(next.artId);
   if(row){row.state='published';row.id=next.id;row.file=null;row.draft=null;row.attached=null;renderBatch();}
   resetLocal();install(next);void syncList(t);publicationNotice();
  }else{
@@ -846,13 +880,14 @@ form.addEventListener('submit',e=>{e.preventDefault();void run(async t=>{
   await review(t);if(!live(t))return;
   if(previousCheck!==model.checkId||approved!==stamp()){status('Изображение изменилось. Проверьте новый предпросмотр и нажмите «Опубликовать арт» ещё раз.');return;}
  }
- status('Публикую арт…');await command('publish',drafts+'/'+model.id+'/publish',{
+ status('Публикую арт…');const includeInGame=gameFlag.checked;await command('publish',drafts+'/'+model.id+'/publish',{
   expectedDraftRevision:model.draftRevision,previewCheckId:model.checkId,expectedArtRevisionLock:model.artRevisionLock,...expectedAccess(fields())});
  publicChange();if(!live(t))return;
  const next=await privateJSON(drafts+'/'+model.id);if(!live(t))return;
  if(galleryEdit&&next.state==='published'){galleryEdit.access=next.access||'free';galleryEdit.tier=next.clubTier??0;}
  install(next);void syncList(t);
  if(next.state==='published'&&idOK(next.artId)){
+  await sendGame(next.artId,includeInGame);if(includeInGame)void readGameFlag(next.artId);
   const queued=batchRows.find(row=>row.id===next.id);
   if(queued){queued.state='published';renderBatch();}
   publicationNotice();

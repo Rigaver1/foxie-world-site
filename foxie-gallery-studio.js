@@ -264,6 +264,7 @@
  }
  function mayOpenArt(artId,tier){
   if(typeof artId!=='string'||!uid.test(artId))return Promise.resolve(null);
+  if(window.foxieRewards?.owns(artId))return Promise.resolve(true);
   const required=ranks[key(tier)];
   if(!required)return Promise.resolve(null);
   if(!window.foxieAccount?.isSignedIn?.())return Promise.resolve(false);
@@ -516,7 +517,7 @@
   const active=new Set(),warm=new Set(),later=new Set();
   for(const el of elements){
    const info=describe(el);
-   if(!info||!loggedIn&&!restoring||rank!==null&&rank<info.art.clubTier){
+   if(!info||!loggedIn&&!restoring||rank!==null&&rank<info.art.clubTier&&!window.foxieRewards?.owns(info.id)){
     const state=painted.get(el);if(state)undo(el,state);continue;
    }
    if(rank===null){
