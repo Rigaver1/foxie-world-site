@@ -123,10 +123,18 @@
         const el=document.createElement(css?'link':'script');
         if(css){el.rel='stylesheet';el.href=src;}
         else{el.async=false;el.src=src;}
-        el.onload=()=>resolve();
+        el.onload=()=>{
+          // A script can load successfully but throw before exporting its API.
+          if((url.startsWith('./app/pages/gallery.js?') && typeof window.fm2Gallery?.render!=='function') ||
+             (url.startsWith('./foxie-gallery-packs.js?') && !window.foxieGalleryPacks)){
+            el.onerror();
+            return;
+          }
+          resolve();
+        };
         el.onerror=()=>{
           el.remove();
-          if(retry){attempt(url+(url.includes('?')?'&':'?')+'retry=noir21',false);return;}
+          if(retry){attempt(url+(url.includes('?')?'&':'?')+'retry='+Date.now(),false);return;}
           pending.delete(url);
           reject(Error('Failed to load '+url));
         };
