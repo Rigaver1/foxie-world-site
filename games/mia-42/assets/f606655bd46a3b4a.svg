@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" color="#ff5936"><symbol id="knot" viewBox="-50 -50 100 100">
+          <g fill="none" stroke="currentColor" stroke-width="3">
+            <path
+              d="M0 38C-30 20 -42 8 -34 -3C-26 -13 -14 -3 0 11C14 -3 26 -13 34 -3C42 8 30 20 0 38ZM0 -38C30 -20 42 -8 34 3C26 13 14 3 0 -11C-14 3 -26 13 -34 3C-42 -8 -30 -20 0 -38Z"
+            />
+            <path d="M-23 -31L0 0 23 -31 17 12 0 28 -17 12Z" />
+          </g>
+        </symbol><use href="#knot"/></svg>

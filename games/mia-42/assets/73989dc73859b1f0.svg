@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 198" ><defs><symbol id="fox" viewBox="0 0 100 90">
+          <path
+            fill="currentColor"
+            d="M1 2L38 24 24 34 46 65 21 51 9 23 14 46 4 38ZM99 2L62 24 76 34 54 65 79 51 91 23 86 46 96 38ZM30 34L50 20 70 34 58 32 50 55 42 32ZM14 56L40 67 50 82 60 67 86 56 50 90Z"
+          />
+        </symbol><symbol id="back" viewBox="0 0 140 198">
+          <rect
+            x="1"
+            y="1"
+            width="138"
+            height="196"
+            rx="6"
+            fill="#141517"
+            stroke="#dfc599"
+            stroke-width="1.8"
+          />
+          <path d="M7 25V7H25M115 7H133V25M133 173V191H115M25 191H7V173" fill="none" stroke="#faf0db" />
+          <g fill="none" stroke="#b8996e" stroke-width=".7">
+            <path d="M70 6L133 99L70 192L7 99Z M70 20L133 99L70 178L7 99Z" />
+            <ellipse cx="70" cy="99" rx="29" ry="73" transform="rotate(-58 70 99)" fill="none" stroke="#b8996e" stroke-width=".7" opacity=".55"/><ellipse cx="70" cy="99" rx="29" ry="73" transform="rotate(-49 70 99)" fill="none" stroke="#b8996e" stroke-width=".7" opacity=".55"/><ellipse cx="70" cy="99" rx="29" ry="73" transform="rotate(-40 70 99)" fill="none" stroke="#b8996e" stroke-width=".7" opacity=".55"/><ellipse cx="70" cy="99" rx="29" ry="73" transform="rotate(-31 70 99)" fill="none" stroke="#b8996e" stroke-width=".7" opacity=".55"/><ellipse cx="70" cy="99" rx="29" ry="73" transform="rotate(-22 70 99)" fill="none" stroke="#b8996e" stroke-width=".7" opacity=".55"/><ellipse cx="70" cy="99" rx="29" ry="73" transform="rotate(-13 70 99)" fill="none" stroke="#b8996e" stroke-width=".7" opacity=".55"/><ellipse cx="70" cy="99" rx="29" ry="73" transform="rotate(-4 70 99)" fill="none" stroke="#b8996e" stroke-width=".7" opacity=".55"/><ellipse cx="70" cy="99" rx="29" ry="73" transform="rotate(5 70 99)" fill="none" stroke="#b8996e" stroke-width=".7" opacity=".55"/><ellipse cx="70" cy="99" rx="29" ry="73" transform="rotate(14 70 99)" fill="none" stroke="#b8996e" stroke-width=".7" opacity=".55"/><ellipse cx="70" cy="99" rx="29" ry="73" transform="rotate(23 70 99)" fill="none" stroke="#b8996e" stroke-width=".7" opacity=".55"/><ellipse cx="70" cy="99" rx="29" ry="73" transform="rotate(32 70 99)" fill="none" stroke="#b8996e" stroke-width=".7" opacity=".55"/><ellipse cx="70" cy="99" rx="29" ry="73" transform="rotate(41 70 99)" fill="none" stroke="#b8996e" stroke-width=".7" opacity=".55"/><ellipse cx="70" cy="99" rx="29" ry="73" transform="rotate(50 70 99)" fill="none" stroke="#b8996e" stroke-width=".7" opacity=".55"/><ellipse cx="70" cy="99" rx="29" ry="73" transform="rotate(59 70 99)" fill="none" stroke="#b8996e" stroke-width=".7" opacity=".55"/>
+            <circle cx="70" cy="99" r="44" />
+            <circle cx="70" cy="99" r="41" fill="#181519" />
+          </g>
+          <circle cx="70" cy="99" r="31" fill="#af3129" />
+          <use href="#fox" x="35" y="68" width="70" height="65" color="#f7e7c7" />
+          <path d="M70 12L75 21 70 30 65 21ZM70 168L75 177 70 186 65 177Z" fill="#db472d" />
+        </symbol></defs><use href="#back"/></svg>
