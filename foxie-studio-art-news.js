@@ -34,7 +34,7 @@ dialog.innerHTML=`<div class="foxie-publisher-heading"><h2 id="fsap-title">Пу�
 <section data-part="batch" hidden aria-label="Очередь артов"><h3>Очередь артов</h3><p data-part="batchStatus" role="status" aria-live="polite"></p><ul data-part="batchRows"></ul></section>
 <div class="fsap-actions"><button type="button" data-action="showPreview" hidden>Посмотреть арт</button><button type="button" data-action="review" hidden>Загрузить предпросмотр</button><button type="button" data-action="reload" hidden>Обновить версию, не теряя текст</button></div>
 <div data-part="uploadProgress" hidden><label>Отправка оригинала <progress max="1" value="0"></progress></label> <button type="button" data-action="cancelUpload">Остановить загрузку</button></div><figure data-part="preview" hidden><img alt="Предпросмотр одного арта"><figcaption>Предпросмотр · не публикует материал</figcaption><small class="fsap-format" data-part="imageFormat" hidden></small><button type="button" data-action="previewBack">← Назад к редактированию</button></figure>
-<form data-part="form" id="fsap-art-form" hidden><label>Название (необязательно)<input name="title" maxlength="120" placeholder="Можно оставить пустым"></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label><div data-part="attribution" hidden><label>От чьего имени<select name="author"></select></label><fieldset data-part="heroes"><legend>Кто на арте</legend></fieldset><div><strong>Теги</strong><ul data-part="tags" aria-label="Автоматические теги"></ul></div><label>В какую подборку<select name="collectionId"></select></label><div class="fsap-actions"><button type="button" data-action="collectionsRetry" hidden>Обновить список подборок</button></div><details data-part="newCollection"><summary>Создать подборку</summary><label>Название новой подборки<input name="collectionName" maxlength="80"></label><button type="button" data-action="collectionCreate">Создать</button></details></div><div data-part="accessMode" hidden><label>Доступ к арту<select name="access"><option value="free">Бесплатно</option><option value="paid">Платный арт</option></select></label><label data-part="clubTierField" hidden>Минимальный тариф<select name="clubTier"><option value="1">Basic</option><option value="2">Premium</option><option value="3">VIP</option></select></label><small data-part="accessHelp"></small></div></form>
+<form data-part="form" id="fsap-art-form" hidden><label>Название (необязательно)<input name="title" maxlength="120" placeholder="Можно оставить пустым"></label><label>Описание<textarea name="body" maxlength="2000" rows="4"></textarea></label><div data-part="attribution" hidden><input type="hidden" name="author" value="studio"><fieldset data-part="heroes"><legend>Героини на арте</legend><strong data-part="byline" aria-live="polite"></strong><small>Первая выбранная героиня станет автором. Арт появится в профилях всех отмеченных героинь.</small></fieldset><div><strong>Теги</strong><ul data-part="tags" aria-label="Автоматические теги"></ul></div><label>В какую подборку<select name="collectionId"></select></label><div class="fsap-actions"><button type="button" data-action="collectionsRetry" hidden>Обновить список подборок</button></div><details data-part="newCollection"><summary>Создать подборку</summary><label>Название новой подборки<input name="collectionName" maxlength="80"></label><button type="button" data-action="collectionCreate">Создать</button></details></div><div data-part="accessMode" hidden><label>Доступ к арту<select name="access"><option value="free">Бесплатно</option><option value="paid">Платный арт</option></select></label><label data-part="clubTierField" hidden>Минимальный тариф<select name="clubTier"><option value="1">Basic</option><option value="2">Premium</option><option value="3">VIP</option></select></label><small data-part="accessHelp"></small></div></form>
 <div data-part="queueActions" class="fsap-actions" hidden><div class="fsap-actions"><button type="button" data-action="batchApply" hidden>Применить настройки ко всем</button><button type="button" data-action="batchUpload">Опубликовать арт</button><button type="button" data-action="batchRetry" hidden>Повторить только ошибки</button></div></div><div class="fsap-actions"><button type="button" data-action="generateTeaser" hidden>Подготовить размытое превью</button><button type="button" data-action="generateHd" hidden>Подготовить чёткую копию для просмотра</button><button type="button" data-action="archive" hidden>Архивировать арт</button></div>
 <div data-part="archiveConfirm" hidden><p>Арт исчезнет из Галереи и Ленты. Файлы и прежние связи останутся.</p><div class="fsap-actions"><button type="button" data-action="archiveYes">Подтвердить архив</button><button type="button" data-action="archiveNo">Отмена</button></div></div>
 <div data-part="links" hidden><p>Где видно: Галерея, Лента FOXIE.</p><div class="fsap-actions"><a data-part="openArt">Открыть арт</a><a href="#gallery">В Галерею</a><a href="#feed">В Ленту</a></div></div></div></section></div></div><div class="fsap-release foxie-publisher-actions" data-part="release" hidden><span>Готово к выпуску в Галерею и Ленту</span><button type="submit" form="fsap-art-form" data-action="publish">Опубликовать арт</button></div>`;
@@ -220,6 +220,7 @@ function selectQueueRow(row,focus=false){
  form.elements.title.value=p.title;form.elements.body.value=p.body;
  form.elements.author.value=p.author||'studio';
  for(const field of heroInputs())field.checked=p.heroIds?.includes(field.value)||false;
+ restoreByline();
  showCollections(p.collectionId);
  accessSelect.value=p.access||'free';clubTierSelect.value=String(p.clubTier||1);
  localFile=row.file;localRow=row;localReady=true;
@@ -230,14 +231,29 @@ function selectQueueRow(row,focus=false){
 }
 const setup=part('attribution');
 function option(select,id,label){const node=el('option',label);node.value=id;select.append(node);}
-option(form.elements.author,'studio','FOXIE Studio');
+let selectionOrder=[];
+function showByline(){
+ const id=form.elements.author.value;
+ part('byline').textContent='Автор · '+(heroNames[id]||'FOXIE Studio');
+}
+function restoreByline(){
+ const id=form.elements.author.value;
+ selectionOrder=selected().sort((a,b)=>Number(b===id)-Number(a===id));
+ showByline();
+}
+function updateByline(event){
+ if(event.target.name!=='heroIds')return;
+ const ids=selected().filter(id=>window.FoxRoster?.shown(id)!==false);
+ selectionOrder=[...new Set([...selectionOrder.filter(id=>ids.includes(id)),...ids])];
+ form.elements.author.value=selectionOrder[0]||'studio';
+ showByline();
+}
+part('heroes').addEventListener('input',updateByline);
+part('heroes').addEventListener('change',updateByline);
 function syncHeroFields(){
- const author=form.elements.author;
+ showByline();
  for(const [id,name] of Object.entries(heroNames)){
   const absent=window.FoxRoster?.shown(id)===false;
-  let entry=[...author.options].find(x=>x.value===id);
-  if(!entry){option(author,id,name);entry=author.lastElementChild;}
-  entry.textContent=name;entry.hidden=absent;
   let input=heroInputs().find(x=>x.value===id);
   if(!input){
    const label=el('label');input=el('input');input.type='checkbox';input.name='heroIds';input.value=id;
@@ -341,6 +357,7 @@ function install(next,{keepText=false,keepFile=false}={}){
  form.elements.author.value=keepText?chosen.author||'studio':Object.hasOwn(heroNames,next?.author)?next.author:'studio';
  const ids=keepText?chosen.heroIds||[]:normalizedHeroes(next?.heroIds);
  for(const field of heroInputs())field.checked=ids.includes(field.value);
+ restoreByline();
  showCollections(keepText?chosen.collectionId:next?.collectionId);
  const preference=keepText&&!idOK(next?.artId)?chosen:next;
  accessSelect.value=preference?.access==='club'&&clubArtEnabled?'club':preference?.access==='paid'?'paid':'free';
