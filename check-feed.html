@@ -14,7 +14,9 @@ rows[i]=label+' — '+head;out.textContent=header+rows.join('\n');return res}
 function msDiff(h,n){return n-Number(h.split(' · ')[1].split(' ')[0])}
 go.onclick=async()=>{go.disabled=true;copy.hidden=true;out.hidden=false;rows=[];header='FOXIE '+new Date().toISOString()+'\nЗаголовки + загрузка · 401 без ключа ожидаем\n';out.textContent=header;
 try{msg.textContent='Проверяем сайт и каталог…';
-const [j]=await Promise.all([test('Яндекс · каталог',yc+'public-catalog-v1.json'),test('GitHub Pages','/'),test('Интерфейс',yc+'manifest.json'),test('Аватар',yc+'published/59b050b7611cfed34b4cac496c6d5cfbf9c331ca3c9ce89c32b61dee185fba0e.webp',false,true)]);
+const [live]=await Promise.all([test('Яндекс · каталог',yc+'public-catalog-v1.json'),test('GitHub Pages','/'),test('Интерфейс',yc+'manifest.json'),test('Аватар',yc+'published/59b050b7611cfed34b4cac496c6d5cfbf9c331ca3c9ce89c32b61dee185fba0e.webp',false,true)]);
+const backup={"45cbbdec-ba07-42ff-b9ba-a8e944633c4d":{"hash":"c0d0b2a73f6d5ecfe2a4a6b61b4b5d39fafef6ddf218d6c33033bcfdb52c5c7a"},"3d71c37c-881b-4588-95f0-ff3266669cdf":{"hash":"6832fa254e8dc0f69963efe3f48d2af086ad7537ebc3d7d8b24c325f77757311"},"d971561c-42f5-4f13-b85a-f36a6ed6d748":{"hash":"74930629b840073c13699902827f4df999790ab45965649bfdf104e277b14423"}},j=live||{photos:backup,pages:{'living-feed':{items:Object.keys(backup).map(artId=>({artId}))}}};
+if(!live)rows.push('Каталог недоступен · контрольные превью от 02.01.2027');
 const ids=(j?.pages?.['living-feed']?.items||[]).map(x=>x.artId).filter(id=>/^[a-f0-9-]{36}$/.test(id)&&/^[a-f0-9]{64}$/.test(j.photos?.[id]?.hash)).slice(0,3);
 msg.textContent='Проверяем отдельные запросы…';
 await test('Auth без ключа',auth);await test('Auth с ключом',auth,true);
